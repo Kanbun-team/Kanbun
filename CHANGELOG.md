@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- GitHub release notes are now taken from this changelog: the `Release` workflow uses the tag's `## [X.Y.Z]` section as the "Changes" body and fails when it is missing; the list of merged pull requests is only an appendix. The release notes of v1.1.0 to v1.4.0 were backfilled from their sections here.
 - Docs no longer promise Pro modules: the "Pro modules (optional)" section is gone from the README, and `LICENSING.md` section 3 and the feature request template now say that monetization is enterprise licensing and managed hosting, with no Pro plugins planned and the community edition staying AGPL.
 
 ## [1.4.0] - 2026-11-19
