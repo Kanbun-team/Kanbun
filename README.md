@@ -6,6 +6,8 @@
 
 **Self-hosted task board for teams. Single binary mindset, no external services.**
 
+Website and docs: **[kanbun.io](https://kanbun.io)**
+
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL_v3-blue.svg)](LICENSE)
 [![Commercial license](https://img.shields.io/badge/commercial-available-brightgreen.svg)](LICENSING.md)
 [![CI](https://github.com/Kanbun-team/Kanbun/actions/workflows/ci.yml/badge.svg)](https://github.com/Kanbun-team/Kanbun/actions/workflows/ci.yml)
@@ -273,5 +275,7 @@ See [LICENSING.md](./LICENSING.md) for the long form.
 ## Contributing
 
 Where the project is heading and the design rules it follows: [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/DESIGN.md](docs/DESIGN.md).
+
+The website at [kanbun.io](https://kanbun.io) is built from [`website/`](website/README.md), a separate Astro package. Its docs pages are the Markdown files in this repository (`docs/*.md`, this README, the changelog, `LICENSING.md` and `SECURITY.md`), rendered at build time, so editing them here updates the site.
 
 Contributions go through a Contributor License Agreement so that the project can offer both AGPL and commercial licenses. See [CLA.md](./CLA.md). The CLA assistant bot will prompt you on your first PR.
