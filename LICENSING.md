@@ -24,11 +24,16 @@ If the AGPL terms do not fit your situation, a commercial license is available. 
 
 To request a commercial license, contact: **mrsanten@tuta.com**.
 
-## 3. Pro modules and hosted edition
+## 3. Enterprise licensing and managed hosting
 
-Some functionality is delivered as separate, proprietary packages (`@kanbun/pro-*`) that are not part of this repository. Those packages are governed by their own commercial license and are not available under AGPL-3.0. The community edition runs without them.
+Kanbun is funded through enterprise licensing and managed hosting:
 
-Kanbun Cloud, the hosted version operated by the project authors, ships with these proprietary modules enabled. Pricing and terms are published at the project website.
+- **Enterprise licensing**: the commercial license in section 2, with the support, indemnification or OEM terms an organization needs.
+- **Managed hosting**: a hosted Kanbun operated by the project authors, for teams that do not want to run it themselves.
+
+There are no proprietary Pro plugins, and none are planned for now. The community edition in this repository is the complete product and stays AGPL-3.0-only.
+
+For an enterprise license, managed hosting or other commercial terms, contact: **mrsanten@tuta.com**.
 
 ## 4. Trademark
 

@@ -126,7 +126,7 @@ Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` i
    - *Why now:* the product is stable since v1.0 and has ten languages; a link people can share is the cheapest way to reach more self-hosters.
    - *Size:* M.
 
-5. [ ] **Monetization: enterprise licensing and managed hosting; no Pro plugins planned for now.** Decision: Kanbun will not ship `@kanbun/pro-*` plugins for the time being. Revenue will come from enterprise licenses and managed hosting; the community edition stays AGPL. The concrete follow-up is to align `README.md` ("Pro modules (optional)"), `LICENSING.md` (section 3) and any footer or badge wording so they no longer promise Pro modules or a `KANBUN_LICENSE_KEY` unlock that does not exist. The unused loader in `src/lib/plugins.ts` can stay until that wording is cleaned up. Not in scope: building a plugin.
+5. [x] **Monetization: enterprise licensing and managed hosting; no Pro plugins planned for now.** Decision recorded: Kanbun will not ship `@kanbun/pro-*` plugins for the time being. Revenue comes from enterprise licenses and managed hosting; the community edition stays AGPL. `README.md` (the "Pro modules (optional)" section is gone; the License section states the model), `LICENSING.md` (section 3) and the feature request template no longer promise Pro modules or a `KANBUN_LICENSE_KEY` unlock. The unused loader in `src/lib/plugins.ts` and the footer edition badge (which shows `Community` unless a plugin and key are present, and none exist) stay as they are. Not in scope: building a plugin.
    - *Why now:* the README currently offers something people cannot get, and the product direction is now explicit.
    - *Size:* S.
 

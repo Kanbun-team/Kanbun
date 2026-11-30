@@ -255,25 +255,6 @@ scripts/
 - Performance: the 500-card board budget, how to measure it and the rules that keep the board fast (memoized columns and cards, stable handlers) are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md). `E2E_PERF=1 npx playwright test e2e/perf.spec.ts` runs the performance guard.
 - Live updates use an in-process event bus (`src/lib/realtime.ts`) and SSE endpoints at `/api/boards/<id>/events` (a single board) and `/api/boards/events` (the boards list). In process by default; with `REDIS_URL` events go through Redis pub/sub so every instance delivers them ([docs/SCALING.md](docs/SCALING.md)).
 
-## Pro modules (optional)
-
-Kanbun supports drop-in proprietary modules distributed as separate npm packages named `@kanbun/pro-*`. The community edition runs without them. To enable Pro:
-
-1. `npm install @kanbun/pro-<module>` (requires a Pro license, sold separately).
-2. Set `KANBUN_LICENSE_KEY` in your environment.
-3. Restart the server. The footer badge switches from `Community` to `Pro`.
-
-Plugin contract lives in [src/lib/plugins.ts](src/lib/plugins.ts). Each Pro package's default export must implement:
-
-```ts
-export default {
-  id: "string-id",
-  name: "Display name",
-  version: "1.0.0",
-  init: async () => { /* register routes, server actions, jobs, etc. */ },
-};
-```
-
 ## Security
 
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability (privately, through GitHub security advisories), the security model and a hardening checklist for operators.
@@ -284,6 +265,8 @@ Kanbun is dual-licensed.
 
 - **AGPL-3.0-only** for open-source / self-hosted use. Full text in [LICENSE](./LICENSE).
 - **Commercial license** available for organizations that cannot accept the AGPL network-copyleft clause, or for OEM / SaaS embedding. Contact: **mrsanten@tuta.com**.
+
+The project is funded through enterprise licensing and managed hosting. There are no paid Pro plugins, and none are planned for now: the community edition in this repository is the whole product and stays AGPL. For an enterprise license, managed hosting or other commercial terms, contact **mrsanten@tuta.com**.
 
 See [LICENSING.md](./LICENSING.md) for the long form.
 
