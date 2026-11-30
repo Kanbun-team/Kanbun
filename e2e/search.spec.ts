@@ -269,6 +269,162 @@ test("new card on the current board from the palette", async ({ page }) => {
   await expect(card(page, "Backlog", title)).toBeVisible();
 });
 
+/** Types into the palette, moves the virtual focus to `name` and runs it with Enter. */
+async function runOption(page: Page, filter: string, name: string | RegExp) {
+  const input = palette(page).getByRole("textbox").first();
+  await input.fill("");
+  await input.pressSequentially(filter);
+  const option = palette(page).getByRole("option", typeof name === "string" ? { name, exact: true } : { name });
+  await expect(option).toBeVisible();
+  // React Aria may highlight the first match by itself while we type: steer
+  // from wherever the highlight is, up or down, until it is on the option.
+  const target = await option.getAttribute("id");
+  await expect(async () => {
+    const ids = await palette(page).getByRole("option").evaluateAll((els) => els.map((el) => el.id));
+    const active = await input.getAttribute("aria-activedescendant");
+    if (active !== target) {
+      const from = active ? ids.indexOf(active) : -1;
+      await page.keyboard.press(from < ids.indexOf(target!) ? "ArrowDown" : "ArrowUp");
+    }
+    expect(await input.getAttribute("aria-activedescendant")).toBe(target);
+  }).toPass({ timeout: 5000 });
+  await page.keyboard.press("Enter");
+}
+
+test("open card from the keyboard: deadline, tags, assignees, watch, trash with undo", async ({ page }) => {
+  await loginAs(page, "admin");
+  await openDemoBoard(page);
+  const title = `Palette more ${Date.now()}`;
+  await addCard(page, "To do", title);
+  await page.keyboard.press("Escape");
+  await card(page, "To do", title).getByRole("link").click();
+  await page.waitForURL(/\/cards\//);
+  const cardUrl = page.url();
+
+  // Deadline: the shared date picker, inside the palette.
+  await openPalette(page);
+  await runOption(page, "deadline", "Set deadline");
+  const picker = palette(page);
+  await expect(picker.getByRole("heading", { name: `Deadline for ${title}` })).toBeVisible();
+  await expect(picker.getByRole("button", { name: /^Today/ })).toBeFocused();
+  await expect(picker.getByRole("button", { name: "Back to search" })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await page.keyboard.press("Tab");
+  await expect(picker.getByRole("button", { name: /^Tomorrow/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(toast(page)).toContainText(`Deadline of "${title}" set to`);
+  await expect(palette(page)).toHaveCount(0);
+
+  // Escape in the picker goes back to the search, then the deadline is cleared.
+  await openPalette(page);
+  await runOption(page, "deadline", "Change deadline");
+  await expect(palette(page).getByRole("button", { name: /^Tomorrow/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  const search = palette(page).getByRole("textbox", { name: "Search boards, cards and comments" });
+  await expect(search).toBeFocused();
+  await runOption(page, "clear deadline", "Clear deadline");
+  await expect(toast(page)).toContainText(`Deadline of "${title}" cleared`);
+
+  // Tags: a filterable list of the board's tags.
+  await openPalette(page);
+  await runOption(page, "tags", "Add or remove tags");
+  const tagsInput = palette(page).getByRole("textbox", { name: `Tags for ${title}` });
+  await expect(tagsInput).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: "Add tag Design" })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await runOption(page, "bug", "Add tag Bug");
+  await expect(toast(page)).toContainText(`Tag Bug added to "${title}"`);
+  await openPalette(page);
+  await runOption(page, "tags", "Add or remove tags");
+  // Tags already on the card come first.
+  await expect(palette(page).getByRole("option").first()).toHaveAccessibleName("Remove tag Bug");
+  // Backspace in the empty filter goes back to the search.
+  await page.keyboard.press("Backspace");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // Someone else as assignee, found by name or username.
+  await openPalette(page);
+  await runOption(page, "assignees", "Change assignees");
+  await expect(palette(page).getByRole("textbox", { name: `Assignees for ${title}` })).toBeFocused();
+  expect(await axeViolations(page)).toEqual([]);
+  await runOption(page, "julia", "Assign Julia Kowalczyk");
+  await expect(toast(page)).toContainText(`Julia Kowalczyk is assigned to "${title}"`);
+  await openPalette(page);
+  await runOption(page, "assignees", "Change assignees");
+  await expect(palette(page).getByRole("option").first()).toHaveAccessibleName("Unassign Julia Kowalczyk");
+  await runOption(page, "tomek", "Assign Tomek Wiśniewski");
+  await expect(toast(page)).toContainText(`Tomek Wiśniewski is assigned to "${title}"`);
+
+  // Watch: the creator watches the card, so the palette offers to stop.
+  await openPalette(page);
+  await runOption(page, "watch", "Stop watching card");
+  await expect(toast(page)).toContainText("You stopped watching this card");
+  const panel = page.getByRole("dialog", { name: "Open card" });
+  await expect(panel.getByRole("button", { name: "Watch", exact: true })).toBeVisible();
+  await openPalette(page);
+  await runOption(page, "watch", "Watch card");
+  await expect(toast(page)).toContainText("You are watching this card");
+  await expect(panel.getByRole("button", { name: "Watching" })).toBeVisible();
+
+  // Trash the open card: the board shows, and Undo brings the card back.
+  await openPalette(page);
+  await runOption(page, "trash", "Move card to trash");
+  await expect(toast(page)).toContainText("Card deleted");
+  await expect(page).toHaveURL(/\/tasks\/[^/]+$/);
+  await expect(card(page, "To do", title)).toHaveCount(0);
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(toast(page)).toContainText("Restored");
+  const face = card(page, "To do", title);
+  await expect(face).toBeVisible();
+  await expect(face).toContainText("Bug");
+  await page.goto(cardUrl);
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+});
+
+test("right arrow on a card result: copy link, sub-views return to the card, trash with undo", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await loginAs(page, "admin");
+  await openDemoBoard(page);
+  const stamp = Date.now();
+  const title = `Arrow more ${stamp}`;
+  await addCard(page, "To do", title);
+  await page.keyboard.press("Escape");
+
+  async function cardActions() {
+    const input = await openPalette(page);
+    await input.fill(`arrow more ${stamp}`);
+    await highlight(page, palette(page).getByRole("option", { name: new RegExp(title) }));
+    await page.keyboard.press("ArrowRight");
+    await expect(palette(page).getByRole("textbox", { name: `Actions for ${title}` })).toBeFocused();
+  }
+
+  await cardActions();
+  await runOption(page, "copy", "Copy card link");
+  await expect(toast(page)).toContainText(`Link to "${title}" copied`);
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/^http:\/\/localhost:\d+\/tasks\/[^/]+\/cards\/[^/]+$/);
+
+  // A sub-view opened from the card's actions goes back to them.
+  await cardActions();
+  await runOption(page, "assignees", "Change assignees");
+  await expect(palette(page).getByRole("button", { name: "Back to card actions" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(palette(page).getByRole("textbox", { name: `Actions for ${title}` })).toBeFocused();
+  await runOption(page, "deadline", "Set deadline");
+  await page.keyboard.press("Backspace");
+  await expect(palette(page).getByRole("textbox", { name: `Actions for ${title}` })).toBeFocused();
+
+  await runOption(page, "trash", "Move card to trash");
+  await expect(toast(page)).toContainText("Card deleted");
+  await expect(card(page, "To do", title)).toHaveCount(0);
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, "To do", title)).toBeVisible();
+
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`palette accessibility (${colorScheme})`, () => {
     test.use({ colorScheme });
@@ -281,5 +437,36 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(palette(page).getByRole("option", { name: /Responsive navigation/ })).toBeVisible();
       expect(await axeViolations(page)).toEqual([]);
     });
+
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      test(`card sub-views pass axe at ${size.width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize(size);
+        await loginAs(page, "admin");
+        await page.goto("/tasks");
+        await page.getByRole("link", { name: /Website relaunch/ }).first().click();
+        await page.waitForURL(/\/tasks\/[^/]+$/);
+        // The demo card with tags and assignees, opened by its link.
+        const input = await openPalette(page);
+        await input.fill("figma");
+        await highlight(page, palette(page).getByRole("option", { name: /Responsive navigation/ }));
+        await page.keyboard.press("ArrowRight");
+        const views: [string, string | RegExp][] = [
+          ["deadline", /^(Set|Change) deadline$/],
+          ["tags", "Add or remove tags"],
+          ["assignees", "Change assignees"],
+        ];
+        for (const [filter, name] of views) {
+          await runOption(page, filter, name);
+          expect(await axeViolations(page)).toEqual([]);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+          await testInfo.attach(`palette-${filter}-${colorScheme}-${size.width}`, {
+            body: await palette(page).screenshot(),
+            contentType: "image/png",
+          });
+          await page.keyboard.press("Escape");
+          await expect(palette(page).getByRole("textbox", { name: /^Actions for / })).toBeFocused();
+        }
+      });
+    }
   });
 }

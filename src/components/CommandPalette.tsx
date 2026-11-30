@@ -17,9 +17,16 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
+  CalendarX,
+  Check,
+  Eye,
+  EyeOff,
   FileText,
   Flag,
   Keyboard,
+  Link2,
+  Tag,
   LayoutGrid,
   ListTodo,
   MoveRight,
@@ -29,17 +36,32 @@ import {
   Trash2,
   UserMinus,
   UserPlus,
+  Users,
   BarChart3,
 } from "lucide-react";
-import { t, type DictKey, type Locale } from "@/lib/i18n";
+import Avatar from "@/components/Avatar";
+import { intlLocale, t, type DictKey, type Locale } from "@/lib/i18n";
 import { useUi } from "@/components/ui/UiProvider";
 import { ShortcutsDialog } from "@/components/board/dialogs";
 import { cn } from "@/lib/utils";
-import { buildFtsQuery, matchesTerms, parseSnippet, searchTerms, squashWhitespace } from "@/lib/search-query";
+import { buildFtsQuery, parseSnippet, searchTerms, squashWhitespace } from "@/lib/search-query";
 import { searchAction, type SearchResults } from "@/server/search-actions";
 import { paletteBoardAction, paletteCardAction, type PaletteBoard, type PaletteCard, type PaletteColumn } from "@/server/palette-actions";
-import { addCardAction, moveCardAction, toggleAssigneeAction, updateCardAction } from "@/server/tasks-actions";
+import {
+  addCardAction,
+  deleteCardAction,
+  moveCardAction,
+  toggleAssigneeAction,
+  toggleCardTagAction,
+  updateCardAction,
+} from "@/server/tasks-actions";
+import { toggleCardWatchAction } from "@/server/watch-actions";
 import { PRIORITIES, priorityLabel } from "@/lib/labels";
+import { deadlineKey } from "@/lib/board-views";
+import { cardUrl, deadlineField, deadlineLabel, matchesOption, onFirst, personName } from "@/lib/command-palette";
+import { DatePickerPanel } from "@/components/ui/DatePicker";
+import { sendOrWarn } from "@/components/ui/offline";
+import { useUndo } from "@/components/ui/useUndo";
 import { markLocalCards } from "@/components/board/live-changes";
 import type { ActionResult } from "@/lib/action-result";
 import type { RuleRunNotice } from "@/lib/automations";
@@ -50,11 +72,15 @@ import { useRuleUndo } from "@/components/ui/useRuleUndo";
 // here. React Aria's Autocomplete keeps focus in the input and moves a virtual
 // focus (aria-activedescendant) through the list.
 //
-// Card actions (open, move to a column, assign to me, priority): for the card
-// on screen they are listed under its title; for a card in the results, the
-// right arrow switches the palette to that card's actions (Escape or
-// Backspace goes back). On a board, "New card on <board>" asks for a title
-// and adds the card to the first column.
+// Card actions (open, move to a column, assign to me, priority, deadline,
+// tags, assignees, watch, copy link, move to trash): for the card on screen
+// they are listed under its title; for a card in the results, the right
+// arrow switches the palette to that card's actions (Escape or Backspace
+// goes back). Deadline, tags and assignees open a sub-view (the shared date
+// picker, or a filterable list of the board's tags or people); Escape,
+// Backspace or the back button return to where it was opened from. On a
+// board, "New card on <board>" asks for a title and adds the card to the
+// first column.
 
 const OPEN_EVENT = "kanbun:open-command-palette";
 const DEBOUNCE_MS = 150;
@@ -191,13 +217,21 @@ interface PaletteItem {
   label: string;
   icon: ReactNode;
   run: () => void;
+  /** Also matched by the filter (a person's username). */
+  keywords?: string;
+  /** Shown after the label (a check for a tag on the card). */
+  trailing?: ReactNode;
 }
+
+/** Sub-views of a card's actions. `from` is where Back returns to. */
+type CardView = "deadline" | "tags" | "people";
 
 type Mode =
   | { kind: "search" }
   | { kind: "card"; card: PaletteCard }
   | { kind: "loading"; title: string }
-  | { kind: "newCard"; board: PaletteBoard; column: PaletteColumn };
+  | { kind: "newCard"; board: PaletteBoard; column: PaletteColumn }
+  | { kind: CardView; card: PaletteCard; from: "search" | "card" };
 
 /** The board or card the page behind the palette shows, from the URL. */
 function pageContext(pathname: string): { boardId: string; cardId: string | null } | null {
@@ -217,6 +251,7 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   const pathname = usePathname();
   const ui = useUi();
   const offerRuleUndo = useRuleUndo();
+  const offerUndo = useUndo();
   const { report } = ui;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; data: SearchResults } | null>(null);
@@ -279,8 +314,10 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   async function change(run: () => Promise<ActionResult<unknown>>, message: string) {
     if (busy) return;
     setBusy(true);
-    const result = ui.report(await run());
+    const raw = await sendOrWarn(ui, run);
     setBusy(false);
+    if (!raw) return;
+    const result = ui.report(raw);
     if (!result.ok) return;
     onClose();
     // A move can set off automation rules: their toast offers Undo.
@@ -290,8 +327,44 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   }
 
   function back() {
-    setMode({ kind: "search" });
+    if (isCardView(mode) && mode.from === "card") setMode({ kind: "card", card: mode.card });
+    else setMode({ kind: "search" });
     setQuery("");
+  }
+
+  function openView(view: CardView, card: PaletteCard) {
+    setMode({ kind: view, card, from: mode.kind === "card" ? "card" : "search" });
+    setQuery("");
+  }
+
+  /** Moves the card to the trash, with Undo in the toast (like the card menu). */
+  async function trash(card: PaletteCard) {
+    if (busy) return;
+    setBusy(true);
+    const raw = await sendOrWarn(ui, () => deleteCardAction(fd({ cardId: card.id })));
+    setBusy(false);
+    if (!raw) return;
+    const result = ui.report(raw);
+    if (!result.ok) return;
+    onClose();
+    // The card on screen is gone: show its board instead.
+    if (card.id === pageCardId) router.push(`/tasks/${card.boardId}`);
+    offerUndo(t("cardDeleted", locale), result.data.trashId);
+    router.refresh();
+  }
+
+  async function copyLink(card: PaletteCard) {
+    const url = cardUrl(window.location.origin, card.boardId, card.id);
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // No clipboard (a plain-http address that is not localhost, or blocked).
+      copied = false;
+    }
+    onClose();
+    if (copied) ui.toast({ message: tr("paletteCardLinkCopied", { title: card.title }) });
+    else ui.toast({ message: tr("paletteCardLinkCopyFailed", { url }), tone: "error" });
   }
 
   async function openCardMode(cardId: string, title: string) {
@@ -342,6 +415,40 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
           ),
       });
     }
+    if (card.people.length > 0) {
+      items.push({
+        id: "people",
+        label: t("paletteCardPeople", locale),
+        icon: <Users size={16} aria-hidden />,
+        run: () => openView("people", card),
+      });
+    }
+    items.push({
+      id: "deadline",
+      label: t(card.deadline ? "paletteCardDeadlineChange" : "paletteCardDeadline", locale),
+      icon: <CalendarDays size={16} aria-hidden />,
+      run: () => openView("deadline", card),
+    });
+    if (card.deadline) {
+      items.push({
+        id: "deadline-clear",
+        label: t("paletteCardDeadlineClear", locale),
+        icon: <CalendarX size={16} aria-hidden />,
+        run: () =>
+          change(
+            () => updateCardAction(fd({ cardId: card.id, deadline: deadlineField(null) })),
+            tr("paletteCardDeadlineCleared", { title: card.title })
+          ),
+      });
+    }
+    if (card.tags.length > 0) {
+      items.push({
+        id: "tags",
+        label: t("paletteCardTags", locale),
+        icon: <Tag size={16} aria-hidden />,
+        run: () => openView("tags", card),
+      });
+    }
     for (const p of PRIORITIES) {
       if (p === card.priority) continue;
       const label = priorityLabel(p, locale);
@@ -356,7 +463,61 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
           ),
       });
     }
+    items.push(
+      {
+        id: "watch",
+        label: t(card.watching ? "paletteCardUnwatch" : "paletteCardWatch", locale),
+        icon: card.watching ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />,
+        run: () => change(() => toggleCardWatchAction(card.id), t(card.watching ? "watchCardOff" : "watchCardOn", locale)),
+      },
+      {
+        id: "copy-link",
+        label: t("paletteCardCopyLink", locale),
+        icon: <Link2 size={16} aria-hidden />,
+        run: () => void copyLink(card),
+      },
+      {
+        id: "trash",
+        label: t("paletteCardTrash", locale),
+        icon: <Trash2 size={16} aria-hidden />,
+        run: () => void trash(card),
+      }
+    );
     return items;
+  }
+
+  /** "Add tag" or "Remove tag" for each of the board's tags, the card's own first. */
+  function tagItems(card: PaletteCard): PaletteItem[] {
+    return onFirst(card.tags).map((tag) => ({
+      id: tag.id,
+      label: tr(tag.on ? "paletteTagRemove" : "paletteTagAdd", { tag: tag.name }),
+      icon: <span aria-hidden className="block w-3 h-3 rounded-full" style={{ backgroundColor: tag.color }} />,
+      trailing: tag.on ? <Check size={16} aria-hidden className="text-accent" /> : undefined,
+      run: () =>
+        change(
+          () => toggleCardTagAction(fd({ cardId: card.id, tagId: tag.id, on: tag.on ? "0" : "1" })),
+          tr(tag.on ? "paletteTagRemoved" : "paletteTagAdded", { tag: tag.name, title: card.title })
+        ),
+    }));
+  }
+
+  /** "Assign" or "Unassign" for each person who can be assigned, the card's assignees first. */
+  function peopleItems(card: PaletteCard): PaletteItem[] {
+    return onFirst(card.people).map((person) => {
+      const name = personName(person);
+      return {
+        id: person.id,
+        label: tr(person.on ? "palettePersonUnassign" : "palettePersonAssign", { name }),
+        keywords: person.username,
+        icon: <Avatar src={person.avatarUrl} name={name} size={20} decorative />,
+        trailing: person.on ? <Check size={16} aria-hidden className="text-accent" /> : undefined,
+        run: () =>
+          change(
+            () => toggleAssigneeAction(fd({ cardId: card.id, userId: person.id, on: person.on ? "0" : "1" })),
+            tr(person.on ? "palettePersonUnassigned" : "palettePersonAssigned", { name, title: card.title })
+          ),
+      };
+    });
   }
 
   const actions: PaletteItem[] = useMemo(() => {
@@ -399,18 +560,27 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   const data = hasTerms && !pending ? results?.data : undefined;
   const boards = searching ? data?.boards ?? [] : [];
   const cards = searching ? data?.cards ?? [] : [];
-  const filter = (items: PaletteItem[]) => (pending ? [] : items.filter((a) => matchesTerms(a.label, terms)));
+  const filter = (items: PaletteItem[]) =>
+    pending ? [] : items.filter((a) => matchesOption(a.label, a.keywords, terms));
   const shownActions = searching ? filter(actions) : [];
   const contextCard = searching ? context.card : null;
   const shownContext = contextCard ? filter(cardItems(contextCard)) : [];
-  const modeCard = mode.kind === "card" ? mode.card : null;
-  const shownCardItems = modeCard ? filter(cardItems(modeCard)) : [];
+  // The list of a card's actions, or of its tags or people.
+  const scopedItems =
+    mode.kind === "card"
+      ? cardItems(mode.card)
+      : mode.kind === "tags"
+        ? tagItems(mode.card)
+        : mode.kind === "people"
+          ? peopleItems(mode.card)
+          : [];
+  const shownCardItems = filter(scopedItems);
 
   const runKey = (key: string) => {
     const [kind, id] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
     if (kind === "action") actions.find((a) => a.id === id)?.run();
     else if (kind === "context" && contextCard) cardItems(contextCard).find((a) => a.id === id)?.run();
-    else if (kind === "cardAction" && modeCard) cardItems(modeCard).find((a) => a.id === id)?.run();
+    else if (kind === "cardAction") scopedItems.find((a) => a.id === id)?.run();
     else if (kind === "board") go(`/tasks/${id}`);
     else if (kind === "card") {
       const card = cards.find((c) => c.id === id);
@@ -447,8 +617,11 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   const itemRow = (prefix: string, a: PaletteItem) => (
     <ListBoxItem key={a.id} id={`${prefix}:${a.id}`} textValue={a.label} className={itemClass}>
       <span hidden data-palette-key={`${prefix}:${a.id}`} />
-      <span className="text-ink-muted shrink-0">{a.icon}</span>
+      <span aria-hidden className="text-ink-muted shrink-0">
+        {a.icon}
+      </span>
       <span className="flex-1 min-w-0 truncate">{a.label}</span>
+      {a.trailing && <span className="shrink-0">{a.trailing}</span>}
     </ListBoxItem>
   );
 
@@ -484,19 +657,85 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
     );
   }
 
-  const scoped = mode.kind === "card" || mode.kind === "loading";
-  const scopeTitle = mode.kind === "card" ? mode.card.title : mode.kind === "loading" ? mode.title : "";
-  const inputLabel = scoped ? tr("paletteCardActionsLabel", { title: scopeTitle }) : t("paletteSearchLabel", locale);
+  if (mode.kind === "deadline") {
+    const card = mode.card;
+    const current = card.deadline ? deadlineKey(card.deadline) : null;
+    return (
+      <div
+        onKeyDownCapture={escapeBack}
+        onKeyDown={(e) => {
+          // Backspace goes back here too (there is no text to delete, except in the date field).
+          if (e.key === "Backspace" && !(e.target instanceof HTMLInputElement)) {
+            e.preventDefault();
+            back();
+          }
+        }}
+      >
+        <ScopeBar locale={locale} title={card.title} backLabel={backLabel(mode.from)} onBack={back} />
+        <div className="p-3" aria-busy={busy || undefined}>
+          <DatePickerPanel
+            title={tr("datePickerTitle", { title: card.title })}
+            value={current}
+            locale={locale}
+            onPick={(next) => {
+              if (next === current) {
+                back();
+                return;
+              }
+              void change(
+                () => updateCardAction(fd({ cardId: card.id, deadline: deadlineField(next) })),
+                next
+                  ? tr("paletteCardDeadlineSet", { title: card.title, date: deadlineLabel(next, intlLocale(locale)) })
+                  : tr("paletteCardDeadlineCleared", { title: card.title })
+              );
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const scoped = mode.kind !== "search";
+  const scopeTitle = mode.kind === "loading" ? mode.title : mode.kind === "search" ? "" : mode.card.title;
+  const inputLabel =
+    mode.kind === "tags"
+      ? tr("paletteTagsLabel", { title: scopeTitle })
+      : mode.kind === "people"
+        ? tr("palettePeopleLabel", { title: scopeTitle })
+        : scoped
+          ? tr("paletteCardActionsLabel", { title: scopeTitle })
+          : t("paletteSearchLabel", locale);
+  const placeholder =
+    mode.kind === "tags"
+      ? t("paletteTagsPlaceholder", locale)
+      : mode.kind === "people"
+        ? t("palettePeoplePlaceholder", locale)
+        : scoped
+          ? t("paletteCardActionsPlaceholder", locale)
+          : t("paletteSearchLabel", locale);
 
   return (
-    <div onKeyDownCapture={scoped ? escapeBack : undefined}>
+    // The tag and people lists get their own instance: the highlight
+    // (aria-activedescendant) must not point at an option of the card's
+    // actions they were opened from.
+    <div
+      key={mode.kind === "tags" || mode.kind === "people" ? mode.kind : "main"}
+      onKeyDownCapture={scoped ? escapeBack : undefined}
+    >
       <Autocomplete inputValue={query} onInputChange={setQuery}>
-        {scoped && <ScopeBar locale={locale} title={scopeTitle} onBack={back} />}
+        {scoped && (
+          <ScopeBar
+            locale={locale}
+            title={mode.kind === "tags" || mode.kind === "people" ? inputLabel : scopeTitle}
+            backLabel={backLabel(isCardView(mode) ? mode.from : "search")}
+            onBack={back}
+          />
+        )}
         <TextField aria-label={inputLabel} autoFocus className="flex items-center gap-2 border-b border-line px-4 focus-within:shadow-[inset_0_-2px_0_rgb(var(--accent))]">
           <Search size={18} aria-hidden className="text-ink-muted shrink-0" />
           <Input
             ref={inputRef}
-            placeholder={scoped ? t("paletteCardActionsPlaceholder", locale) : t("paletteSearchLabel", locale)}
+            placeholder={placeholder}
             className="flex-1 min-w-0 h-12 text-md text-ink placeholder:text-ink-muted !bg-transparent !border-0 !shadow-none !rounded-none !p-0 !outline-none"
             onKeyDown={(e) => {
               const input = e.currentTarget;
@@ -517,9 +756,10 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
                 }
                 return;
               }
-              // Enter with nothing highlighted (after pasting or deleting text)
-              // opens the top result.
-              if (e.key === "Enter" && firstKey && !input.getAttribute("aria-activedescendant")) {
+              // Enter with nothing highlighted (after pasting or deleting text,
+              // or when the highlight points at an option of a list that was
+              // just replaced) opens the top result.
+              if (e.key === "Enter" && firstKey && !activeKey()) {
                 e.preventDefault();
                 runKey(firstKey);
               }
@@ -610,7 +850,26 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
 /** Position past the end: the server puts the card last in the column. */
 const END_OF_COLUMN = 1_000_000;
 
-function ScopeBar({ locale, title, onBack }: { locale: Locale; title: string; onBack: () => void }) {
+function isCardView(mode: Mode): mode is Extract<Mode, { kind: CardView }> {
+  return mode.kind === "deadline" || mode.kind === "tags" || mode.kind === "people";
+}
+
+/** The back button's text: a sub-view opened from a card's actions returns there. */
+function backLabel(from: "search" | "card"): DictKey {
+  return from === "card" ? "paletteBackToActions" : "paletteBack";
+}
+
+function ScopeBar({
+  locale,
+  title,
+  backLabel = "paletteBack",
+  onBack,
+}: {
+  locale: Locale;
+  title: string;
+  backLabel?: DictKey;
+  onBack: () => void;
+}) {
   return (
     <div className="flex items-center gap-2 border-b border-line px-2 py-1.5 text-sm text-ink-muted">
       <button
@@ -619,7 +878,7 @@ function ScopeBar({ locale, title, onBack }: { locale: Locale; title: string; on
         className="inline-flex items-center gap-1 rounded-control px-2 min-h-8 hover:text-ink hover:bg-ink/5"
       >
         <ArrowLeft size={14} aria-hidden />
-        {t("paletteBack", locale)}
+        {t(backLabel, locale)}
       </button>
       <span aria-hidden>/</span>
       <span className="truncate font-medium text-ink">{title}</span>

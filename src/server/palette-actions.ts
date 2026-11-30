@@ -7,8 +7,9 @@ import { loadBoardAccess } from "@/server/board-access";
 import { safeAction } from "@/server/safe-action";
 
 // What the command palette needs to offer card and board actions (move,
-// assign to me, priority, new card). The mutations themselves go through the
-// regular card actions in tasks-actions.ts.
+// assign, priority, deadline, tags, watch, trash, new card). The mutations
+// themselves go through the regular card actions (tasks-actions.ts,
+// watch-actions.ts).
 
 export interface PaletteColumn {
   id: string;
@@ -19,6 +20,23 @@ export interface PaletteBoard {
   id: string;
   name: string;
   columns: PaletteColumn[];
+}
+
+export interface PaletteTag {
+  id: string;
+  name: string;
+  color: string;
+  /** On this card. */
+  on: boolean;
+}
+
+export interface PalettePerson {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  /** Assigned to this card. */
+  on: boolean;
 }
 
 export interface PaletteCard {
@@ -32,8 +50,20 @@ export interface PaletteCard {
   assignedToMe: boolean;
   /** Only board members can be assigned (an admin may not be one). */
   canAssignMe: boolean;
+  /** Stored deadline (UTC midnight, ISO) or null. */
+  deadline: string | null;
+  /** The board's tags, in board order, marked when on the card. */
+  tags: PaletteTag[];
+  /**
+   * Who can be assigned: active board members, plus anyone still assigned who
+   * no longer is (so they can be removed).
+   */
+  people: PalettePerson[];
+  watching: boolean;
   board: PaletteBoard;
 }
+
+const person = { select: { id: true, username: true, displayName: true, avatarUrl: true } } as const;
 
 const idSchema = z.string().min(1).max(64);
 
@@ -59,30 +89,56 @@ export async function paletteCardAction(cardId: string): Promise<ActionResult<Pa
     const id = idSchema.parse(cardId);
     const card = await prisma.taskCard.findUnique({
       where: { id },
-      select: { id: true, title: true, columnId: true, priority: true, column: { select: { boardId: true } } },
+      select: {
+        id: true,
+        title: true,
+        columnId: true,
+        priority: true,
+        deadline: true,
+        column: { select: { boardId: true } },
+        tags: { select: { tagId: true } },
+        assignees: { select: { user: person } },
+      },
     });
     if (!card) throw new ActionError("notFound");
-    const access = await loadBoardAccess(card.column.boardId);
-    const [board, mine, member] = await Promise.all([
-      boardWithColumns(card.column.boardId),
-      prisma.taskCardAssignee.findUnique({
+    const boardId = card.column.boardId;
+    const access = await loadBoardAccess(boardId);
+    const [board, members, tags, watcher] = await Promise.all([
+      boardWithColumns(boardId),
+      prisma.boardMember.findMany({
+        where: { boardId, user: { deactivatedAt: null } },
+        select: { user: person },
+      }),
+      prisma.boardTag.findMany({
+        where: { boardId },
+        orderBy: { position: "asc" },
+        select: { id: true, name: true, color: true },
+      }),
+      prisma.cardWatcher.findUnique({
         where: { cardId_userId: { cardId: id, userId: access.userId } },
         select: { userId: true },
       }),
-      prisma.boardMember.findUnique({
-        where: { boardId_userId: { boardId: card.column.boardId, userId: access.userId } },
-        select: { userId: true },
-      }),
     ]);
+    const assigned = new Set(card.assignees.map((a) => a.user.id));
+    const tagged = new Set(card.tags.map((tg) => tg.tagId));
+    const people = new Map<string, PalettePerson>();
+    for (const { user } of [...members, ...card.assignees]) {
+      if (!people.has(user.id)) people.set(user.id, { ...user, on: assigned.has(user.id) });
+    }
+    const isMember = members.some((m) => m.user.id === access.userId);
     return {
       id: card.id,
       title: card.title,
-      boardId: card.column.boardId,
+      boardId,
       columnId: card.columnId,
       priority: card.priority,
       meId: access.userId,
-      assignedToMe: !!mine,
-      canAssignMe: !!mine || !!member,
+      assignedToMe: assigned.has(access.userId),
+      canAssignMe: assigned.has(access.userId) || isMember,
+      deadline: card.deadline ? card.deadline.toISOString() : null,
+      tags: tags.map((tg) => ({ ...tg, on: tagged.has(tg.id) })),
+      people: [...people.values()],
+      watching: !!watcher,
       board,
     };
   });
