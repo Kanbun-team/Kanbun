@@ -3,7 +3,7 @@
 export const SITE_URL = "https://kanbun.io";
 export const REPO_URL = "https://github.com/Kanbun-team/Kanbun";
 export const REPO_BRANCH = "main";
-export const CONTACT_EMAIL = "mrsanten@tuta.com";
+export const CONTACT_EMAIL = "hello@kanbun.io";
 export const IMAGE_REF = "ghcr.io/kanbun-team/kanbun";
 
 /** mailto: link with a prefilled subject, used by every commercial CTA. */

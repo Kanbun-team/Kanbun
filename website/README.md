@@ -9,7 +9,7 @@ This folder is its own npm package. Nothing in it is a dependency of the app, an
 | Path | What it is |
 | --- | --- |
 | `src/pages/index.astro` | Landing page |
-| `src/pages/pricing.astro` | Community, enterprise license and managed hosting. No prices: "Contact" goes to `mailto:mrsanten@tuta.com`. Keep it in line with `LICENSING.md` section 3. |
+| `src/pages/pricing.astro` | Community, enterprise license and managed hosting. No prices: "Contact" goes to `mailto:hello@kanbun.io` (`CONTACT_EMAIL` in `src/lib/site.mjs`, also used by the landing page and the footer). Keep it in line with `LICENSING.md` section 3. |
 | `src/pages/docs/` | `/docs/` and one page per doc |
 | `src/lib/docs-manifest.mjs` | Which repository files become doc pages, their slugs, sidebar labels and groups |
 | `src/lib/markdown-plugins.mjs` | Rewrites links written for GitHub (`ROADMAP.md`, `../README.md#environment`) into site links, and wraps tables |
