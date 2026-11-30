@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- Project website for https://kanbun.io in `website/`: a static Astro site with a landing page, a pricing page (community edition free under the AGPL, enterprise license and managed hosting on request) and the repository's docs, rendered from the Markdown files at build time. Served by Cloudflare Workers Static Assets; not deployed yet, see `website/README.md` for the deploy and domain steps. A new `Website` CI job type-checks and builds it. The app itself is unchanged.
+- Project website for https://kanbun.io in `website/`: a static Astro site with a landing page, a pricing page (community edition free under the AGPL, enterprise license and managed hosting on request) and the repository's docs, rendered from the Markdown files at build time. Live at https://kanbun.io (Cloudflare Workers Static Assets, `www` redirects to the apex) and set as the repository homepage; `website/README.md` has the deploy steps. A new `Website` CI job type-checks and builds it. The app itself is unchanged.
 - Phase 7 of the [roadmap](docs/ROADMAP.md): release notes from the changelog, contributors and Discussions, a project website, monetization through enterprise licensing and managed hosting (no Pro plugins), and the remaining command palette card actions, card archive, scheduled backups and REST API coverage.
 
 - More card actions in the command palette (Cmd/Ctrl+K), for the card on screen and for a search result after Right arrow:
