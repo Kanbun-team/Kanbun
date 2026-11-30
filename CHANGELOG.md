@@ -18,11 +18,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - **Copy card link** copies the card's address and confirms it in a toast.
   - **Move card to trash**, with Undo in the toast, like the card menu. Trashing the card on screen shows its board.
   - In a sub-view, Escape, Backspace (in an empty filter) or the back button returns to where it was opened from: the search, or the card's actions.
+- Vietnamese (Tiếng Việt) as a UI language, picked in Settings or detected from the browser. It uses the informal "bạn" and the terms thẻ, bảng and cột for card, board and column. CSV import also recognizes Vietnamese column headers and priority names, whether the accents are typed precomposed or combining.
+- GitHub Discussions for questions (Q&A) and ideas (Ideas). The "New issue" page links to them, and blank issues are off, so issues go through the bug, feature or translation templates.
 
 ### Changed
 
 - GitHub release notes are now taken from this changelog: the `Release` workflow uses the tag's `## [X.Y.Z]` section as the "Changes" body and fails when it is missing; the list of merged pull requests is only an appendix. The release notes of v1.1.0 to v1.4.0 were backfilled from their sections here.
 - Docs no longer promise Pro modules: the "Pro modules (optional)" section is gone from the README, and `LICENSING.md` section 3 and the feature request template now say that monetization is enterprise licensing and managed hosting, with no Pro plugins planned and the community edition staying AGPL.
+
+### Fixed
+
+- Docker pull commands use the lowercase image path `ghcr.io/kanbun-team/kanbun`. The release and nightly workflows printed `ghcr.io/Kanbun-team/Kanbun` in their notes, which Docker rejects because image names must be lowercase.
 
 ## [1.4.0] - 2026-11-19
 
