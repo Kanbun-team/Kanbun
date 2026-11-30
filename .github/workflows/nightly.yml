@@ -104,6 +104,13 @@ jobs:
         run: |
           git tag -f nightly ${{ needs.check.outputs.sha }}
           git push -f origin refs/tags/nightly
+      # Docker rejects uppercase image names, and github.repository is
+      # Kanbun-team/Kanbun, so the pull commands use the lowercased path.
+      - name: Image path
+        id: image
+        env:
+          REPO: ${{ github.repository }}
+        run: echo "ref=ghcr.io/${REPO,,}" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
@@ -117,14 +124,14 @@ jobs:
             ## Pull
 
             ```
-            docker pull ghcr.io/${{ github.repository }}:nightly
+            docker pull ${{ steps.image.outputs.ref }}:nightly
             ```
 
             Pinned variants for this build:
 
             ```
-            ghcr.io/${{ github.repository }}:nightly-${{ needs.check.outputs.date }}
-            ghcr.io/${{ github.repository }}:sha-${{ needs.check.outputs.short_sha }}
+            ${{ steps.image.outputs.ref }}:nightly-${{ needs.check.outputs.date }}
+            ${{ steps.image.outputs.ref }}:sha-${{ needs.check.outputs.short_sha }}
             ```
 
             Multi-arch: `linux/amd64`, `linux/arm64`. Image digest: `${{ needs.docker.outputs.digest }}`.

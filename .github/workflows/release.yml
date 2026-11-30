@@ -88,7 +88,8 @@ jobs:
           changes="$RUNNER_TEMP/changes.md"
           node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$changes"
           {
-            printf '## Docker\n\n```\ndocker pull ghcr.io/%s:%s\n```\n\n' "$REPO" "$VERSION"
+            # Docker rejects uppercase image names: Kanbun-team/Kanbun -> kanbun-team/kanbun.
+            printf '## Docker\n\n```\ndocker pull ghcr.io/%s:%s\n```\n\n' "${REPO,,}" "$VERSION"
             printf 'Multi-arch: `linux/amd64`, `linux/arm64`. Image digest: `%s`.\n\n' "$DIGEST"
             printf '## Self-host\n\n'
             printf 'See [README](https://github.com/%s#quick-start-docker) for the full quick-start. Database migrations run automatically on container start.\n\n' "$REPO"
