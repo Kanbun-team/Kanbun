@@ -11,8 +11,9 @@ git checkout main && git pull
 # 2. Bump version
 npm version <patch|minor|major> --no-git-tag-version
 
-# 3. Update CHANGELOG.md (move Unreleased -> new version, add date)
+# 3. Update CHANGELOG.md (move Unreleased -> a "## [X.Y.Z] - YYYY-MM-DD" section)
 $EDITOR CHANGELOG.md
+node scripts/release-notes.mjs vX.Y.Z   # prints the notes the release will get
 
 # 4. Update src/lib/changelog.ts with the same entry (so /whats-new shows it in-app)
 $EDITOR src/lib/changelog.ts
@@ -24,7 +25,7 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin main vX.Y.Z
 ```
 
-The `Release` workflow takes over once the tag is pushed. It builds a multi-arch Docker image (amd64 + arm64), pushes it to `ghcr.io/<owner>/kanbun:vX.Y.Z` (also `:X.Y`, `:X`, and `:latest`), and creates a GitHub release with auto-generated notes from PRs since the last tag.
+The `Release` workflow takes over once the tag is pushed. It builds a multi-arch Docker image (amd64 + arm64), pushes it to `ghcr.io/<owner>/kanbun:vX.Y.Z` (also `:X.Y`, `:X`, and `:latest`), and creates a GitHub release whose notes are the `## [X.Y.Z]` section of `CHANGELOG.md`. A tag without that section fails the workflow before any image is pushed.
 
 ## Versioning rules
 
@@ -69,6 +70,8 @@ The release workflow detects the suffix and:
 - Marks the GitHub release as `prerelease`.
 - Skips the `:latest` Docker tag (only `:0.2.0-rc.1` is published).
 
+An RC tag needs its own `## [0.2.0-rc.1] - YYYY-MM-DD` section in `CHANGELOG.md`, like any release.
+
 ## Hotfix process
 
 ```bash
@@ -96,10 +99,12 @@ Failing PRs are blocked from merging once you turn on branch protection in repo 
 1. Builds Docker image for `linux/amd64` + `linux/arm64`.
 2. Pushes to `ghcr.io/<owner>/kanbun` with tags: `vX.Y.Z`, `X.Y`, `X`, and `latest` (only stable, not pre-releases).
 3. Attaches build provenance and SBOM to the image.
-4. Creates a GitHub release. Notes are auto-generated from merged PRs since the last tag, categorized via `.github/release.yml` (PR labels: `feat`, `fix`, `breaking-change`, etc.).
+4. Creates a GitHub release. The notes are the Docker pull command and digest, the self-host pointer, and under **Changes** the tag's section of `CHANGELOG.md` (`v1.4.0` takes `## [1.4.0]`, up to the next `## [` heading), extracted by `scripts/release-notes.mjs`. If that section is missing or empty the job fails; there is no release without changes listed. The changelog is the source of truth: GitHub's list of merged PRs since the last tag (categorized via `.github/release.yml`) is only appended under **Pull requests**, and is often just the compare link because most work lands on `main` without a PR.
+
+`npm test` checks the extractor and that every version in the changelog's compare-link footer has a section, so a broken extractor shows up in CI, not on tag day.
 
 ## Changelog discipline
 
 Every user-visible change should land in `CHANGELOG.md` (machine-readable history) **and** `src/lib/changelog.ts` (in-app `/whats-new` page). The two files share the same entries. In the in-app version each title and item needs English (`en`); every other UI language is optional and falls back to English, so adding a language never means translating old release notes.
 
-For PR titles, use Conventional Commits prefixes (`feat:`, `fix:`, `docs:`, etc.) so the categorization in `release.yml` works without label churn. Add labels (`feat`, `fix`, `breaking-change`) where the prefix alone is ambiguous.
+For PR titles, use Conventional Commits prefixes (`feat:`, `fix:`, `docs:`, etc.) so the **Pull requests** appendix is categorized by `.github/release.yml` without label churn. Add labels (`feat`, `fix`, `breaking-change`) where the prefix alone is ambiguous.
