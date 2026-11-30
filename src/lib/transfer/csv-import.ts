@@ -14,18 +14,19 @@ export const MAX_CSV_ROWS = 5000;
 
 // Header names recognized automatically (lowercase, compared without spaces,
 // dashes and underscores). Includes the headers of Kanbun's own CSV export and
-// the common translations.
+// the common translations. Vietnamese headers are often typed with combining
+// accents (NFD), so both sides are compared in NFC.
 const ALIASES: Record<CsvField, string[]> = {
-  title: ["title", "name", "card", "cardname", "task", "summary", "titolo", "tytul", "tytuł", "titel", "nome", "nazwa", "titre", "título", "název", "назва"],
-  description: ["description", "desc", "details", "notes", "body", "descrizione", "opis", "beschreibung", "descripción", "descrição", "beschrijving", "popis", "опис"],
-  column: ["column", "list", "status", "stage", "listname", "colonna", "kolumna", "spalte", "stato", "colonne", "columna", "coluna", "kolom", "sloupec", "колонка"],
-  priority: ["priority", "priorita", "priorità", "priorytet", "prioritat", "priorität", "priorité", "prioridad", "prioridade", "prioriteit", "пріоритет"],
-  deadline: ["deadline", "due", "duedate", "dueon", "scadenza", "termin", "fällig", "fallig", "fälligkeit", "échéance", "fechalímite", "prazo", "vervaldatum", "termín", "термін"],
-  tags: ["tags", "tag", "labels", "label", "etichette", "tagi", "etykiety", "schlagwörter", "schlagworter", "étiquettes", "etiquetas", "štítky", "мітки"],
-  assignees: ["assignees", "assignee", "members", "assignedto", "owner", "assegnatari", "przypisani", "zuständig", "zustandig", "responsables", "asignados", "responsáveis", "uitvoerders", "řešitelé", "виконавці"],
+  title: ["title", "name", "card", "cardname", "task", "summary", "titolo", "tytul", "tytuł", "titel", "nome", "nazwa", "titre", "título", "název", "назва", "tiêuđề", "tên"],
+  description: ["description", "desc", "details", "notes", "body", "descrizione", "opis", "beschreibung", "descripción", "descrição", "beschrijving", "popis", "опис", "môtả"],
+  column: ["column", "list", "status", "stage", "listname", "colonna", "kolumna", "spalte", "stato", "colonne", "columna", "coluna", "kolom", "sloupec", "колонка", "cột", "trạngthái"],
+  priority: ["priority", "priorita", "priorità", "priorytet", "prioritat", "priorität", "priorité", "prioridad", "prioridade", "prioriteit", "пріоритет", "độưutiên", "ưutiên"],
+  deadline: ["deadline", "due", "duedate", "dueon", "scadenza", "termin", "fällig", "fallig", "fälligkeit", "échéance", "fechalímite", "prazo", "vervaldatum", "termín", "термін", "hạnchót", "thờihạn", "hạn"],
+  tags: ["tags", "tag", "labels", "label", "etichette", "tagi", "etykiety", "schlagwörter", "schlagworter", "étiquettes", "etiquetas", "štítky", "мітки", "nhãn"],
+  assignees: ["assignees", "assignee", "members", "assignedto", "owner", "assegnatari", "przypisani", "zuständig", "zustandig", "responsables", "asignados", "responsáveis", "uitvoerders", "řešitelé", "виконавці", "ngườiphụtrách", "ngườithựchiện"],
 };
 
-const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_\-.]+/g, "");
+const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/[\s_\-.]+/g, "");
 
 /** Guesses which CSV column feeds each field from the header row. */
 export function guessMapping(headers: string[]): CsvMapping {
@@ -79,14 +80,14 @@ export interface CsvPlan {
 
 // English plus the priority labels of every UI language (and common synonyms).
 const PRIORITY_WORDS: Record<string, Priority> = {
-  low: "low", bassa: "low", niska: "low", niedrig: "low", basse: "low", baja: "low", baixa: "low", laag: "low", "nízká": "low", "низький": "low",
-  normal: "normal", medium: "normal", normale: "normal", media: "normal", normalna: "normal", mittel: "normal", moyenne: "normal", "média": "normal", normaal: "normal", "normální": "normal", "звичайний": "normal", "": "normal",
-  high: "high", alta: "high", wysoka: "high", hoch: "high", haute: "high", hoog: "high", "vysoká": "high", "високий": "high",
-  critical: "critical", urgent: "critical", critica: "critical", urgente: "critical", krytyczna: "critical", kritisch: "critical", dringend: "critical", critique: "critical", "crítica": "critical", kritiek: "critical", "kritická": "critical", "критичний": "critical",
+  low: "low", bassa: "low", niska: "low", niedrig: "low", basse: "low", baja: "low", baixa: "low", laag: "low", "nízká": "low", "низький": "low", "thấp": "low",
+  normal: "normal", medium: "normal", normale: "normal", media: "normal", normalna: "normal", mittel: "normal", moyenne: "normal", "média": "normal", normaal: "normal", "normální": "normal", "звичайний": "normal", "bình thường": "normal", "": "normal",
+  high: "high", alta: "high", wysoka: "high", hoch: "high", haute: "high", hoog: "high", "vysoká": "high", "високий": "high", cao: "high",
+  critical: "critical", urgent: "critical", critica: "critical", urgente: "critical", krytyczna: "critical", kritisch: "critical", dringend: "critical", critique: "critical", "crítica": "critical", kritiek: "critical", "kritická": "critical", "критичний": "critical", "khẩn cấp": "critical",
 };
 
 function parsePriority(value: string): Priority | null {
-  const v = value.trim().toLowerCase();
+  const v = value.normalize("NFC").trim().toLowerCase();
   if ((PRIORITIES as readonly string[]).includes(v)) return v as Priority;
   return PRIORITY_WORDS[v] ?? null;
 }

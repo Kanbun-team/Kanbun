@@ -115,10 +115,10 @@ Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` i
    - *Why now:* the releases page is where self-hosters look before upgrading, and today it says nothing.
    - *Size:* S.
 
-3. [ ] **Community and contributors.** Three parts:
-   - A good-first-issue pipeline. All eight issues so far were translation requests labeled `good first issue` and `help wanted`, and all are closed, so there is nothing for a newcomer to pick up. Keep 3 to 5 small, well-described issues open at all times (the Phase 7 palette actions and API endpoints below split well), using the existing labels and issue templates (`.github/ISSUE_TEMPLATE/`).
-   - Vietnamese. PR #10 (`i18n(vi)`, by ThaiTrevor) was closed unmerged on 6 June 2026. It predates the v1.3 locale setup and touched `SettingsForm.tsx` and a stray `.bounty_pr.json`; today a language is one `vi.json` plus entries in `LOCALES`, `LOCALE_INFO` and `OTHER_DICTS` (`src/locales/README.md`), checked by `i18n.test.ts`. Invite the author back with those steps, or open a `translation` issue for anyone, with the CLA assistant flow from `CLA.md`.
-   - GitHub Discussions. Discussions are off. Turn them on for questions and ideas, point `ISSUE_TEMPLATE/config.yml` at them, and keep issues for bugs and planned work.
+3. [x] **Community and contributors.** Done, in three parts:
+   - GitHub Discussions were turned on, with the default categories (Announcements, General, Ideas, Polls, Q&A, Show and tell). `.github/ISSUE_TEMPLATE/config.yml` now sends questions to Q&A and ideas to Ideas, and blank issues are off, so issues stay for bugs and planned work through the bug, feature and translation templates.
+   - A good-first-issue pipeline was started with five small, well-described tickets for the REST API gaps in item 8: checklist items ([#18](https://github.com/Kanbun-team/Kanbun/issues/18)), creating tags ([#19](https://github.com/Kanbun-team/Kanbun/issues/19)), attachments ([#20](https://github.com/Kanbun-team/Kanbun/issues/20)), `GET /search` ([#21](https://github.com/Kanbun-team/Kanbun/issues/21)) and automation rule writes ([#22](https://github.com/Kanbun-team/Kanbun/issues/22)). The aim is to keep 3 to 5 such issues open at all times.
+   - Vietnamese (`vi`, Tiếng Việt) was added as a fresh locale, written from scratch against the current setup (`vi.json` plus `LOCALES`, `LOCALE_INFO` and `OTHER_DICTS`), with the informal "bạn", the terms thẻ, bảng and cột, and Vietnamese CSV import headers and priority names. Closed PR #10 was not reused, because its CLA was never signed.
    - *Why now:* every contribution so far came through translations; with ten languages shipped, that door needs a successor.
    - *Size:* S (setup), ongoing upkeep.
 

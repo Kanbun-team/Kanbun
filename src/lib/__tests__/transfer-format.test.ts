@@ -107,11 +107,14 @@ describe("CSV import plan", () => {
     expect(guessMapping(["Titel", "Beschrijving", "Kolom", "Prioriteit", "Vervaldatum", "Tags", "Uitvoerders"])).toEqual(all);
     expect(guessMapping(["Název", "Popis", "Sloupec", "Priorita", "Termín", "Štítky", "Řešitelé"])).toEqual(all);
     expect(guessMapping(["Назва", "Опис", "Колонка", "Пріоритет", "Термін", "Мітки", "Виконавці"])).toEqual(all);
+    expect(guessMapping(["Tiêu đề", "Mô tả", "Cột", "Độ ưu tiên", "Hạn chót", "Nhãn", "Người phụ trách"])).toEqual(all);
+    // The same headers typed with combining accents (NFD).
+    expect(guessMapping(["Tiêu đề", "Mô tả", "Cột", "Độ ưu tiên", "Hạn chót", "Nhãn", "Người phụ trách"].map((h) => h.normalize("NFD")))).toEqual(all);
 
     const mapping = { title: 0, description: null, column: null, priority: 1, deadline: null, tags: null, assignees: null };
-    const rows = [["a", "Hoog"], ["b", "Kritická"], ["c", "Низький"], ["d", "Normaal"]];
+    const rows = [["a", "Hoog"], ["b", "Kritická"], ["c", "Низький"], ["d", "Normaal"], ["e", "Khẩn cấp"], ["f", "Thấp".normalize("NFD")], ["g", "Bình thường"], ["h", "Cao"]];
     const plan = planCsvImport(rows, mapping, ctx);
-    expect(plan.cards.map((c) => c.priority)).toEqual(["high", "critical", "low", "normal"]);
+    expect(plan.cards.map((c) => c.priority)).toEqual(["high", "critical", "low", "normal", "critical", "low", "normal", "high"]);
   });
 
   it("plans cards, matches existing columns and tags, and reports problems", () => {

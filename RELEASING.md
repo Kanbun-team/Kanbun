@@ -25,7 +25,9 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin main vX.Y.Z
 ```
 
-The `Release` workflow takes over once the tag is pushed. It builds a multi-arch Docker image (amd64 + arm64), pushes it to `ghcr.io/<owner>/kanbun:vX.Y.Z` (also `:X.Y`, `:X`, and `:latest`), and creates a GitHub release whose notes are the `## [X.Y.Z]` section of `CHANGELOG.md`. A tag without that section fails the workflow before any image is pushed.
+The `Release` workflow takes over once the tag is pushed. It builds a multi-arch Docker image (amd64 + arm64), pushes it to `ghcr.io/kanbun-team/kanbun:vX.Y.Z` (also `:X.Y`, `:X`, and `:latest`), and creates a GitHub release whose notes are the `## [X.Y.Z]` section of `CHANGELOG.md`. A tag without that section fails the workflow before any image is pushed.
+
+The image path is always lowercase (`ghcr.io/kanbun-team/kanbun`): Docker rejects uppercase repository names, so the workflows lowercase `github.repository` (`Kanbun-team/Kanbun`) before printing pull commands. The GitHub URL itself stays `https://github.com/Kanbun-team/Kanbun`.
 
 ## Versioning rules
 
@@ -46,9 +48,9 @@ A scheduled workflow ([.github/workflows/nightly.yml](.github/workflows/nightly.
 What it does, only when there are new commits on `main` since the previous nightly:
 
 1. Builds a multi-arch Docker image (amd64 + arm64) and pushes three tags:
-   - `ghcr.io/<owner>/kanbun:nightly` (rolling, rewritten on every nightly)
-   - `ghcr.io/<owner>/kanbun:nightly-YYYYMMDD` (immutable, pinnable)
-   - `ghcr.io/<owner>/kanbun:sha-<short>` (immutable, traceable to a commit)
+   - `ghcr.io/kanbun-team/kanbun:nightly` (rolling, rewritten on every nightly)
+   - `ghcr.io/kanbun-team/kanbun:nightly-YYYYMMDD` (immutable, pinnable)
+   - `ghcr.io/kanbun-team/kanbun:sha-<short>` (immutable, traceable to a commit)
 2. Force-moves the `nightly` git tag to the new commit.
 3. Creates or updates the `nightly` GitHub release (always marked as prerelease) with pull commands and the build digest.
 
@@ -97,7 +99,7 @@ Failing PRs are blocked from merging once you turn on branch protection in repo 
 ## What the release workflow does on every `v*.*.*` tag
 
 1. Builds Docker image for `linux/amd64` + `linux/arm64`.
-2. Pushes to `ghcr.io/<owner>/kanbun` with tags: `vX.Y.Z`, `X.Y`, `X`, and `latest` (only stable, not pre-releases).
+2. Pushes to `ghcr.io/kanbun-team/kanbun` with tags: `vX.Y.Z`, `X.Y`, `X`, and `latest` (only stable, not pre-releases).
 3. Attaches build provenance and SBOM to the image.
 4. Creates a GitHub release. The notes are the Docker pull command and digest, the self-host pointer, and under **Changes** the tag's section of `CHANGELOG.md` (`v1.4.0` takes `## [1.4.0]`, up to the next `## [` heading), extracted by `scripts/release-notes.mjs`. If that section is missing or empty the job fails; there is no release without changes listed. The changelog is the source of truth: GitHub's list of merged PRs since the last tag (categorized via `.github/release.yml`) is only appended under **Pull requests**, and is often just the compare link because most work lands on `main` without a PR.
 
