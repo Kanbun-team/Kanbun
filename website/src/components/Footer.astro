@@ -1,0 +1,133 @@
+---
+import Logo from "./Logo.astro";
+import { CONTACT_EMAIL, REPO_URL } from "../lib/site.mjs";
+
+const columns = [
+  {
+    title: "Product",
+    links: [
+      { href: "/#quick-start", label: "Quick start" },
+      { href: "/pricing/", label: "Pricing" },
+      { href: "/docs/changelog/", label: "Changelog" },
+      { href: "/docs/roadmap/", label: "Roadmap" },
+    ],
+  },
+  {
+    title: "Docs",
+    links: [
+      { href: "/docs/overview/", label: "Overview and setup" },
+      { href: "/docs/scaling/", label: "PostgreSQL and Redis" },
+      { href: "/docs/api/", label: "REST API" },
+      { href: "/docs/security/", label: "Security" },
+    ],
+  },
+  {
+    title: "Project",
+    links: [
+      { href: REPO_URL, label: "Source on GitHub" },
+      { href: `${REPO_URL}/releases`, label: "Releases" },
+      { href: "/docs/licensing/", label: "Licensing" },
+      { href: `mailto:${CONTACT_EMAIL}`, label: CONTACT_EMAIL },
+    ],
+  },
+];
+---
+
+<footer class="site-footer">
+  <div class="container grid">
+    <div class="about">
+      <a class="brand" href="/">
+        <Logo size={24} />
+        <span>Kanbun</span>
+      </a>
+      <p>
+        A self-hosted task board for small teams. Free software under the{" "}
+        <a href={`${REPO_URL}/blob/main/LICENSE`}>AGPL-3.0-only</a>, with a commercial license for organizations
+        that need one.
+      </p>
+    </div>
+    {
+      columns.map((c) => (
+        <nav aria-label={c.title}>
+          <h2>{c.title}</h2>
+          <ul>
+            {c.links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: 96px;
+    padding-block: 40px 48px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 14px;
+  }
+
+  .grid {
+    display: grid;
+    gap: 32px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+
+  .about {
+    grid-column: 1 / -1;
+    max-width: 44ch;
+  }
+
+  @media (min-width: 900px) {
+    .grid {
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+    }
+    .about {
+      grid-column: auto;
+    }
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  p {
+    color: var(--ink-muted);
+    margin: 12px 0 0;
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li a {
+    display: inline-block;
+    padding-block: 4px;
+    color: var(--ink-muted);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  li a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+</style>

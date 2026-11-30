@@ -1,0 +1,181 @@
+---
+import Logo from "./Logo.astro";
+import Icon from "./Icon.astro";
+import { REPO_URL } from "../lib/site.mjs";
+
+const path = Astro.url.pathname;
+const links = [
+  { href: "/docs/", label: "Docs", active: path.startsWith("/docs/") && path !== "/docs/changelog/" },
+  { href: "/pricing/", label: "Pricing", active: path.startsWith("/pricing/") },
+  { href: "/docs/changelog/", label: "Changelog", active: path === "/docs/changelog/" },
+];
+---
+
+<header class="site-header">
+  <div class="container bar">
+    <a class="brand" href="/" aria-label="Kanbun home">
+      <Logo size={28} />
+      <span>Kanbun</span>
+    </a>
+    <nav aria-label="Main">
+      <ul>
+        {
+          links.map((l) => (
+            <li>
+              <a href={l.href} aria-current={l.active ? "page" : undefined}>
+                {l.label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href={REPO_URL} class="github">
+            <Icon name="github" size={18} />
+            <span>GitHub</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Switch to dark theme" data-theme-toggle>
+      <Icon name="moon" size={18} class="icon-moon" />
+      <Icon name="sun" size={18} class="icon-sun" />
+    </button>
+  </div>
+</header>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  const root = document.documentElement;
+  const current = () =>
+    root.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const label = () => {
+    button?.setAttribute("aria-label", current() === "dark" ? "Switch to light theme" : "Switch to dark theme");
+  };
+  label();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", label);
+  button?.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem("kanbun-theme", next);
+    } catch {}
+    label();
+  });
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 17px;
+    text-decoration: none;
+    margin-right: auto;
+  }
+
+  nav ul {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: var(--radius-control);
+    color: var(--ink-muted);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+      background-color 120ms,
+      color 120ms;
+  }
+
+  nav a:hover {
+    color: var(--ink);
+    background: var(--surface);
+  }
+
+  nav a[aria-current="page"] {
+    color: var(--ink);
+    background: var(--indigo-soft);
+  }
+
+  .theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .theme-toggle:hover {
+    color: var(--ink);
+  }
+
+  .theme-toggle :global(.icon-sun) {
+    display: none;
+  }
+
+  :global(:root[data-theme="dark"]) .theme-toggle :global(.icon-sun) {
+    display: block;
+  }
+  :global(:root[data-theme="dark"]) .theme-toggle :global(.icon-moon) {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .theme-toggle :global(.icon-sun) {
+      display: block;
+    }
+    :global(:root:not([data-theme="light"])) .theme-toggle :global(.icon-moon) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .bar {
+      flex-wrap: wrap;
+      gap: 0 8px;
+      padding-block: 8px 4px;
+    }
+    nav {
+      order: 3;
+      width: 100%;
+      margin-inline: -10px;
+    }
+    nav ul {
+      gap: 0;
+    }
+  }
+</style>

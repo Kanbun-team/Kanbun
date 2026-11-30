@@ -1,0 +1,583 @@
+---
+import { Picture } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import Icon from "../components/Icon.astro";
+import { getDocs } from "../lib/docs";
+import { IMAGE_REF, REPO_URL, SITE_URL, contactHref } from "../lib/site.mjs";
+// The app's own screenshot and version, straight from the repository.
+import screenshot from "../../../docs/screenshot.png";
+import appPackage from "../../../package.json";
+
+const version = appPackage.version;
+
+const title = "Kanbun: the self-hosted task board for small teams";
+const description =
+  "Kanbun is a fast, calm Kanban board you run on your own server. One container, one SQLite file, no external services. Free and open source under the AGPL.";
+
+const columns = [
+  {
+    name: "Work fast",
+    cards: [
+      {
+        icon: "zap",
+        title: "Fast, also with 500 cards",
+        body: "Moves and edits apply instantly and roll back only if the server refuses. A 500-card board loads in about half a second.",
+        tags: ["Performance"],
+        href: "/docs/performance/",
+      },
+      {
+        icon: "keyboard",
+        title: "Mouse, touch, keyboard and screen readers",
+        body: "Drag with a mouse, long-press on a phone, or lift a card with Space and move it with the arrows. Cmd/Ctrl+K searches boards, cards and comments.",
+        tags: ["WCAG 2.2 AA", "Shortcuts"],
+      },
+    ],
+  },
+  {
+    name: "Work together",
+    cards: [
+      {
+        icon: "users",
+        title: "Live for everyone on the board",
+        body: "Changes appear without a refresh, with avatars of who is on the board or has the same card open. Mentions, watchers and optional email keep people in the loop.",
+        tags: ["Live updates", "Notifications"],
+      },
+      {
+        icon: "chart",
+        title: "Insights and plain-language rules",
+        body: "Cycle time, throughput and cumulative flow from the card history. Rules like “When a card enters Done: mark the checklist done” run on the server, and every change they make can be undone.",
+        tags: ["Insights", "Automations"],
+      },
+    ],
+  },
+  {
+    name: "Run it yourself",
+    cards: [
+      {
+        icon: "undo",
+        title: "Nothing lost by accident",
+        body: "Deleted cards, columns and boards wait in the trash for 30 days. Every move and edit is in the card history, and admins download a full backup in one click.",
+        tags: ["Trash and undo", "Backup"],
+        href: "/docs/import-export/",
+      },
+      {
+        icon: "plug",
+        title: "Fits the stack you already run",
+        body: "Single sign-on with any OpenID Connect provider, two-factor authentication, a REST API with signed webhooks, and Trello import. SQLite by default, PostgreSQL and Redis when one instance is not enough.",
+        tags: ["SSO", "REST API", "PostgreSQL"],
+        href: "/docs/scaling/",
+      },
+    ],
+  },
+] as const;
+
+const extras = [
+  "Board, list and calendar views, swimlanes and saved filters",
+  "Installable app that keeps boards readable offline",
+  "Ten interface languages, light and dark themes",
+  "Checklists, templates and repeating cards",
+  "Import from Trello, export as JSON or CSV",
+  "Admin audit log with CSV download",
+];
+
+const quickStart = `git clone ${REPO_URL}.git
+cd Kanbun
+cp .env.example .env
+# Edit .env: set AUTH_SECRET to a long random string,
+# for example the output of: openssl rand -base64 32
+docker compose up -d --build`;
+
+const docs = await getDocs();
+const featuredDocs = ["overview", "scaling", "sso", "api", "import-export", "security"]
+  .map((slug) => docs.find((d) => d.slug === slug))
+  .filter((d) => d !== undefined);
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "Kanbun",
+  description,
+  url: SITE_URL,
+  image: `${SITE_URL}/og/screenshot.png`,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Linux, macOS, Windows (Docker or Node.js)",
+  softwareVersion: version,
+  license: "https://www.gnu.org/licenses/agpl-3.0.html",
+  codeRepository: REPO_URL,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Community edition, AGPL-3.0-only" },
+};
+---
+
+<Base title={title} description={description}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonLd)} />
+
+  <section class="hero container" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <h1 id="hero-title">A calm task board your team runs on its own server.</h1>
+      <p class="lead">
+        Kanbun is a Kanban board for small teams: fast enough to never get in the way, quiet enough to leave open all
+        day, and careful enough that nobody loses work. One container, one SQLite file, no external services.
+      </p>
+      <div class="actions">
+        <a class="button button-primary" href="#quick-start">Self-host Kanbun <Icon name="arrow" /></a>
+        <a class="button button-secondary" href={REPO_URL}><Icon name="github" /> View on GitHub</a>
+      </div>
+      <p class="meta">
+        Free and open source under the AGPL. Latest version: {version}, see the{" "}
+        <a href="/docs/changelog/">changelog</a>.
+      </p>
+    </div>
+    <figure class="shot">
+      <Picture
+        src={screenshot}
+        formats={["avif", "webp"]}
+        widths={[640, 960, 1280, 1720]}
+        sizes="(min-width: 1200px) 1152px, calc(100vw - 32px)"
+        alt="A Kanbun board called Website relaunch in the dark theme, with Backlog, To do, In progress, Review and Done columns. Cards show tags, deadlines, checklist progress, a Blocked chip and assignee avatars; In progress and Review show WIP limits of 3/3 and 2/2."
+        loading="eager"
+        fetchpriority="high"
+      />
+    </figure>
+  </section>
+
+  <section class="container section" aria-labelledby="features-title">
+    <h2 id="features-title">Built like the board it gives you</h2>
+    <p class="section-lead">
+      The board is the product, so it gets the most care: one gesture or one key for the common action, color only
+      when something needs attention.
+    </p>
+    <div class="board">
+      {
+        columns.map((col) => (
+          <div class="column">
+            <h3 class="column-head">
+              <span>{col.name}</span>
+              <span class="count" aria-label={`${col.cards.length} cards`}>
+                {col.cards.length}
+              </span>
+            </h3>
+            <ul class="cards">
+              {col.cards.map((card) => (
+                <li class="card">
+                  <span class="card-icon">
+                    <Icon name={card.icon} size={20} />
+                  </span>
+                  <h4>
+                    {"href" in card ? <a href={card.href}>{card.title}</a> : card.title}
+                  </h4>
+                  <p>{card.body}</p>
+                  <div class="tags">
+                    {card.tags.map((t) => (
+                      <span class="chip">{t}</span>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+    <h3 class="extras-title">Also in the box</h3>
+    <ul class="extras">
+      {
+        extras.map((e) => (
+          <li>
+            <Icon name="check" />
+            {e}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="container section quick" id="quick-start" aria-labelledby="quick-start-title">
+    <div class="quick-text">
+      <h2 id="quick-start-title">Self-host with Docker Compose</h2>
+      <p class="section-lead">You need Docker with Compose. Kanbun builds from source and stores its data in a volume.</p>
+      <ol class="steps">
+        <li>Clone the repository and copy the example environment file.</li>
+        <li>Set <code>AUTH_SECRET</code> in <code>.env</code> to a long random string. It signs the session cookies.</li>
+        <li>Start it with <code>docker compose up -d --build</code>.</li>
+        <li>
+          Open <code>http://localhost:3000</code>. The first visit shows the setup screen: create the admin account,
+          then pick a first board (Simple, Software, Personal or blank).
+        </li>
+      </ol>
+      <p class="note">
+        Data lives in the <code>kanbun-data</code> volume, attachments included, and migrations run on every start.
+        Release images for amd64 and arm64 are also published as <code>{IMAGE_REF}</code>.
+      </p>
+    </div>
+    <div class="quick-code">
+      <CodeBlock code={quickStart} label="Docker quick start" />
+      <ul class="next">
+        <li><a href="/docs/overview/#environment">Environment variables</a></li>
+        <li><a href="/docs/overview/#backup-and-restore">Backup and restore</a></li>
+        <li><a href="/docs/scaling/">PostgreSQL, Redis and several instances</a></li>
+        <li><a href="/docs/sso/">Single sign-on and 2FA</a></li>
+        <li><a href="/docs/security/#hardening-checklist-for-operators">Hardening checklist</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="container section open" aria-labelledby="open-title">
+    <div class="open-box">
+      <div>
+        <h2 id="open-title">The whole product, free to self-host</h2>
+        <p>
+          The community edition is the complete Kanbun under AGPL-3.0-only. There are no paid plugins and none are
+          planned. Organizations that need other terms can get an enterprise license, or have the project authors host
+          Kanbun for them.
+        </p>
+      </div>
+      <div class="actions">
+        <a class="button button-primary" href="/pricing/">Compare editions</a>
+        <a class="button button-secondary" href={contactHref("Kanbun enterprise license or managed hosting")}>
+          <Icon name="mail" /> Contact
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="container section" aria-labelledby="docs-title">
+    <h2 id="docs-title">Documentation</h2>
+    <p class="section-lead">
+      The same docs that ship in the repository, rendered here on every build. <a href="/docs/">All docs</a>
+    </p>
+    <ul class="doc-grid">
+      {
+        featuredDocs.map((d) => (
+          <li>
+            <a href={`/docs/${d.slug}/`}>
+              <span class="doc-title">{d.label}</span>
+              <span class="doc-desc">{d.description}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    padding-top: 56px;
+  }
+
+  .hero-text {
+    max-width: 760px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(32px, 5vw, 48px);
+    letter-spacing: -0.02em;
+  }
+
+  .lead {
+    margin: 20px 0 0;
+    font-size: 18px;
+    line-height: 1.6;
+    color: var(--ink-muted);
+    max-width: 64ch;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .meta {
+    margin: 16px 0 0;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  .shot {
+    margin: 48px 0 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    overflow: hidden;
+    box-shadow: var(--shadow-2);
+    background: #0e1116;
+  }
+
+  .shot :global(img) {
+    width: 100%;
+    height: auto;
+  }
+
+  .section {
+    margin-top: 112px;
+  }
+
+  .section h2 {
+    margin: 0;
+    font-size: clamp(24px, 3vw, 32px);
+    letter-spacing: -0.01em;
+  }
+
+  .section-lead {
+    margin: 12px 0 0;
+    max-width: 64ch;
+    color: var(--ink-muted);
+    font-size: 17px;
+  }
+
+  /* The feature board: columns and cards with the app's radii and elevation. */
+  .board {
+    display: grid;
+    gap: 12px;
+    margin-top: 32px;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 900px) {
+    .board {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .column {
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+  }
+
+  .column-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0;
+    padding: 6px 8px 10px;
+    font-size: 15px;
+  }
+
+  .count {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cards {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card {
+    padding: 14px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-1);
+  }
+
+  .card-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-control);
+    background: var(--indigo-soft);
+    color: var(--indigo);
+  }
+
+  .card h4 {
+    margin: 12px 0 0;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .card h4 a {
+    color: var(--ink);
+    text-decoration-color: var(--line);
+  }
+
+  .card h4 a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .card p {
+    margin: 6px 0 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .extras-title {
+    margin: 40px 0 0;
+    font-size: 17px;
+  }
+
+  .extras {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 10px 24px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ink-muted);
+    font-size: 15px;
+  }
+
+  .extras li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .extras :global(svg) {
+    flex: none;
+    margin-top: 3px;
+    color: var(--moss);
+  }
+
+  /* Quick start */
+  .quick {
+    display: grid;
+    gap: 32px;
+    scroll-margin-top: 80px;
+  }
+
+  @media (min-width: 960px) {
+    .quick {
+      grid-template-columns: 5fr 6fr;
+      align-items: start;
+    }
+  }
+
+  .steps {
+    margin: 20px 0 0;
+    padding-left: 22px;
+    display: grid;
+    gap: 10px;
+  }
+
+  .steps li::marker {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .quick code,
+  .note code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--code-bg);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    margin: 20px 0 0;
+    font-size: 14px;
+    color: var(--ink-muted);
+  }
+
+  .quick-code {
+    min-width: 0;
+  }
+
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .next a {
+    display: inline-block;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .next a:hover {
+    border-color: var(--ink-muted);
+  }
+
+  /* Open source / pricing teaser */
+  .open-box {
+    display: grid;
+    gap: 24px;
+    padding: 32px;
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--line);
+    background: var(--indigo-soft);
+  }
+
+  @media (min-width: 900px) {
+    .open-box {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+    .open-box .actions {
+      margin-top: 0;
+    }
+  }
+
+  .open-box p {
+    margin: 12px 0 0;
+    max-width: 64ch;
+    color: var(--ink);
+  }
+
+  /* Docs */
+  .doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .doc-grid a {
+    display: block;
+    height: 100%;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    text-decoration: none;
+    transition: border-color 120ms;
+  }
+
+  .doc-grid a:hover {
+    border-color: var(--indigo);
+  }
+
+  .doc-title {
+    display: block;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .doc-desc {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-muted);
+    font-size: 14px;
+  }
+</style>

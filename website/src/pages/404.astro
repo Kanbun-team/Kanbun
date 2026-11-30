@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Page not found | Kanbun" description="This page does not exist on kanbun.io." noindex>
+  <div class="container notfound">
+    <h1>Page not found</h1>
+    <p>This page does not exist, or it moved. The docs and the quick start are a click away.</p>
+    <div class="actions">
+      <a class="button button-primary" href="/">Go to the home page</a>
+      <a class="button button-secondary" href="/docs/">Browse the docs</a>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .notfound {
+    padding-top: 96px;
+    max-width: 640px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 36px;
+  }
+
+  p {
+    margin: 12px 0 0;
+    color: var(--ink-muted);
+    font-size: 17px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+</style>
