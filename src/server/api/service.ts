@@ -14,6 +14,7 @@ import { canManageBoard, resolveBoardAccess, type BoardAccess } from "@/server/b
 import { logActivity, type ActivityEntry } from "@/server/activity";
 import { notifyComment, notifyMoved, notifyNewCards, watchCard } from "@/server/watchers";
 import { trashCard, trashColumn } from "@/server/trash";
+import { archiveCard, unarchiveCard } from "@/server/card-archive";
 import { changedFields, emitBoardEvent, emitColumnCardsDeleted } from "@/server/webhooks";
 import { ApiError, notFound, type ApiContext, type PageParams } from "./http";
 import { CommentKeyError, createCommentOnce, parseClientKey } from "@/server/comments";
@@ -175,6 +176,12 @@ export async function deleteColumn(ctx: ApiContext, columnId: string) {
 // ---------------------------------------------------------------------------
 
 const listQuerySchema = z.object({
+  /**
+   * Archived cards are off the board, so the list leaves them out by
+   * default: "false" (the default) lists cards on the board, "true" only
+   * archived ones, "all" both.
+   */
+  archived: z.enum(["false", "true", "all"]).default("false"),
   column: z.string().min(1).optional(),
   assignee: z.string().min(1).optional(),
   tag: z.string().min(1).optional(),
@@ -194,6 +201,7 @@ const listQuerySchema = z.object({
 
 export async function listCards(ctx: ApiContext, boardId: string, query: URLSearchParams, page: PageParams) {
   const q = listQuerySchema.parse({
+    archived: query.get("archived") ?? undefined,
     column: query.get("column") ?? undefined,
     assignee: query.get("assignee") ?? undefined,
     tag: query.get("tag") ?? undefined,
@@ -201,6 +209,8 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
   });
   await access(ctx, boardId);
   const where: Prisma.TaskCardWhereInput = { column: { boardId } };
+  if (q.archived === "false") where.archivedAt = null;
+  else if (q.archived === "true") where.archivedAt = { not: null };
   if (q.column) where.columnId = q.column;
   if (q.assignee) {
     where.assignees = { some: { user: { OR: [{ id: q.assignee }, { username: q.assignee.toLowerCase() }] } } };
@@ -231,7 +241,7 @@ export async function getCard(ctx: ApiContext, cardId: string) {
 /** Puts a card at `position` (clamped) in `columnId` and renumbers that column. */
 async function placeCard(tx: Tx, cardId: string, columnId: string, position: number | undefined) {
   const others = await tx.taskCard.findMany({
-    where: { columnId, id: { not: cardId } },
+    where: { columnId, id: { not: cardId }, archivedAt: null },
     orderBy: { position: "asc" },
     select: { id: true },
   });
@@ -335,13 +345,26 @@ const cardUpdateSchema = z.object({
   position: z.number().int().min(0).optional(),
   assigneeIds: idList.optional(),
   tagIds: idList.optional(),
+  /** true archives the card, false restores it to its column. */
+  archived: z.boolean().optional(),
 });
 
 export async function updateCard(ctx: ApiContext, cardId: string, body: unknown) {
   const data = cardUpdateSchema.parse(body);
-  const { card } = await loadCard(ctx, cardId);
+  let { card } = await loadCard(ctx, cardId);
   const boardId = card.column.boardId;
   const userId = ctx.user.id;
+
+  // Restore first, so `{ "archived": false, "columnId": ... }` restores and
+  // moves in one request; archive last, after any other change.
+  if (data.archived === false && card.archivedAt) {
+    const restored = await unarchiveCard(cardId, userId);
+    if (restored.changed) emitBoardEvent(boardId, "card.unarchived", { cardId, actorId: userId });
+    card = (await loadCard(ctx, cardId)).card;
+  }
+  if (card.archivedAt && data.archived !== false && (data.columnId !== undefined || data.position !== undefined)) {
+    throw new ApiError(409, "card_archived", 'The card is archived. Restore it with "archived": false to move it.');
+  }
 
   let toColumn: { id: string; name: string } | null = null;
   const fromColumn = await prisma.boardColumn.findUniqueOrThrow({ where: { id: card.columnId }, select: { name: true } });
@@ -440,6 +463,13 @@ export async function updateCard(ctx: ApiContext, cardId: string, body: unknown)
     });
   }
   await publishRuleRuns(runs);
+  if (data.archived === true && !card.archivedAt) {
+    const archived = await archiveCard(cardId, userId);
+    if (archived.changed) emitBoardEvent(boardId, "card.archived", { cardId, actorId: userId });
+    refresh(boardId, cardId);
+  } else if (data.archived === false) {
+    refresh(boardId, cardId);
+  }
   return cardJson(await prisma.taskCard.findUniqueOrThrow({ where: { id: cardId }, include: cardInclude }));
 }
 

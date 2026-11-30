@@ -100,6 +100,10 @@ model Board {
   color        String   @default("#2563eb")
   position     Int      @default(0)
   archived     Boolean  @default(false)
+  // Cards that have been in the last column (highest position) for this many
+  // days are archived by the auto-archive job (src/server/jobs/auto-archive.ts).
+  // Null means off. 1 to 365, see src/lib/card-archive.ts.
+  autoArchiveAfterDays Int?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   createdById  String?
@@ -169,6 +173,11 @@ model TaskCard {
   priority    String   @default("normal")
   coverColor  String?
   deadline    DateTime?
+  // Set when the card is archived (by hand or by the auto-archive job). An
+  // archived card stays a live row in its column, so search, insights,
+  // exports and the API still see it, but every board view and count leaves
+  // it out (filter on archivedAt: null). Not the trash: it never expires.
+  archivedAt  DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String?
@@ -185,6 +194,7 @@ model TaskCard {
   attachments CardAttachment[]
 
   @@index([columnId, position])
+  @@index([columnId, archivedAt])
   @@index([createdById])
 }
 

@@ -14,6 +14,8 @@ export async function runDueSoon(now: Date = new Date()): Promise<number> {
   const cards = await prisma.taskCard.findMany({
     where: {
       deadline: { gt: new Date(now.getTime() - DAY), lte: new Date(now.getTime() + DAY) },
+      // Archived cards are finished and off the board: no reminders.
+      archivedAt: null,
       column: { board: { archived: false } },
     },
     select: {

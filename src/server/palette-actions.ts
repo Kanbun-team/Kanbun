@@ -60,6 +60,8 @@ export interface PaletteCard {
    */
   people: PalettePerson[];
   watching: boolean;
+  /** Archived cards get "Restore from archive" instead of the board actions. */
+  archived: boolean;
   board: PaletteBoard;
 }
 
@@ -95,6 +97,7 @@ export async function paletteCardAction(cardId: string): Promise<ActionResult<Pa
         columnId: true,
         priority: true,
         deadline: true,
+        archivedAt: true,
         column: { select: { boardId: true } },
         tags: { select: { tagId: true } },
         assignees: { select: { user: person } },
@@ -139,6 +142,7 @@ export async function paletteCardAction(cardId: string): Promise<ActionResult<Pa
       tags: tags.map((tg) => ({ ...tg, on: tagged.has(tg.id) })),
       people: [...people.values()],
       watching: !!watcher,
+      archived: card.archivedAt !== null,
       board,
     };
   });

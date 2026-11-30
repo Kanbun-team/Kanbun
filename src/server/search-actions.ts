@@ -27,6 +27,8 @@ export interface SearchCardHit {
   boardName: string;
   columnName: string;
   title: string;
+  /** Archived cards are found too (they are off the board, not gone). */
+  archived: boolean;
   /** Text around the match in the description or a comment, with matched
    * terms wrapped in MARK_START/MARK_END. Null when only the title matched. */
   snippet: string | null;
@@ -46,13 +48,14 @@ interface CardRow {
   boardName: string;
   columnName: string;
   title: string;
+  archivedAt: Date | string | null;
   descriptionSnippet: string | null;
   commentsSnippet: string | null;
 }
 
 // Cards and boards the current user can open: admins see every board, members
 // only boards they belong to. Archived boards are left out, like in the board
-// switcher.
+// switcher. Archived cards are found and marked (`archived`).
 export async function searchAction(query: string): Promise<ActionResult<SearchResults>> {
   return safeAction(async () => {
     const user = await requireUser();
@@ -83,6 +86,7 @@ export async function searchAction(query: string): Promise<ActionResult<SearchRe
       boardName: row.boardName,
       columnName: row.columnName,
       title: row.title,
+      archived: row.archivedAt !== null && row.archivedAt !== undefined,
       snippet: pickSnippet(row),
     }));
     return { boards, cards };
@@ -102,6 +106,7 @@ async function searchCardsSqlite(match: string, access: SqlFragment): Promise<Ca
       b."name" AS "boardName",
       col."name" AS "columnName",
       c."title" AS "title",
+      c."archivedAt" AS "archivedAt",
       snippet("CardSearch", 2, ${MARK_START}, ${MARK_END}, '…', 12) AS "descriptionSnippet",
       snippet("CardSearch", 3, ${MARK_START}, ${MARK_END}, '…', 12) AS "commentsSnippet"
     FROM "CardSearch" s
@@ -131,6 +136,7 @@ async function searchCardsPostgres(input: string, access: SqlFragment): Promise<
       b."name" AS "boardName",
       col."name" AS "columnName",
       c."title" AS "title",
+      c."archivedAt" AS "archivedAt",
       ts_headline('kanbun_search', s."description", q.query, ${options}) AS "descriptionSnippet",
       ts_headline('kanbun_search', s."comments", q.query, ${options}) AS "commentsSnippet"
     FROM "CardSearch" s

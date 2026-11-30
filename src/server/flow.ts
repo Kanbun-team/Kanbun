@@ -22,7 +22,9 @@ async function loadHistory(boardId: string) {
   });
   const cards = await prisma.taskCard.findMany({
     where: { column: { boardId } },
-    select: { id: true, title: true, columnId: true, createdAt: true },
+    // Archived cards too: insights read the whole history (they are only
+    // left out of the aging work in progress).
+    select: { id: true, title: true, columnId: true, createdAt: true, archivedAt: true },
   });
   // By card id, which CardActivity is indexed by.
   const rows = cards.length
@@ -34,7 +36,13 @@ async function loadHistory(boardId: string) {
   const events = rows.map(toFlowEvent).filter((e): e is FlowEvent => e !== null);
   return {
     columns,
-    cards: cards.map((c) => ({ id: c.id, title: c.title, columnId: c.columnId, createdAt: c.createdAt.getTime() })),
+    cards: cards.map((c) => ({
+      id: c.id,
+      title: c.title,
+      columnId: c.columnId,
+      createdAt: c.createdAt.getTime(),
+      archived: c.archivedAt !== null,
+    })),
     events,
   };
 }

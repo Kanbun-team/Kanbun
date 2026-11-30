@@ -15,6 +15,8 @@ import {
   TextField,
 } from "react-aria-components";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   ArrowRight,
   CalendarDays,
@@ -56,12 +58,13 @@ import {
   updateCardAction,
 } from "@/server/tasks-actions";
 import { toggleCardWatchAction } from "@/server/watch-actions";
+import { archiveCardAction, restoreArchivedCardAction } from "@/server/archive-actions";
 import { PRIORITIES, priorityLabel } from "@/lib/labels";
 import { deadlineKey } from "@/lib/board-views";
 import { cardUrl, deadlineField, deadlineLabel, matchesOption, onFirst, personName } from "@/lib/command-palette";
 import { DatePickerPanel } from "@/components/ui/DatePicker";
 import { sendOrWarn } from "@/components/ui/offline";
-import { useUndo } from "@/components/ui/useUndo";
+import { useArchiveUndo, useUndo } from "@/components/ui/useUndo";
 import { markLocalCards } from "@/components/board/live-changes";
 import type { ActionResult } from "@/lib/action-result";
 import type { RuleRunNotice } from "@/lib/automations";
@@ -73,7 +76,8 @@ import { useRuleUndo } from "@/components/ui/useRuleUndo";
 // focus (aria-activedescendant) through the list.
 //
 // Card actions (open, move to a column, assign to me, priority, deadline,
-// tags, assignees, watch, copy link, move to trash): for the card on screen
+// tags, assignees, watch, copy link, archive, move to trash; restore for an
+// archived card): for the card on screen
 // they are listed under its title; for a card in the results, the right
 // arrow switches the palette to that card's actions (Escape or Backspace
 // goes back). Deadline, tags and assignees open a sub-view (the shared date
@@ -252,6 +256,7 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   const ui = useUi();
   const offerRuleUndo = useRuleUndo();
   const offerUndo = useUndo();
+  const offerArchiveUndo = useArchiveUndo();
   const { report } = ui;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ query: string; data: SearchResults } | null>(null);
@@ -353,6 +358,22 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
     router.refresh();
   }
 
+  /** Archives the card, with Undo in the toast (like moving it to the trash). */
+  async function archive(card: PaletteCard) {
+    if (busy) return;
+    setBusy(true);
+    const raw = await sendOrWarn(ui, () => archiveCardAction(fd({ cardId: card.id })));
+    setBusy(false);
+    if (!raw) return;
+    const result = ui.report(raw);
+    if (!result.ok) return;
+    onClose();
+    // The card on screen left the board: show the board instead.
+    if (card.id === pageCardId) router.push(`/tasks/${card.boardId}`);
+    offerArchiveUndo(tr("cardArchivedToast", { title: card.title }), card.id);
+    router.refresh();
+  }
+
   async function copyLink(card: PaletteCard) {
     const url = cardUrl(window.location.origin, card.boardId, card.id);
     let copied = true;
@@ -388,6 +409,44 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
         icon: <FileText size={16} aria-hidden />,
         run: () => go(`/tasks/${card.boardId}/cards/${card.id}`),
       });
+    }
+    const watchItem: PaletteItem = {
+      id: "watch",
+      label: t(card.watching ? "paletteCardUnwatch" : "paletteCardWatch", locale),
+      icon: card.watching ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />,
+      run: () => change(() => toggleCardWatchAction(card.id), t(card.watching ? "watchCardOff" : "watchCardOn", locale)),
+    };
+    const copyItem: PaletteItem = {
+      id: "copy-link",
+      label: t("paletteCardCopyLink", locale),
+      icon: <Link2 size={16} aria-hidden />,
+      run: () => void copyLink(card),
+    };
+    const trashItem: PaletteItem = {
+      id: "trash",
+      label: t("paletteCardTrash", locale),
+      icon: <Trash2 size={16} aria-hidden />,
+      run: () => void trash(card),
+    };
+    if (card.archived) {
+      // Off the board: bring it back first; moves and edits come after.
+      const column = card.board.columns.find((c) => c.id === card.columnId)?.name ?? "";
+      items.push(
+        {
+          id: "restore",
+          label: t("paletteCardRestore", locale),
+          icon: <ArchiveRestore size={16} aria-hidden />,
+          run: () =>
+            change(
+              () => restoreArchivedCardAction(fd({ cardId: card.id })),
+              tr("cardRestoredToast", { title: card.title, column })
+            ),
+        },
+        watchItem,
+        copyItem,
+        trashItem
+      );
+      return items;
     }
     for (const col of card.board.columns) {
       if (col.id === card.columnId) continue;
@@ -464,24 +523,15 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
       });
     }
     items.push(
+      watchItem,
+      copyItem,
       {
-        id: "watch",
-        label: t(card.watching ? "paletteCardUnwatch" : "paletteCardWatch", locale),
-        icon: card.watching ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />,
-        run: () => change(() => toggleCardWatchAction(card.id), t(card.watching ? "watchCardOff" : "watchCardOn", locale)),
+        id: "archive",
+        label: t("cardArchive", locale),
+        icon: <Archive size={16} aria-hidden />,
+        run: () => void archive(card),
       },
-      {
-        id: "copy-link",
-        label: t("paletteCardCopyLink", locale),
-        icon: <Link2 size={16} aria-hidden />,
-        run: () => void copyLink(card),
-      },
-      {
-        id: "trash",
-        label: t("paletteCardTrash", locale),
-        icon: <Trash2 size={16} aria-hidden />,
-        run: () => void trash(card),
-      }
+      trashItem
     );
     return items;
   }
@@ -540,6 +590,12 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
         label: t("paletteBoardInsights", locale).replace("{board}", board.name),
         icon: <BarChart3 size={16} aria-hidden />,
         run: () => go(`/tasks/${board.id}/insights`),
+      });
+      list.push({
+        id: "archive",
+        label: t("paletteBoardArchive", locale).replace("{board}", board.name),
+        icon: <Archive size={16} aria-hidden />,
+        run: () => go(`/tasks/${board.id}/archive`),
       });
     }
     const fixed: [string, DictKey, ReactNode, () => void][] = [
@@ -806,6 +862,15 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
                       <span className="block truncate font-medium">{c.title}</span>
                       <span className="block truncate text-sm text-ink-muted">
                         {t("paletteCardLocation", locale).replace("{column}", c.columnName).replace("{board}", c.boardName)}
+                        {c.archived && (
+                          <>
+                            <span aria-hidden> · </span>
+                            <span className="inline-flex items-center gap-1 align-bottom">
+                              <Archive size={14} aria-hidden />
+                              {t("cardArchivedBadge", locale)}
+                            </span>
+                          </>
+                        )}
                       </span>
                       {c.snippet && <Snippet text={c.snippet} />}
                     </span>

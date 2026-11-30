@@ -9,7 +9,7 @@ import RelativeTime from "./ui/RelativeTime";
 import { addCommentAction, deleteCommentAction } from "@/server/tasks-actions";
 import { t, type Locale } from "@/lib/i18n";
 import { renderMarkdownToHtml } from "@/lib/markdown";
-import { activityRule, describeActivity } from "@/lib/activity";
+import { activityRule, describeActivity, isAutoArchive } from "@/lib/activity";
 import { undoAutomationRunAction } from "@/server/automation-actions";
 import type { MentionCandidate } from "@/lib/mentions";
 import { cn } from "@/lib/utils";
@@ -203,6 +203,8 @@ export function ActivityRow({
   const [before, after] = describeActivity(entry.type, entry.data, locale);
   // Changes made by an automation rule name the rule, not a person.
   const rule = activityRule(entry.data);
+  // The auto-archive job is no one: its entry is a sentence of its own.
+  const system = isAutoArchive(entry.type, entry.data);
   const actor = rule
     ? t("automationActor", locale).replace("{name}", rule.name)
     : entry.actor
@@ -214,9 +216,15 @@ export function ActivityRow({
         <span className="w-1.5 h-1.5 rounded-full bg-ink-muted" />
       </span>
       <p className="flex-1 min-w-0 break-words">
-        {before}
-        <span className="font-medium text-ink">{actor}</span>
-        {after}
+        {system ? (
+          after.trimStart()
+        ) : (
+          <>
+            {before}
+            <span className="font-medium text-ink">{actor}</span>
+            {after}
+          </>
+        )}
         <span aria-hidden> · </span>
         <RelativeTime iso={entry.createdAt} locale={locale} className="tabular-nums whitespace-nowrap" />
         {onUndo && rule && entry.undoRunId && (

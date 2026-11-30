@@ -63,6 +63,12 @@ export const exportCardSchema = z.object({
   /** Metadata only: file contents are in the admin backup, not in exports. */
   attachments: z.array(exportAttachmentSchema).default([]),
   activity: z.array(exportActivitySchema).optional(),
+  /**
+   * When the card was archived (off the board, see docs/IMPORT-EXPORT.md);
+   * null or missing for cards on the board. Added in v1.5 without a version
+   * bump: older files have none, and older Kanbun versions ignore it.
+   */
+  archivedAt: isoDateTime.nullable().optional(),
 });
 
 export const exportColumnSchema = z.object({

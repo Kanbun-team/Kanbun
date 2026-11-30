@@ -210,7 +210,7 @@ async function writeChanges(
       }
       case "move": {
         const last = await tx.taskCard.findFirst({
-          where: { columnId: c.toColumnId, id: { not: env.cardId } },
+          where: { columnId: c.toColumnId, id: { not: env.cardId }, archivedAt: null },
           orderBy: { position: "desc" },
           select: { position: true },
         });
@@ -372,6 +372,8 @@ export async function runDeadlineRules(
       where: {
         column: { boardId: rule.boardId },
         columnId: { not: last.id },
+        // Archived cards are off the board: their deadline no longer runs rules.
+        archivedAt: null,
         deadline: { lte: new Date(now.getTime() - DAY), gt: new Date(rule.createdAt.getTime() - DAY) },
       },
       select: { id: true, deadline: true },
@@ -510,7 +512,7 @@ export async function undoAutomationRun(
     if (moveBack) {
       // Back to where it was, not to the bottom of the column.
       const others = await tx.taskCard.findMany({
-        where: { columnId: moveBack.toColumnId, id: { not: run.cardId } },
+        where: { columnId: moveBack.toColumnId, id: { not: run.cardId }, archivedAt: null },
         orderBy: { position: "asc" },
         select: { id: true },
       });

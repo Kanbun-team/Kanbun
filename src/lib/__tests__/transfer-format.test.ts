@@ -95,12 +95,15 @@ describe("CSV import plan", () => {
       deadline: 4,
       tags: 5,
       assignees: 6,
+      archived: null,
     });
     expect(guessMapping(["foo"]).title).toBeNull();
+    // Kanbun's own export ends with "archived".
+    expect(guessMapping([...headers, "created", "archived"]).archived).toBe(9);
   });
 
   it("recognizes headers and priority names in the newer UI languages", () => {
-    const all = { title: 0, description: 1, column: 2, priority: 3, deadline: 4, tags: 5, assignees: 6 };
+    const all = { title: 0, description: 1, column: 2, priority: 3, deadline: 4, tags: 5, assignees: 6, archived: null };
     expect(guessMapping(["Titre", "Description", "Colonne", "Priorité", "Échéance", "Étiquettes", "Responsables"])).toEqual(all);
     expect(guessMapping(["Título", "Descripción", "Columna", "Prioridad", "Fecha límite", "Etiquetas", "Asignados"])).toEqual(all);
     expect(guessMapping(["Título", "Descrição", "Coluna", "Prioridade", "Prazo", "Etiquetas", "Responsáveis"])).toEqual(all);
@@ -111,7 +114,7 @@ describe("CSV import plan", () => {
     // The same headers typed with combining accents (NFD).
     expect(guessMapping(["Tiêu đề", "Mô tả", "Cột", "Độ ưu tiên", "Hạn chót", "Nhãn", "Người phụ trách"].map((h) => h.normalize("NFD")))).toEqual(all);
 
-    const mapping = { title: 0, description: null, column: null, priority: 1, deadline: null, tags: null, assignees: null };
+    const mapping = { title: 0, description: null, column: null, priority: 1, deadline: null, tags: null, assignees: null, archived: null };
     const rows = [["a", "Hoog"], ["b", "Kritická"], ["c", "Низький"], ["d", "Normaal"], ["e", "Khẩn cấp"], ["f", "Thấp".normalize("NFD")], ["g", "Bình thường"], ["h", "Cao"]];
     const plan = planCsvImport(rows, mapping, ctx);
     expect(plan.cards.map((c) => c.priority)).toEqual(["high", "critical", "low", "normal", "critical", "low", "normal", "high"]);

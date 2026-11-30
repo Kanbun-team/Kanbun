@@ -51,6 +51,16 @@ const JOBS: Job[] = [
       await runDeadlineJob();
     },
   },
+  {
+    // Card archive: cards in a board's last column for longer than the
+    // board's "archive after N days". Idempotent: archived cards are skipped.
+    name: "auto-archive",
+    everyMs: 60 * 60 * 1000,
+    run: async () => {
+      const { runAutoArchiveJob } = await import("./auto-archive");
+      await runAutoArchiveJob();
+    },
+  },
   // Recurring cards: due schedules create their card within a minute.
   { name: "recurring-cards", everyMs: 60_000, run: async () => void (await runRecurringCards()) },
   {

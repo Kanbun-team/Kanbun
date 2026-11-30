@@ -703,11 +703,15 @@ export async function moveCardAction(input: {
       select: {
         title: true,
         columnId: true,
+        archivedAt: true,
         column: { select: { name: true, boardId: true } },
       },
     });
     if (!card) throw new ActionError("notFound");
     const access = await loadBoardAccess(card.column.boardId);
+    // Off the board: a move queued offline, or from a stale tab, must not
+    // place it among the board's cards. Restore it first.
+    if (card.archivedAt) throw new ActionError("cardArchived");
 
     const toCol = await prisma.boardColumn.findUnique({
       where: { id: data.toColumnId },
@@ -720,7 +724,7 @@ export async function moveCardAction(input: {
     await prisma.$transaction(async (tx) => {
       if (card.columnId !== data.toColumnId) {
         const sameCol = await tx.taskCard.findMany({
-          where: { columnId: data.toColumnId },
+          where: { columnId: data.toColumnId, archivedAt: null },
           orderBy: { position: "asc" },
           select: { id: true },
         });
@@ -767,7 +771,7 @@ export async function moveCardAction(input: {
         );
       } else {
         const sameCol = await tx.taskCard.findMany({
-          where: { columnId: data.toColumnId },
+          where: { columnId: data.toColumnId, archivedAt: null },
           orderBy: { position: "asc" },
           select: { id: true },
         });

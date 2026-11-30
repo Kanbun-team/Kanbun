@@ -38,6 +38,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Markdown in card descriptions and comments, WIP limits, card covers, board filters.
 - Notifications for assignments, @mentions, blocked cards and watched cards and boards, each set to in-app, in-app + email (optional SMTP) or off, with an optional daily digest.
 - Trash with undo: deleted cards, columns and boards can be restored for 30 days.
+- Card archive: archive finished cards (with undo) or let a board archive the cards that have been in its last column for N days. Archived cards leave the board and its counts but stay in search, insights, exports and the API, and can be restored from the board's archive at any time.
 - Card templates (title, description, priority, tags, checklist) and repeating cards ("Every Monday", "Monthly on the 1st") per board.
 - Simple automations per board, written in plain language: "When a card enters Done: mark the checklist done, remove tag Blocked", or "When a card's deadline passes: move to Overdue". Rules can assign or unassign, add or remove a tag, set the priority, set or clear the deadline (today + N days) and complete the checklist. Every change shows in the card history under the rule's name and can be undone.
 - REST API with personal access tokens (read or read and write, optional expiry), an OpenAPI 3.1 description, and signed outgoing webhooks per board. See [docs/API.md](docs/API.md).
@@ -246,6 +247,7 @@ scripts/
 - The session heartbeat creates a `panelSessionId` cookie scoped per browser.
 - Card moves are logged to `TaskCardMoveEvent` only when the column actually changes.
 - Deleted cards, columns and boards are stored as JSON snapshots in `TrashItem` and restored with their original ids (`src/server/trash.ts`). Items older than 30 days are purged on the next delete.
+- Archived cards are the opposite: they stay live `TaskCard` rows with `archivedAt` set (`src/server/card-archive.ts`), so every query that shows or counts a board's cards filters on `LIVE_CARD` (`src/lib/card-archive.ts`), while search, insights, exports and the API see them.
 - Search uses an FTS5 table (`CardSearch`) kept in sync by SQLite triggers (migration `20261118100000_card_search`). Prisma does not model it, so `prisma migrate dev` will propose `DROP TABLE "CardSearch..."` in new migrations: delete those lines. A migration that rebuilds `TaskCard` or `TaskCardComment` must recreate the triggers.
 - Server actions return typed results (`{ ok, error }`, see `src/lib/action-result.ts`); the UI turns error codes into translated toasts.
 - Card-to-card blocking is restricted to the same board and prevents self-cycles.

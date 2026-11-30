@@ -11,6 +11,7 @@ import type { CardDTO } from "@/components/board/types";
 import EmptyState from "@/components/ui/EmptyState";
 import { buttonClass } from "@/components/ui/button";
 import { titleMetadata } from "@/server/page-title";
+import { LIVE_CARD } from "@/lib/card-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -54,8 +55,10 @@ export default async function MyWorkPage() {
 
   // Cards assigned to me on every board I can open (admins can open all
   // boards). Archived boards are left out: their work is parked.
+  // Archived cards are left out too: they are off their board.
   const cards = await prisma.taskCard.findMany({
     where: {
+      ...LIVE_CARD,
       assignees: { some: { userId: user.id } },
       column: {
         board: {
@@ -93,6 +96,7 @@ export default async function MyWorkPage() {
       assigneeId: user.id,
       done: false,
       card: {
+        ...LIVE_CARD,
         column: {
           board: {
             archived: false,

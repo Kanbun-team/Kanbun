@@ -145,6 +145,7 @@ export async function writeBoard(
           priority: card.priority,
           coverColor: card.coverColor ?? null,
           deadline: dayDate(card.deadline),
+          archivedAt: parseDate(card.archivedAt),
           createdById: author(card.createdBy) ?? importer.id,
           ...(createdAt ? { createdAt } : {}),
           tags: {
@@ -366,6 +367,7 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
           position,
           priority: card.priority,
           deadline: dayDate(card.deadline),
+          archivedAt: card.archived ? (dayDate(card.archivedOn) ?? new Date()) : null,
           createdById: importer.id,
           tags: { create: Array.from(new Set(cardTagIds)).map((id) => ({ tagId: id })) },
           assignees: {

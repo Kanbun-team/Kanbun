@@ -61,6 +61,11 @@ interface CardSnapshot {
   blocks: { id: string; blockerId: string; blockedId: string; createdAt: string; createdById: string | null }[];
   /** Missing in snapshots taken before watchers existed. */
   watcherIds?: string[];
+  /**
+   * Added in v1.5: set when the card was archived. A restore from the trash
+   * brings it back archived (to the board's archive, not onto the board).
+   */
+  archivedAt?: string | null;
 }
 
 interface ColumnSnapshot {
@@ -79,6 +84,8 @@ interface BoardSnapshot {
   color: string;
   position: number;
   archived: boolean;
+  /** Added in v1.5. */
+  autoArchiveAfterDays?: number | null;
   createdAt: string;
   createdById: string | null;
   categoryId: string | null;
@@ -205,6 +212,7 @@ function snapshotCard(card: CardWithRelations): CardSnapshot {
     })),
     blocks: [...blocks.values()],
     watcherIds: card.watchers.map((w) => w.userId),
+    archivedAt: iso(card.archivedAt),
   };
 }
 
@@ -367,6 +375,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
       color: board.color,
       position: board.position,
       archived: board.archived,
+      autoArchiveAfterDays: board.autoArchiveAfterDays,
       createdAt: board.createdAt.toISOString(),
       createdById: board.createdById,
       categoryId: board.categoryId,
@@ -491,6 +500,7 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
         priority: c.priority,
         coverColor: c.coverColor,
         deadline: c.deadline ? new Date(c.deadline) : null,
+        archivedAt: c.archivedAt ? new Date(c.archivedAt) : null,
         createdAt: new Date(c.createdAt),
         createdById: keepUser(c.createdById),
         assignees: { create: c.assigneeIds.filter((id) => users.has(id)).map((userId) => ({ userId })) },
@@ -682,10 +692,13 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
         if (!first) throw new ActionError("noColumns");
         columnId = first.id;
       }
-      await tx.taskCard.updateMany({
-        where: { columnId, position: { gte: card.position } },
-        data: { position: { increment: 1 } },
-      });
+      // An archived card comes back archived: it takes no place on the board.
+      if (!card.archivedAt) {
+        await tx.taskCard.updateMany({
+          where: { columnId, archivedAt: null, position: { gte: card.position } },
+          data: { position: { increment: 1 } },
+        });
+      }
       await restoreCards(tx, [card], () => columnId);
     } else if (item.kind === "column") {
       const col = JSON.parse(item.payload) as ColumnSnapshot;
@@ -715,6 +728,7 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
           color: b.color,
           position: b.position,
           archived: b.archived,
+          autoArchiveAfterDays: b.autoArchiveAfterDays ?? null,
           createdAt: new Date(b.createdAt),
           createdById: b.createdById && users.has(b.createdById) ? b.createdById : null,
           categoryId: category?.id ?? null,

@@ -29,6 +29,9 @@ export type ActivityData = {
   checklistDone: { count: number };
   /** Not `rule`: that key marks entries made by a rule (activityRule). */
   automationUndone: { ruleName: string };
+  /** `auto` with `days`: archived by the board's auto-archive job (no actor). */
+  archived: { column: string; columnId?: string; auto?: boolean; days?: number };
+  unarchived: { column: string; columnId?: string };
 };
 
 export type ActivityType = keyof ActivityData;
@@ -59,6 +62,8 @@ const TEMPLATES: Record<ActivityType, DictKey> = {
   // Counted: describeActivity picks the plural form with tn().
   checklistDone: "activityChecklistDone_other",
   automationUndone: "activityAutomationUndone",
+  archived: "activityArchived",
+  unarchived: "activityUnarchived",
 };
 
 export function isActivityType(value: string): value is ActivityType {
@@ -154,15 +159,28 @@ export function describeActivity(
       case "automationUndone":
         values = { rule: str(data, "ruleName") };
         break;
+      case "archived":
+      case "unarchived":
+        values = { column: str(data, "column") };
+        break;
       default:
         break;
     }
   }
   const template =
-    type === "checklistDone" ? tn("activityChecklistDone", Number(data.count) || 0, locale) : t(key, locale);
+    type === "checklistDone"
+      ? tn("activityChecklistDone", Number(data.count) || 0, locale)
+      : isAutoArchive(type, data)
+        ? tn("activityArchivedAuto", Number(data.days) || 0, locale)
+        : t(key, locale);
   const at = template.indexOf("{actor}");
   if (at === -1) return ["", " " + fill(template, values)];
   return [fill(template.slice(0, at), values), fill(template.slice(at + "{actor}".length), values)];
+}
+
+/** Archived by the board's auto-archive job: the entry has no actor to show. */
+export function isAutoArchive(type: string, data: Record<string, unknown>): boolean {
+  return type === "archived" && data.auto === true;
 }
 
 /**
