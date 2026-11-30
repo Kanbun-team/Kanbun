@@ -13,7 +13,8 @@ import { attachmentStorage, type StorageConfig } from "@/server/attachment-stora
 // .tar.gz. The archive mirrors the /data volume: kanbun.db and attachments/.
 // With S3 attachment storage the files stay in the bucket: backup.json says
 // so and the archive holds the database only. Restore steps are in README.md
-// ("Backup and restore").
+// ("Backup and restore"). The scheduled backup (jobs/scheduled-backup.ts)
+// writes the same archive to a folder or the S3 bucket.
 
 /** True when the database is SQLite (the only engine this backup supports). */
 export function isSqliteUrl(url: string | undefined = process.env.DATABASE_URL): boolean {
@@ -129,8 +130,34 @@ export interface Backup {
   fileName: string;
 }
 
-/** Snapshots the database and returns the archive as a web stream. */
+/** Names of backup archives: `kanbun-backup-YYYY-MM-DD-HH-MM.tar.gz`, the time in UTC. */
+export const BACKUP_FILE_RE = /^kanbun-backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})\.tar\.gz$/;
+
+export function backupFileName(createdAt: Date): string {
+  const stamp = createdAt.toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  return `kanbun-backup-${stamp}.tar.gz`;
+}
+
+/** When a backup archive was made, from its name; null for any other name. */
+export function backupFileTime(name: string): Date | null {
+  const m = BACKUP_FILE_RE.exec(name);
+  if (!m) return null;
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Snapshots the database and returns the archive as a web stream, for the download. */
 export async function createBackup(): Promise<Backup> {
+  const { stream, fileName } = await createBackupStream();
+  return { stream: Readable.toWeb(stream) as ReadableStream<Uint8Array>, fileName };
+}
+
+/**
+ * Snapshots the database and returns the gzipped archive as a Node stream.
+ * Shared by the download and the scheduled backup, so both write the same
+ * archive. The stream fails (and the snapshot is removed) if reading fails.
+ */
+export async function createBackupStream(): Promise<{ stream: Readable; fileName: string; createdAt: Date }> {
   const dir = await mkdtemp(path.join(tmpdir(), "kanbun-backup-"));
   const snapshot = path.join(dir, "kanbun.db");
   try {
@@ -178,9 +205,5 @@ export async function createBackup(): Promise<Backup> {
   pipeline(Readable.from(archive()), gzip, (err) => {
     if (err && (err as NodeJS.ErrnoException).code !== "ERR_STREAM_PREMATURE_CLOSE") console.error("[backup]", err);
   });
-  const stamp = createdAt.toISOString().slice(0, 16).replace(/[:T]/g, "-");
-  return {
-    stream: Readable.toWeb(gzip) as ReadableStream<Uint8Array>,
-    fileName: `kanbun-backup-${stamp}.tar.gz`,
-  };
+  return { stream: gzip, fileName: backupFileName(createdAt), createdAt };
 }

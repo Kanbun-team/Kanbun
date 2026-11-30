@@ -1,6 +1,6 @@
 # Import, export and backup
 
-Kanbun can bring boards in from Trello, CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup. Every import, export and backup is recorded in the admin audit log.
+Kanbun can bring boards in from Trello, CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
 
 ## Importing a board (Trello or Kanbun JSON)
 
@@ -130,4 +130,6 @@ Notes:
 
 ## Backup and restore
 
-See [README.md, Backup and restore](../README.md#backup-and-restore).
+The one-click backup (**Admin > Backup and export > Download backup**, `GET /api/admin/backup`) is a `.tar.gz` with a consistent SQLite snapshot (`kanbun.db`), the attachment files (`attachments/`, left out when they are in S3) and `backup.json`. Scheduled backups (`BACKUP_SCHEDULE`, `BACKUP_DIR`, `BACKUP_KEEP`) write the same archive daily or weekly to a folder or, with attachments in S3, to the same bucket under `backups/`, and keep the last N. Both are SQLite only; on PostgreSQL, schedule `pg_dump` instead.
+
+See [README.md, Backup and restore](../README.md#backup-and-restore) for the settings, the `pg_dump` example and the restore steps.

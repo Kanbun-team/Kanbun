@@ -14,6 +14,11 @@ services:
       # Optional email notifications and daily digest (off when SMTP_URL is unset):
       # SMTP_URL: "smtp://user:pass@smtp.example.com:587"
       # SMTP_FROM: "Kanbun <kanbun@example.com>"
+      # Optional scheduled backups (off when BACKUP_SCHEDULE is unset): the same
+      # archive as Admin > Backup and export, kept next to the database.
+      # BACKUP_SCHEDULE: "daily"
+      # BACKUP_DIR: "/data/backups"
+      # BACKUP_KEEP: "7"
     volumes:
       - kanbun-data:/data
 

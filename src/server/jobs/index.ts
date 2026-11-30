@@ -61,6 +61,17 @@ const JOBS: Job[] = [
       await runAutoArchiveJob();
     },
   },
+  {
+    // Scheduled backups (BACKUP_SCHEDULE, off by default, SQLite only). The
+    // hourly tick only notices when a run is due: the newest archive at the
+    // destination decides, so a restart does not write another one.
+    name: "scheduled-backup",
+    everyMs: 60 * 60 * 1000,
+    run: async () => {
+      const { runScheduledBackupJob } = await import("./scheduled-backup");
+      await runScheduledBackupJob();
+    },
+  },
   // Recurring cards: due schedules create their card within a minute.
   { name: "recurring-cards", everyMs: 60_000, run: async () => void (await runRecurringCards()) },
   {

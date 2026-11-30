@@ -47,7 +47,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Single sign-on with any OpenID Connect provider (Authentik, Keycloak, Google Workspace) alongside passwords, and optional two-factor authentication (TOTP with recovery codes) for password accounts. See [docs/SSO.md](docs/SSO.md).
 - Runs on SQLite by default; PostgreSQL and Redis let several instances run behind a load balancer. See [docs/SCALING.md](docs/SCALING.md).
 - Security headers with a nonce-based Content Security Policy, rate-limited sign-in, and an operator checklist in [SECURITY.md](SECURITY.md).
-- Import boards from Trello or Kanbun JSON, import cards from CSV with a preview, export a board as JSON or CSV, and (admins) export everything or download a one-click backup. See [docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md).
+- Import boards from Trello or Kanbun JSON, import cards from CSV with a preview, export a board as JSON or CSV, and (admins) export everything or download a one-click backup. Optional scheduled backups write the same archive daily or weekly to a folder or the S3 bucket and keep the last N. See [docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md) and [Backup and restore](#backup-and-restore).
 - Admin audit log of sign-ins, user and role changes, board deletions, membership changes, imports, exports and backups, with filters and CSV download.
 - Accessible by default: WCAG 2.2 AA checked with axe in light and dark themes on every CI run, Lighthouse accessibility 100 on every main page.
 - Fast on big boards: a 500-card board loads in about half a second ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
@@ -101,7 +101,7 @@ docker compose up -d --build
 
 Then open the app in your browser (`http://localhost:3000` by default). The first visit shows the setup screen: create the admin account and your first board. Setup is only available while the database has no users.
 
-Data persists in the `kanbun-data` volume at `/data/kanbun.db`. Card attachments are stored next to the database in `/data/attachments`, so the same volume keeps them; back up the whole `/data` folder, not only the database file (or use the one-click backup below).
+Data persists in the `kanbun-data` volume at `/data/kanbun.db`. Card attachments are stored next to the database in `/data/attachments`, so the same volume keeps them; back up the whole `/data` folder, not only the database file (or use the one-click or scheduled backup below).
 
 ## Backup and restore
 
@@ -111,9 +111,39 @@ Admins can download a backup from **Admin > Backup and export > Download backup*
 - `attachments/`: every attachment file,
 - `backup.json`: the Kanbun version, the time of the backup and where attachments are stored.
 
-The download is recorded in the audit log. It only works with the built-in SQLite database; with another database engine, back up with that engine's tools (for PostgreSQL, `pg_dump`) and copy the attachments folder.
+The download is recorded in the audit log. It only works with the built-in SQLite database; with another database engine, back up with that engine's tools (for PostgreSQL, `pg_dump`, see [Backups with PostgreSQL](#backups-with-postgresql)) and copy the attachments folder.
 
 With attachments in S3 (see [Attachments in S3](#attachments-in-s3)) the archive holds the database only: `backup.json` says the files are in S3 and not included (`"attachmentStorage": { "type": "s3", "included": false, ... }`), and the admin page shows the same note. Back up the bucket with your provider's tools (versioning, replication or a scheduled bucket copy).
+
+### Scheduled backups
+
+Kanbun can also write that archive on a schedule. It is off until you set `BACKUP_SCHEDULE` and a destination:
+
+```bash
+BACKUP_SCHEDULE=daily        # or weekly
+BACKUP_DIR=/data/backups     # a folder; in Docker, on the same volume as the database
+BACKUP_KEEP=7                # how many archives to keep (1 to 365, default 7)
+```
+
+- The archive is the same `.tar.gz` as the download (`kanbun-backup-<date>.tar.gz`, time in UTC), restored the same way. A background job checks every hour and writes one when the newest archive in the destination is older than a day (or a week); the first one is written a few seconds after start. With several instances (Redis), one instance runs it.
+- The file is written under a temporary name and renamed when complete, readable by its owner only (mode `600`). After a successful backup the oldest `kanbun-backup-*.tar.gz` files beyond `BACKUP_KEEP` are deleted; nothing else in the folder is touched, and a failed backup deletes nothing.
+- Without `BACKUP_DIR`, and with attachments in S3, the archives go to the same bucket under `backups/` (`BACKUP_S3_PREFIX` picks another prefix, which must not be inside `ATTACHMENTS_S3_PREFIX`). The keys then also need `s3:ListBucket` and `s3:DeleteObject` on that prefix. As with the download, the archive holds the database only: the attachment files stay in the bucket, which needs its own protection (versioning or replication). If several Kanbun instances share a bucket, give each its own `BACKUP_S3_PREFIX`, since old archives under the prefix are pruned.
+- `BACKUP_DIR` can not be the attachments folder or inside it (each archive would end up in the next one), nor the database file. A relative path is resolved against the working directory, like `ATTACHMENTS_DIR`.
+- Every run is in the audit log ("Scheduled backup written" with the file, size, destination and how many old archives were deleted, or "Scheduled backup failed" with the error). **Admin > Backup and export** shows the settings, the last backup and the last failure, and has **Run backup now**.
+- Copy the archives off the server too (rsync, restic, a bucket replication rule): a folder on the same disk does not survive the loss of that disk.
+
+### Backups with PostgreSQL
+
+The one-click and scheduled backups are SQLite only. On PostgreSQL, schedule `pg_dump` (or use your managed service's backups) and back up the attachments folder or bucket separately. For example, a nightly cron entry on a host that can reach the database, keeping 14 days:
+
+```bash
+# /etc/cron.d/kanbun-backup
+0 3 * * * kanbun pg_dump --format=custom --file="/backups/kanbun-$(date +\%F).dump" "postgresql://kanbun:<password>@db:5432/kanbun" && find /backups -name 'kanbun-*.dump' -mtime +14 -delete
+```
+
+Restore with `pg_restore --clean --if-exists --no-owner --dbname "$DATABASE_URL" kanbun-<date>.dump` while Kanbun is stopped. With the Compose setup from [docs/SCALING.md](docs/SCALING.md), `docker compose -f docker-compose.postgres.yml exec -T postgres pg_dump -U kanbun --format=custom kanbun > kanbun-$(date +%F).dump` makes the same dump from the host.
+
+### Restore
 
 To restore a backup into the Docker setup:
 
@@ -156,6 +186,9 @@ You will be prompted for username, display name, and password. The script create
 - `ATTACHMENT_MAX_MB` - optional upload limit per file in megabytes, default `10`
 - `IMPORT_MAX_MB` - optional size limit for imported files (Trello, Kanbun JSON, CSV) in megabytes, default `20`
 - `AUDIT_RETENTION_DAYS` - how long audit log entries are kept, default `365`; `0` keeps them forever
+- `BACKUP_SCHEDULE` - optional scheduled backups (SQLite only): `daily` or `weekly`; unset or `off` (the default) turns them off. See [Scheduled backups](#scheduled-backups)
+- `BACKUP_DIR` - folder for the scheduled backup archives, e.g. `/data/backups`. Without it, and with attachments in S3, they go to the attachments bucket under `BACKUP_S3_PREFIX` (default `backups/`)
+- `BACKUP_KEEP` - how many scheduled backups to keep, `1` to `365`, default `7`
 - `TZ` - time zone for repeating card schedules, e.g. `Europe/Warsaw` (the server clock otherwise)
 - `API_RATE_LIMIT` - optional, REST API requests per token per minute, default `120`
 - `TRUSTED_PROXIES` - number of reverse proxies in front of Kanbun that append to `X-Forwarded-For`, default `1`. The client address for rate limits and the audit log is read that many entries from the right, so clients can not choose it. Set `2` behind a CDN plus nginx, for example. See [SECURITY.md](SECURITY.md)
@@ -223,7 +256,7 @@ src/
   components/          UI building blocks
   lib/                 i18n, locale, prisma client, helpers
   server/              server actions
-  server/jobs/         background jobs (recurring cards)
+  server/jobs/         background jobs (reminders, digest, recurring cards, auto-archive, scheduled backups)
   auth.ts              Auth.js setup
   proxy.ts             protects routes
 prisma/
