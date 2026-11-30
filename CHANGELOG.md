@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Phase 7 of the [roadmap](docs/ROADMAP.md): release notes from the changelog, contributors and Discussions, a project website, monetization through enterprise licensing and managed hosting (no Pro plugins), and the remaining command palette card actions, card archive, scheduled backups and REST API coverage.
 
+- More card actions in the command palette (Cmd/Ctrl+K), for the card on screen and for a search result after Right arrow:
+  - **Set deadline** or **Change deadline** opens the shared date picker (Today, Tomorrow, Next week, any date) inside the palette; **Clear deadline** removes it in one step.
+  - **Add or remove tags** and **Change assignees** open a filterable list of the board's tags or people (found by name or username), with the ones already on the card first. Anyone on the board can be assigned, not only you.
+  - **Watch card** or **Stop watching card**.
+  - **Copy card link** copies the card's address and confirms it in a toast.
+  - **Move card to trash**, with Undo in the toast, like the card menu. Trashing the card on screen shows its board.
+  - In a sub-view, Escape, Backspace (in an empty filter) or the back button returns to where it was opened from: the search, or the card's actions.
+
 ### Changed
 
 - Docs no longer promise Pro modules: the "Pro modules (optional)" section is gone from the README, and `LICENSING.md` section 3 and the feature request template now say that monetization is enterprise licensing and managed hosting, with no Pro plugins planned and the community edition staying AGPL.

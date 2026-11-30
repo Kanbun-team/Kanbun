@@ -58,7 +58,7 @@ Shipped in v0.4.0. What landed, and what moved:
 
 Shipped in v0.5.0.
 
-1. **Command palette and search.** Done: Cmd/Ctrl+K palette, SQLite FTS5 over titles, descriptions and comments with triggers, accent-insensitive including Polish ł, access-filtered. Running card actions from the palette ("Move to Done") is not in yet. *Fixes F9, F10.* (Card actions shipped in v1.0.0; the rest is in Phase 7.)
+1. **Command palette and search.** Done: Cmd/Ctrl+K palette, SQLite FTS5 over titles, descriptions and comments with triggers, accent-insensitive including Polish ł, access-filtered, with card actions for the card on screen or a search result (Right arrow): open, move, assign to me and set priority shipped in v1.0.0, and the rest (deadline, tags, assignees, watch, copy link, move to trash) in Phase 7. *Fixes F9, F10.*
 2. **My work.** Done: Overdue, Today, Upcoming, Later, Done this week, with the shared card face.
 3. **Saved filters and views.** Done: board, list and calendar views (`?view=`), saved filters shared per board.
 4. **Better pickers.** Done: searchable comboboxes for assignees, tags and blocking cards, @mention autocomplete and highlighting.
@@ -107,7 +107,7 @@ Goal: help a team see how work moves and spend less time on bookkeeping, without
 
 Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` in the changelog is empty, and there are no open issues or pull requests. The product is in good shape; what holds it back now is mostly around it: release notes nobody can read on GitHub, no way in for new contributors, no homepage, and docs that still promise Pro plugins. Phase 7 records the monetization decision (enterprise licensing and managed hosting; no Pro plugins for now), follows up by aligning those docs, and adds a few product items found while reading the code.
 
-1. [ ] **Command palette card actions, the rest.** The Phase 3 leftover is smaller than the line above suggests: open, "Move to <column>", "Assign to me", set priority and "New card on <board>" shipped in v1.0.0 (`src/components/CommandPalette.tsx`, CHANGELOG 1.0.0). Still missing: set or clear the deadline (reusing the shared date picker behind `d`), add or remove a tag, assign someone else, watch or unwatch, copy the card link and move to the trash (with the usual undo toast). Also correct this roadmap's Phase 3 note once done.
+1. [x] **Command palette card actions, the rest.** Done. Open, "Move to <column>", "Assign to me", set priority and "New card on <board>" shipped in v1.0.0 (`src/components/CommandPalette.tsx`, CHANGELOG 1.0.0). Added: set, change or clear the deadline (the shared date picker behind `d`, shown inside the palette), add or remove a tag and assign or unassign anyone on the board (filterable lists), watch or unwatch, copy the card link and move to the trash (with the usual undo toast). The Phase 3 note is corrected.
    - *Why now:* the palette is the fastest way to work with the keyboard only, one of the "how we will know" goals, and these are the card-menu actions it cannot reach yet.
    - *Size:* S.
 
