@@ -8,6 +8,7 @@ import ptDict from "@/locales/pt.json";
 import nlDict from "@/locales/nl.json";
 import csDict from "@/locales/cs.json";
 import ukDict from "@/locales/uk.json";
+import viDict from "@/locales/vi.json";
 
 /**
  * Every language except English. Server only: the browser build swaps this
@@ -23,4 +24,5 @@ export const OTHER_DICTS: Record<Exclude<Locale, "en">, Dict> = {
   nl: nlDict,
   cs: csDict,
   uk: ukDict,
+  vi: viDict,
 };

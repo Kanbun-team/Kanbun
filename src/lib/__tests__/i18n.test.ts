@@ -63,6 +63,8 @@ describe("translations", () => {
     es: /(^|[^\p{L}])(usted|ustedes)(?![\p{L}])/iu,
     // Brazilian você, never o senhor nor the European tu.
     pt: /(^|[^\p{L}])(o senhor|a senhora|tu|teu|tua|teus|tuas|contigo|vós)(?![\p{L}])/iu,
+    // bạn, never quý vị / quý khách or ông / bà.
+    vi: /(^|[^\p{L}])(quý vị|quý khách|ông|bà)(?![\p{L}])/iu,
   };
   const ALLOW = new Set<string>([]);
   for (const [code, pattern] of Object.entries(FORMAL)) {

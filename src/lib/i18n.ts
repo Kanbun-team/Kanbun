@@ -10,7 +10,7 @@ import { OTHER_DICTS } from "@/lib/i18n-dicts";
  * and the picker all derive from it. Adding a code here makes TypeScript ask
  * for its LOCALE_INFO and DICTS entries.
  */
-export const LOCALES = ["en", "it", "pl", "de", "fr", "es", "pt", "nl", "cs", "uk"] as const;
+export const LOCALES = ["en", "it", "pl", "de", "fr", "es", "pt", "nl", "cs", "uk", "vi"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -38,6 +38,7 @@ export const LOCALE_INFO: Record<Locale, LocaleInfo> = {
   nl: { name: "Nederlands", intl: "nl-NL" },
   cs: { name: "Čeština", intl: "cs-CZ", dottedOrdinals: true },
   uk: { name: "Українська", intl: "uk-UA" },
+  vi: { name: "Tiếng Việt", intl: "vi-VN" },
 };
 
 export type Dict = Partial<Record<DictKey, string>>;
