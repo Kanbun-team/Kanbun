@@ -12,6 +12,7 @@ import CreateCategoryModal from "@/components/CreateCategoryModal";
 import EmptyState from "@/components/ui/EmptyState";
 import { LayoutDashboard } from "lucide-react";
 import { titleMetadata } from "@/server/page-title";
+import { boardTileCounts } from "@/server/board-counts";
 
 export const dynamic = "force-dynamic";
 
@@ -65,34 +66,12 @@ export default async function TasksIndexPage() {
     }),
   ]);
 
-  // Card counts come from two grouped queries over every visible column, not
-  // one query per board. The last column of a board counts as "done".
-  const columnIds = boardsRaw.flatMap((b) => b.columns.map((c) => c.id));
-  const doneColumnIds = new Set(boardsRaw.flatMap((b) => (b.columns[0] ? [b.columns[0].id] : [])));
-  const openColumnIds = columnIds.filter((id) => !doneColumnIds.has(id));
-  // Deadlines are calendar dates stored as UTC midnight (see lib/deadline.ts).
-  const now = new Date();
-  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-
-  const [cardsPerColumn, overduePerColumn] = await Promise.all([
-    columnIds.length
-      ? prisma.taskCard.groupBy({ by: ["columnId"], where: { columnId: { in: columnIds } }, _count: { _all: true } })
-      : [],
-    openColumnIds.length
-      ? prisma.taskCard.groupBy({
-          by: ["columnId"],
-          where: { columnId: { in: openColumnIds }, deadline: { lt: today } },
-          _count: { _all: true },
-        })
-      : [],
-  ]);
-  const cardCount = new Map(cardsPerColumn.map((g) => [g.columnId, g._count._all]));
-  const overdueCount = new Map(overduePerColumn.map((g) => [g.columnId, g._count._all]));
+  // Open, overdue and done per board; archived cards count nowhere.
+  const counts = await boardTileCounts(boardsRaw);
   const pinned = new Set(pins.map((p) => p.boardId));
 
   const boards: BoardCardData[] = boardsRaw.map((b) => {
-    const total = b.columns.reduce((sum, c) => sum + (cardCount.get(c.id) ?? 0), 0);
-    const done = b.columns[0] ? cardCount.get(b.columns[0].id) ?? 0 : 0;
+    const count = counts.get(b.id) ?? { open: 0, overdue: 0, done: 0, total: 0 };
     return {
       id: b.id,
       name: b.name,
@@ -104,10 +83,10 @@ export default async function TasksIndexPage() {
       pinned: pinned.has(b.id),
       members: b.members.map((m) => m.user),
       membersCount: b._count.members,
-      openCount: total - done,
-      overdueCount: b.columns.reduce((sum, c) => sum + (overdueCount.get(c.id) ?? 0), 0),
-      doneCount: done,
-      totalCount: total,
+      openCount: count.open,
+      overdueCount: count.overdue,
+      doneCount: count.done,
+      totalCount: count.total,
     };
   });
 

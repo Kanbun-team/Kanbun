@@ -25,7 +25,7 @@ Attachments, custom fields, power-ups, stickers and votes are not imported.
 
 ### From a Kanbun export
 
-Any Kanbun JSON export (a single board, or the full admin export) can be imported. Each board in the file becomes a new board. Members, tags, columns, cards, checklists, comments, blockers, card templates and automation rules are recreated. People are matched by username: comments by users who exist keep their author, others are posted by you with an "Originally by" line. If the file has card history (exported "with card history"), it is restored too; otherwise each card gets a "created" entry. Attachment files are not part of exports (use the backup for those).
+Any Kanbun JSON export (a single board, or the full admin export) can be imported. Each board in the file becomes a new board. Members, tags, columns, cards, checklists, comments, blockers, card templates and automation rules are recreated. Archived cards come back archived (in the board's archive, not on the board). People are matched by username: comments by users who exist keep their author, others are posted by you with an "Originally by" line. If the file has card history (exported "with card history"), it is restored too; otherwise each card gets a "created" entry. Attachment files are not part of exports (use the backup for those).
 
 ## Importing cards from CSV
 
@@ -44,13 +44,14 @@ In a board's **Settings > Import and export**, choose a CSV file. Kanbun detects
 | `deadline` | `YYYY-MM-DD` (a time part is ignored), `DD.MM.YYYY` or `DD/MM/YYYY`. Invalid dates are dropped with a warning |
 | `tags` | Names separated by commas or semicolons. Unknown tags are created |
 | `assignees` | Usernames separated by commas. Users who are not members of the board are left out with a warning |
+| `archived` | Empty, `no` or `false` for a card on the board. A date (archived that day) or any other value, such as `yes` or `x`, imports the card archived |
 
 Cards are added at the end of their columns. A CSV import holds at most 5000 rows.
 
 ## Exporting
 
 - **Board JSON**: board settings, **Export > Download JSON**. "JSON with card history" also includes each card's activity. Anyone who can open a board can export it via `GET /api/boards/<id>/export?format=json[&activity=1]`.
-- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created`. The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
+- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card, archived cards included, with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created, archived` (`archived` is the day a card was archived, empty for cards on the board). The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
 - **Everything** (admins): **Admin > Backup and export > Export everything** (`GET /api/admin/export[?activity=1]`). Every board including archived ones, users (without passwords) and categories.
 
 ### The Kanbun export format (version 1)
@@ -105,7 +106,8 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
               "comments": [{ "author": "ada", "body": "Looks good", "createdAt": "2026-11-02T08:00:00.000Z" }],
               "blocks": ["cm3def"],
               "attachments": [{ "fileName": "hero.png", "mimeType": "image/png", "size": 48213, "createdAt": "2026-11-02T08:00:00.000Z" }],
-              "activity": [{ "type": "moved", "data": { "from": "Backlog", "to": "To do" }, "actor": "ada", "createdAt": "2026-11-03T08:00:00.000Z" }]
+              "activity": [{ "type": "moved", "data": { "from": "Backlog", "to": "To do" }, "actor": "ada", "createdAt": "2026-11-03T08:00:00.000Z" }],
+              "archivedAt": null
             }
           ]
         }
@@ -123,6 +125,7 @@ Notes:
 - Dates are ISO 8601 in UTC; `deadline` and checklist `dueDate` are calendar dates (`YYYY-MM-DD`).
 - `activity` is only present in exports "with card history". Since v1.4, created and moved entries also carry the column ids of the exporting server (`columnId`, `fromId`, `toId`); an import keeps them, and board insights fall back to the column names when they do not match. `attachments` lists metadata only.
 - `automations` (added in Kanbun 1.4, still version 1: files without it import as before) name their column, tags (`tag`) and people (`users`, usernames) instead of ids; the other actions are as in the REST API (docs/API.md). On import, names are matched on the new board (people only if they are members of it); actions that do not resolve, and action types this Kanbun does not know, are left out, and a rule left without its column or any action is skipped.
+- `archivedAt` (added in Kanbun 1.5, still version 1) is when a card was archived, or null for a card on the board. Archived cards are exported in their column like any other card, so an export holds the whole board; an import restores them archived. Files without it import every card onto the board, and Kanbun versions before 1.5 ignore it (their import puts archived cards back on the board).
 - A future incompatible change gets a new `version`. Kanbun refuses versions it does not know instead of guessing.
 
 ## Backup and restore

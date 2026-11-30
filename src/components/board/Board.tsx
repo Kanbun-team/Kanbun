@@ -61,7 +61,8 @@ import OfflineCardSheet from "@/components/card/OfflineCardSheet";
 import type { BoardCardFallback } from "@/components/card/OfflineCardView";
 import { createCardFromTemplateAction, saveCardAsTemplateAction } from "@/server/template-actions";
 import { useUi } from "@/components/ui/UiProvider";
-import { useUndo } from "@/components/ui/useUndo";
+import { useArchiveUndo, useUndo } from "@/components/ui/useUndo";
+import { archiveCardAction } from "@/server/archive-actions";
 import { useRuleUndo } from "@/components/ui/useRuleUndo";
 import { buttonClass } from "@/components/ui/button";
 import CardFace from "./CardFace";
@@ -331,6 +332,7 @@ export default function Board({
   const router = useRouter();
   const ui = useUi();
   const offerUndo = useUndo();
+  const offerArchiveUndo = useArchiveUndo();
   const offerRuleUndo = useRuleUndo();
   const tr = (key: Parameters<typeof t>[0], vars: Record<string, string | number> = {}) =>
     Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), t(key, locale));
@@ -501,6 +503,16 @@ export default function Board({
       fd.set("cardId", card.id);
       const result = ui.report(await saveCardAsTemplateAction(fd));
       if (result.ok) ui.toast({ message: tr("templateSavedToast", { name: result.data.name }) });
+      router.refresh();
+    },
+    archive: async (card) => {
+      // Like the trash: not queued offline, Undo in the toast puts it back.
+      if (!offline.guard()) return;
+      setColumns((prev) => prev.map((c) => ({ ...c, cards: c.cards.filter((x) => x.id !== card.id) })));
+      const fd = new FormData();
+      fd.set("cardId", card.id);
+      const result = ui.report(await archiveCardAction(fd));
+      if (result.ok) offerArchiveUndo(tr("cardArchivedToast", { title: card.title }), card.id);
       router.refresh();
     },
     remove: async (card) => {

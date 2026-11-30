@@ -5,7 +5,7 @@ import { PRIORITIES, type Priority } from "@/lib/labels";
 // preview. Pure and client-safe, so the preview in the browser and the import
 // on the server run exactly the same checks.
 
-export const CSV_FIELDS = ["title", "description", "column", "priority", "deadline", "tags", "assignees"] as const;
+export const CSV_FIELDS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "archived"] as const;
 export type CsvField = (typeof CSV_FIELDS)[number];
 /** Field -> index of the CSV column it is read from, or null when not imported. */
 export type CsvMapping = Record<CsvField, number | null>;
@@ -24,6 +24,8 @@ const ALIASES: Record<CsvField, string[]> = {
   deadline: ["deadline", "due", "duedate", "dueon", "scadenza", "termin", "fällig", "fallig", "fälligkeit", "échéance", "fechalímite", "prazo", "vervaldatum", "termín", "термін", "hạnchót", "thờihạn", "hạn"],
   tags: ["tags", "tag", "labels", "label", "etichette", "tagi", "etykiety", "schlagwörter", "schlagworter", "étiquettes", "etiquetas", "štítky", "мітки", "nhãn"],
   assignees: ["assignees", "assignee", "members", "assignedto", "owner", "assegnatari", "przypisani", "zuständig", "zustandig", "responsables", "asignados", "responsáveis", "uitvoerders", "řešitelé", "виконавці", "ngườiphụtrách", "ngườithựchiện"],
+  // Kanbun's export writes the day a card was archived; "yes", "x" or a date all mean archived.
+  archived: ["archived", "archive", "archivedat", "archivedon", "archiviata", "archiviato", "zarchiwizowana", "archiwum", "archiviert", "archivé", "archivée", "archivado", "archivada", "arquivado", "gearchiveerd", "archivováno", "archivovaná", "архівовано", "архів", "lưutrữ", "đãlưutrữ"],
 };
 
 const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/[\s_\-.]+/g, "");
@@ -59,6 +61,10 @@ export interface PlannedCard {
   deadline: string | null;
   tags: string[];
   assignees: string[];
+  /** Imported as archived (off the board). */
+  archived: boolean;
+  /** The day it was archived, when the cell held a date (YYYY-MM-DD). */
+  archivedOn: string | null;
 }
 
 export type CsvIssue =
@@ -90,6 +96,16 @@ function parsePriority(value: string): Priority | null {
   const v = value.normalize("NFC").trim().toLowerCase();
   if ((PRIORITIES as readonly string[]).includes(v)) return v as Priority;
   return PRIORITY_WORDS[v] ?? null;
+}
+
+// Cell values that mean "not archived" (an empty cell does too).
+const NOT_ARCHIVED = new Set(["no", "n", "false", "0", "-", "nein", "non", "nie", "nee", "ne", "ні", "không"]);
+
+/** An "archived" cell: empty or "no" means on the board; a date or any other value means archived. */
+export function parseArchived(value: string): { archived: boolean; on: string | null } {
+  const v = value.normalize("NFC").trim().toLowerCase();
+  if (!v || NOT_ARCHIVED.has(v)) return { archived: false, on: null };
+  return { archived: true, on: parseCsvDate(v) };
 }
 
 /** Accepts YYYY-MM-DD (optionally with a time), DD.MM.YYYY and DD/MM/YYYY. */
@@ -184,6 +200,7 @@ export function planCsvImport(rows: string[][], mapping: CsvMapping, ctx: CsvBoa
     }
 
     const description = cell(row, "description");
+    const archived = parseArchived(cell(row, "archived"));
     plan.cards.push({
       line,
       title,
@@ -193,6 +210,8 @@ export function planCsvImport(rows: string[][], mapping: CsvMapping, ctx: CsvBoa
       deadline,
       tags: Array.from(new Set(tags)),
       assignees,
+      archived: archived.archived,
+      archivedOn: archived.on,
     });
   });
   return plan;

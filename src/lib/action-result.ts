@@ -20,6 +20,7 @@ export const ERROR_CODES = [
   "invalidCode",
   "tooManyAttempts",
   "lastSignInMethod",
+  "cardArchived",
   "unknown",
 ] as const;
 

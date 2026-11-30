@@ -151,6 +151,8 @@ async function toExportBoard(
           createdAt: a.createdAt.toISOString(),
         })),
         ...(activity ? { activity: activity.get(card.id) ?? [] } : {}),
+        // Archived cards are exported too (in their column), marked.
+        archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
       })),
     })),
   };
@@ -200,7 +202,7 @@ export async function exportEverything(opts: { activity?: boolean } = {}): Promi
   };
 }
 
-export const CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created"];
+export const CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created", "archived"];
 
 /** Cards of a board as CSV, with the columns the CSV import reads back. */
 export function boardCardsCsv(data: KanbunExport): string {
@@ -219,6 +221,8 @@ export function boardCardsCsv(data: KanbunExport): string {
         (card.assignees ?? []).join(", "),
         checklist.length ? `${checklist.filter((c) => c.done).length}/${checklist.length}` : "",
         card.createdAt ?? "",
+        // The day it was archived; empty for cards on the board.
+        card.archivedAt ? card.archivedAt.slice(0, 10) : "",
       ]);
     }
   }

@@ -10,6 +10,8 @@ export const WEBHOOK_EVENTS = [
   "card.updated",
   "card.moved",
   "card.deleted",
+  "card.archived",
+  "card.unarchived",
   "comment.created",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];

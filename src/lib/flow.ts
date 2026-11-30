@@ -32,7 +32,11 @@ export const CYCLE_BUCKETS_DAYS = [1, 2, 5, 10, 20] as const;
 export const FLOW_ACTIVITY_TYPES = ["created", "createdFromTemplate", "createdBySchedule", "moved"] as const;
 
 export type FlowColumn = { id: string; name: string };
-export type FlowCard = { id: string; columnId: string; createdAt: number };
+/**
+ * `archived` cards count in every historical metric (cycle time, throughput,
+ * cumulative flow, usual times) but are not current work in progress.
+ */
+export type FlowCard = { id: string; columnId: string; createdAt: number; archived?: boolean };
 
 type ColumnRef = { id: string | null; name: string | null };
 export type FlowEvent = {
@@ -283,8 +287,11 @@ export function computeInsights(input: {
   }
 
   // Aging work in progress: open cards in work columns, oldest first.
+  // Archived cards are off the board, so they are not work in progress.
+  const archived = new Set(cards.filter((c) => c.archived).map((c) => c.id));
   const aging: Insights["aging"] = [];
   for (const tl of timelines) {
+    if (archived.has(tl.cardId)) continue;
     const last = tl.stays[tl.stays.length - 1];
     if (!last.columnId || !work.has(last.columnId)) continue;
     const ms = Math.max(0, now - last.start);

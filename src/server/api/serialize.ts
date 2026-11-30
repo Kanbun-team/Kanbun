@@ -42,6 +42,9 @@ export function cardJson(c: CardRow) {
       .map((t) => t.tag)
       .sort((a, b) => a.position - b.position)
       .map((t) => ({ id: t.id, name: t.name, color: t.color })),
+    /** Archived cards are off the board but still readable; see docs/API.md. */
+    archived: c.archivedAt !== null,
+    archivedAt: c.archivedAt ? c.archivedAt.toISOString() : null,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
@@ -87,6 +90,7 @@ export function boardJson(b: {
   description: string | null;
   color: string;
   archived: boolean;
+  autoArchiveAfterDays: number | null;
   createdAt: Date;
   updatedAt: Date;
 }) {
@@ -96,6 +100,7 @@ export function boardJson(b: {
     description: b.description,
     color: b.color,
     archived: b.archived,
+    autoArchiveAfterDays: b.autoArchiveAfterDays,
     createdAt: b.createdAt.toISOString(),
     updatedAt: b.updatedAt.toISOString(),
   };

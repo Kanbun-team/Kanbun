@@ -29,6 +29,8 @@ import {
   updateBoardMemberAction,
 } from "@/server/tasks-actions";
 import { boardPageTitle } from "@/server/page-title";
+import { updateAutoArchiveAction } from "@/server/archive-actions";
+import { AUTO_ARCHIVE_MAX_DAYS, AUTO_ARCHIVE_MIN_DAYS } from "@/lib/card-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -144,6 +146,45 @@ export default async function BoardSettingsPage({
           <button className={buttonClass("danger")}>{t("delete", locale)}</button>
         </ActionForm>
       </div>
+
+      <ActionForm
+        action={updateAutoArchiveAction}
+        success={t("savedToast", locale)}
+        id="auto-archive"
+        aria-labelledby="auto-archive-title"
+        className={`${card} space-y-3 scroll-mt-20`}
+      >
+        <h2 id="auto-archive-title" className="text-md font-semibold">
+          {t("autoArchiveTitle", locale)}
+        </h2>
+        <p className="text-sm text-ink-muted max-w-prose">
+          {t("autoArchiveHelp", locale).replace("{column}", board.columns.at(-1)?.name ?? "")}{" "}
+          <Link href={`/tasks/${board.id}/archive`} className="underline hover:text-ink">
+            {t("archiveTitle", locale)}
+          </Link>
+        </p>
+        <input type="hidden" name="boardId" value={board.id} />
+        <label className="block space-y-1 max-w-xs">
+          <span className={label}>{t("autoArchiveDays", locale)}</span>
+          <input
+            name="autoArchiveAfterDays"
+            type="number"
+            inputMode="numeric"
+            min={AUTO_ARCHIVE_MIN_DAYS}
+            max={AUTO_ARCHIVE_MAX_DAYS}
+            step={1}
+            defaultValue={board.autoArchiveAfterDays ?? ""}
+            placeholder={t("autoArchiveOff", locale)}
+            aria-describedby="auto-archive-hint"
+          />
+        </label>
+        <p id="auto-archive-hint" className="text-sm text-ink-muted">
+          {t("autoArchiveHint", locale)
+            .replace("{min}", String(AUTO_ARCHIVE_MIN_DAYS))
+            .replace("{max}", String(AUTO_ARCHIVE_MAX_DAYS))}
+        </p>
+        <button className={buttonClass("primary")}>{t("save", locale)}</button>
+      </ActionForm>
 
       <section className={`${card} space-y-3`}>
         <h2 className="text-md font-semibold">{t("boardMembers", locale)}</h2>

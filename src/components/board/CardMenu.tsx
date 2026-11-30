@@ -18,6 +18,7 @@ export interface CardMenuHandlers {
   setCover: (card: CardDTO, color: string | null) => void;
   setDeadline: (card: CardDTO) => void;
   saveAsTemplate: (card: CardDTO) => void;
+  archive: (card: CardDTO) => void;
   remove: (card: CardDTO) => void;
 }
 
@@ -159,6 +160,7 @@ export default function CardMenu({
           </Submenu>
           {canManage && <MenuItem onAction={() => handlers.saveAsTemplate(card)}>{t("cardSaveAsTemplate", locale)}</MenuItem>}
           <MenuSeparator />
+          <MenuItem onAction={() => handlers.archive(card)}>{t("cardArchive", locale)}</MenuItem>
           <MenuItem danger onAction={() => handlers.remove(card)}>
             {t("cardDelete", locale)}
           </MenuItem>

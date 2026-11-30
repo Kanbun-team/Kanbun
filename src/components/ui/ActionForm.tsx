@@ -4,14 +4,15 @@ import { useRef, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { useUi, type ConfirmOptions } from "./UiProvider";
-import { useUndo } from "./useUndo";
+import { useArchiveUndo, useUndo } from "./useUndo";
 import { blockedOffline, sendOrWarn } from "./offline";
 
 type FormProps = Omit<ComponentProps<"form">, "action" | "onSubmit">;
 
 // A <form> for typed server actions that server components can render.
 // Failures show a translated toast instead of an error page; optional
-// confirmation, success toast, undo (for deletes that return a trash id),
+// confirmation, success toast, undo (for deletes that return a trash id and
+// archiving that returns the archived card's id),
 // form reset and redirect are configured with serializable props.
 export default function ActionForm({
   action,
@@ -32,6 +33,7 @@ export default function ActionForm({
 }) {
   const ui = useUi();
   const offerUndo = useUndo();
+  const offerArchiveUndo = useArchiveUndo();
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -49,8 +51,9 @@ export default function ActionForm({
       if (!result.ok) return;
       if (resetOnSuccess) ref.current?.reset();
       if (redirectTo) router.push(redirectTo);
-      const trashId = (result.data as { trashId?: string } | undefined)?.trashId;
-      if (undo && trashId) offerUndo(success ?? "", trashId);
+      const data = result.data as { trashId?: string; archivedCardId?: string } | undefined;
+      if (undo && data?.trashId) offerUndo(success ?? "", data.trashId);
+      else if (undo && data?.archivedCardId) offerArchiveUndo(success ?? "", data.archivedCardId);
       else if (success) ui.toast({ message: success });
       router.refresh();
     });

@@ -29,13 +29,23 @@ The API never reads the session cookie, so it is not exposed to cross-site reque
 | GET | `/boards/{boardId}` | A board with its columns and tags |
 | GET, POST | `/boards/{boardId}/columns` | List columns, add one at the end |
 | PATCH, DELETE | `/columns/{columnId}` | Rename, set the WIP limit, move (`position`); delete to the trash |
-| GET, POST | `/boards/{boardId}/cards` | List cards (filters below, paginated), create a card |
-| GET, PATCH, DELETE | `/cards/{cardId}` | Read, change or move, delete to the trash |
+| GET, POST | `/boards/{boardId}/cards` | List cards (filters below, archived ones only on request, paginated), create a card |
+| GET, PATCH, DELETE | `/cards/{cardId}` | Read, change, move, archive or restore; delete to the trash |
 | GET, POST | `/cards/{cardId}/comments` | List comments (oldest first, paginated), add one |
 | GET | `/boards/{boardId}/tags` | Tags of a board |
 | GET | `/boards/{boardId}/automations` | Automation rules of a board (read-only) |
 
-Card filters on `GET /boards/{boardId}/cards`: `column` (column id), `assignee` (user id or username), `tag` (tag id or exact name), `updatedSince` (ISO 8601 date-time).
+Card filters on `GET /boards/{boardId}/cards`: `column` (column id), `assignee` (user id or username), `tag` (tag id or exact name), `updatedSince` (ISO 8601 date-time), `archived` (see below).
+
+### Archived cards
+
+An archived card is off the board and its counts but not deleted: it keeps its column, position, history and everything on it, and it never expires (unlike the trash). Cards have `archived` (boolean) and `archivedAt` (ISO date-time or null).
+
+- `GET /boards/{boardId}/cards` leaves archived cards out by default, so the list matches the board. `archived=true` lists only archived cards, `archived=all` both, `archived=false` is the default.
+- `GET /cards/{cardId}` returns a card whether it is archived or not.
+- `PATCH /cards/{cardId}` with `{"archived": true}` archives a card, `{"archived": false}` restores it to its column, in the place it had. An archived card can not be moved: a `columnId` or `position` without `"archived": false` answers `409` with `card_archived`; send both to restore and move in one request.
+- Boards have `autoArchiveAfterDays` (read-only here, set in board settings): cards that have been in the board's last column that many days are archived automatically, checked once an hour; null when off.
+- Archive and restore take the same rights as deleting a card (board membership).
 
 Changes made through the API behave like the same change in the browser: card history, watchers and notifications, live updates on open boards, the trash (deleted cards and columns can be restored for 30 days) and webhooks. That includes automation rules: creating a card in a column, or moving one there with `PATCH /cards/{cardId}`, runs that column's rules in the same request, and the card in the response already shows what they changed.
 
@@ -82,6 +92,16 @@ Move it to another column and assign it (`assigneeIds` and `tagIds` replace the 
 curl -X PATCH "$KANBUN/api/v1/cards/CARD_ID" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"columnId":"DONE_COLUMN_ID","assigneeIds":["USER_ID"]}'
+```
+
+Archive it, list the board's archived cards, and restore it:
+
+```sh
+curl -X PATCH "$KANBUN/api/v1/cards/CARD_ID" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"archived":true}'
+curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards?archived=true"
+curl -X PATCH "$KANBUN/api/v1/cards/CARD_ID" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"archived":false}'
 ```
 
 Cards changed in the last hour that are tagged "Bug":
@@ -141,6 +161,8 @@ Every error has the same shape and a matching HTTP status:
 | 403 | `forbidden` | No access to the board, or an owner-only action |
 | 403 | `insufficient_scope` | A read-only token tried to change something |
 | 404 | `not_found` | No such board, column, card or endpoint |
+| 409 | `card_archived` | Moving an archived card without restoring it |
+| 409 | `idempotency_key_conflict` | Another user already used this `Idempotency-Key` on this card |
 | 413 | `payload_too_large` | Body over 1 MB |
 | 415 | `unsupported_media_type` | Body not sent as `application/json` |
 | 422 | `validation_failed` | Invalid input; `details` lists the fields |
@@ -165,6 +187,8 @@ Events:
 | `card.updated` | Title, description, priority, deadline, assignees, tags or the position within its column change, or an automation rule marks the checklist done; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `position`, `checklist`) |
 | `card.moved` | A card is moved to another column; `from` and `to` name the columns. Reordering within a column is a `card.updated` with `position` in `changes` |
 | `card.deleted` | A card is moved to the trash, on its own or with its column. When its column was deleted, the payload has `reason: "column.deleted"` and `column` (`columnId`, `columnName`); one event is sent per card |
+| `card.archived` | A card is archived, by someone (`actor`) or by the board's auto-archive (`actor` null, `reason: "autoArchive"` and `days`) |
+| `card.unarchived` | An archived card is restored to its column |
 | `comment.created` | Someone comments on a card; the payload has `comment` |
 | `ping` | The **Send test** button |
 

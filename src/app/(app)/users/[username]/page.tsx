@@ -5,6 +5,7 @@ import DeviceIcon from "@/components/DeviceIcon";
 import Heatmap from "@/components/Heatmap";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db-local";
+import { LIVE_CARD } from "@/lib/card-archive";
 import { getLocale } from "@/lib/get-locale";
 import { t, formatDateTime } from "@/lib/i18n";
 import { isOnline, onlineSince, type DeviceType } from "@/lib/sessions";
@@ -55,13 +56,14 @@ export default async function ProfilePage({
 
   const [counters, assignedNow, latestMoves, latestComments, moves365, comments365, subs365] = await Promise.all([
     Promise.all([
-      prisma.taskCardAssignee.count({ where: { userId: user.id } }),
+      // Archived cards are off their boards: not counted as current work.
+      prisma.taskCardAssignee.count({ where: { userId: user.id, card: LIVE_CARD } }),
       prisma.taskCardComment.count({ where: { authorId: user.id } }),
       prisma.taskCardMoveEvent.count({ where: { userId: user.id } }),
       prisma.taskSubtask.count({ where: { completedById: user.id } }),
     ]),
     prisma.taskCardAssignee.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, card: LIVE_CARD },
       take: 10,
       orderBy: { card: { updatedAt: "desc" } },
       include: {

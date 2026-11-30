@@ -378,6 +378,9 @@ Checked and left alone:
 - Database indexes: every query of the board page, My tasks and search uses an
   index already (cards by column and position, tags, assignees, checklist
   items and comments by card), so no migration was needed.
+- Archived cards (v1.5): they stay in `TaskCard`, so every board query filters
+  on `archivedAt: null`, using the `(columnId, archivedAt)` index. Auto-archive
+  in board settings keeps a done column from growing past the budget.
 - Virtualization: not needed at 500 cards, and it would get in the way of
   drag and drop, keyboard navigation and find-in-page.
 - `content-visibility: auto` on cards: dropped in v1.0 because keyboard moves

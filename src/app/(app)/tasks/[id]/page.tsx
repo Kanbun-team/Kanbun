@@ -12,7 +12,8 @@ import { parseFilters } from "@/lib/board-filters-schema";
 import { boardTitle } from "@/server/page-title";
 import BoardTitleKeeper from "@/components/board/BoardTitleKeeper";
 import { staleCardDays } from "@/server/flow";
-import { BarChart3 } from "lucide-react";
+import { Archive, BarChart3 } from "lucide-react";
+import { LIVE_CARD } from "@/lib/card-archive";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,9 @@ export default async function BoardPage({
           name: true,
           position: true,
           wipLimit: true,
+          // Archived cards are off the board (see src/lib/card-archive.ts).
           cards: {
+            where: LIVE_CARD,
             orderBy: { position: "asc" },
             select: {
               id: true,
@@ -105,11 +108,12 @@ export default async function BoardPage({
   // Checklist progress for every card in one grouped query.
   const doneRows = await prisma.taskSubtask.groupBy({
     by: ["cardId"],
-    where: { done: true, card: { column: { boardId: id } } },
+    where: { done: true, card: { column: { boardId: id }, ...LIVE_CARD } },
     _count: { _all: true },
   });
   const subtasksDone = new Map(doneRows.map((r) => [r.cardId, r._count._all]));
   const stale = await stalePromise;
+  const archivedCount = await prisma.taskCard.count({ where: { column: { boardId: id }, archivedAt: { not: null } } });
 
   // One object per person and per tag, shared by every card that uses it, so
   // the serialized page (and every live refresh) does not repeat them.
@@ -178,6 +182,16 @@ export default async function BoardPage({
           >
             <BarChart3 size={16} aria-hidden />
             {t("insightsTitle", locale)}
+          </Link>
+          <Link
+            href={`/tasks/${board.id}/archive`}
+            className="inline-flex items-center gap-1.5 rounded-control px-3 py-1 hover:bg-ink/5"
+          >
+            <Archive size={16} aria-hidden />
+            {t("archiveTitle", locale)}
+            {archivedCount > 0 && (
+              <span className="rounded-full bg-ink/5 px-1.5 text-xs tabular-nums text-ink-muted">{archivedCount}</span>
+            )}
           </Link>
           {canManageBoard(access) && (
             <Link

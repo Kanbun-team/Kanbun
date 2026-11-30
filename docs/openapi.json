@@ -160,8 +160,14 @@
         "tags": ["Cards"],
         "operationId": "listCards",
         "summary": "Cards of a board",
-        "description": "Ordered by column, then by position in the column.",
+        "description": "Ordered by column, then by position in the column. Archived cards are left out unless `archived` asks for them.",
         "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "`false` (default): cards on the board. `true`: only archived cards. `all`: both.",
+            "schema": { "type": "string", "enum": ["false", "true", "all"], "default": "false" }
+          },
           { "name": "column", "in": "query", "description": "Only cards in this column (id).", "schema": { "type": "string" } },
           { "name": "assignee", "in": "query", "description": "Only cards assigned to this user (id or username).", "schema": { "type": "string" } },
           { "name": "tag", "in": "query", "description": "Only cards with this tag (id or exact name).", "schema": { "type": "string" } },
@@ -218,6 +224,7 @@
         "tags": ["Cards"],
         "operationId": "getCard",
         "summary": "A card",
+        "description": "Archived cards are returned too, with `archived: true`.",
         "responses": {
           "200": { "description": "The card.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Card" } } } },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -230,7 +237,7 @@
         "tags": ["Cards"],
         "operationId": "updateCard",
         "summary": "Change a card or move it",
-        "description": "Needs the write scope. Send only the fields to change. `columnId` and `position` move the card (position 0 is the top of the column). `assigneeIds` and `tagIds` replace the whole set.",
+        "description": "Needs the write scope. Send only the fields to change. `columnId` and `position` move the card (position 0 is the top of the column). `assigneeIds` and `tagIds` replace the whole set. `archived: true` archives the card (it leaves the board), `archived: false` restores it to its column; an archived card can only be moved together with `archived: false`.",
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CardUpdate" } } }
@@ -241,6 +248,10 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "The card is archived and the request moves it without restoring it (`card_archived`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
           "422": { "$ref": "#/components/responses/ValidationFailed" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
@@ -508,13 +519,19 @@
       },
       "Board": {
         "type": "object",
-        "required": ["id", "name", "description", "color", "archived", "createdAt", "updatedAt"],
+        "required": ["id", "name", "description", "color", "archived", "autoArchiveAfterDays", "createdAt", "updatedAt"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
           "description": { "type": ["string", "null"] },
           "color": { "type": "string", "examples": ["#2563eb"] },
-          "archived": { "type": "boolean" },
+          "archived": { "type": "boolean", "description": "The board itself is archived (not to be confused with archived cards)." },
+          "autoArchiveAfterDays": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Cards in the board's last column for this many days are archived automatically (checked hourly); null when off. Set in board settings."
+          },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
@@ -625,6 +642,8 @@
           "createdBy",
           "assignees",
           "tags",
+          "archived",
+          "archivedAt",
           "createdAt",
           "updatedAt"
         ],
@@ -648,6 +667,8 @@
               "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "color": { "type": "string" } }
             }
           },
+          "archived": { "type": "boolean", "description": "Archived cards are off the board but keep their column and position." },
+          "archivedAt": { "type": ["string", "null"], "format": "date-time", "description": "When the card was archived; null on the board." },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
@@ -676,7 +697,8 @@
           "columnId": { "type": "string", "description": "Move to this column of the same board." },
           "position": { "type": "integer", "minimum": 0, "description": "Position in the (new) column; moving to another column without it puts the card at the end." },
           "assigneeIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
-          "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 }
+          "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+          "archived": { "type": "boolean", "description": "true archives the card, false restores it to its column." }
         }
       },
       "Comment": {

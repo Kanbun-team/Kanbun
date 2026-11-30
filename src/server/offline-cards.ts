@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db-local";
+import { LIVE_CARD } from "@/lib/card-archive";
 import { LITE_LIMITS, LITE_MAX_CARDS, toOfflineCard, type OfflineBoardCards } from "@/lib/offline-card";
 
 const person = { select: { id: true, username: true, displayName: true, avatarUrl: true } } as const;
@@ -20,7 +21,7 @@ export async function loadOfflineBoardCards(boardId: string): Promise<OfflineBoa
   if (!board) return null;
   const renderedAt = new Date().toISOString();
   const cards = await prisma.taskCard.findMany({
-    where: { column: { boardId } },
+    where: { column: { boardId }, ...LIVE_CARD },
     orderBy: { updatedAt: "desc" },
     take: LITE_MAX_CARDS,
     select: {

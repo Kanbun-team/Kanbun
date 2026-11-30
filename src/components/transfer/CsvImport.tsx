@@ -42,6 +42,7 @@ const FIELD_KEYS: Record<CsvField, DictKey> = {
   deadline: "csvFieldDeadline",
   tags: "csvFieldTags",
   assignees: "csvFieldAssignees",
+  archived: "csvFieldArchived",
 };
 
 const PREVIEW_ROWS = 5;

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db-local";
+import { LIVE_CARD } from "@/lib/card-archive";
 import { requirePageUser } from "@/auth";
 import { getLocale } from "@/lib/get-locale";
 import ActionForm from "@/components/ui/ActionForm";
 import { buttonClass } from "@/components/ui/button";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import {
   CardAssignees,
@@ -23,6 +24,8 @@ import Comments from "@/components/Comments";
 import { CardPresence } from "@/components/presence/Presence";
 import CardWatchToggle from "@/components/card/CardWatchToggle";
 import { deleteCardAction } from "@/server/tasks-actions";
+import { archiveCardAction, restoreArchivedCardAction } from "@/server/archive-actions";
+import { Archive, ArchiveRestore } from "lucide-react";
 import { parseMentions } from "@/lib/notifications";
 import { activityRule, parseActivityData } from "@/lib/activity";
 import { FULL_LIMITS, toOfflineCard, type StoredCard } from "@/lib/offline-card";
@@ -94,7 +97,8 @@ export default async function CardDetail({
       tags: { orderBy: { position: "asc" } },
       columns: {
         orderBy: { position: "asc" },
-        include: { cards: { orderBy: { position: "asc" }, select: { id: true, title: true } } },
+        // Blocker candidates: cards on the board (archived ones are done).
+        include: { cards: { where: LIVE_CARD, orderBy: { position: "asc" }, select: { id: true, title: true } } },
       },
     },
   });
@@ -152,6 +156,7 @@ export default async function CardDetail({
     return runId && lastOfRun.get(runId) === a.id ? { ...a, undoRunId: runId } : a;
   });
   const members = board.members.map((m) => m.user);
+  const archivedDate = new Intl.DateTimeFormat(intlLocale(locale), { year: "numeric", month: "short", day: "numeric" });
   // Stored on the device for offline reading (CardOffline).
   const offlineRecord: StoredCard = {
     card: toOfflineCard(card, FULL_LIMITS, activity),
@@ -176,12 +181,53 @@ export default async function CardDetail({
           )}
           <div className="flex items-center gap-1 ml-auto">
             <CardWatchToggle cardId={card.id} userId={me.id} />
+            {!card.archivedAt && (
+              <ActionForm
+                action={archiveCardAction}
+                undo
+                success={t("cardArchivedToast", locale).replace("{title}", card.title)}
+                redirectTo={`/tasks/${boardId}`}
+              >
+                <input type="hidden" name="cardId" value={card.id} />
+                <button className={buttonClass("ghost", "sm")}>
+                  <Archive size={16} aria-hidden />
+                  {t("cardArchive", locale)}
+                </button>
+              </ActionForm>
+            )}
             <ActionForm action={deleteCardAction} undo success={t("cardDeleted", locale)} redirectTo={`/tasks/${boardId}`}>
               <input type="hidden" name="cardId" value={card.id} />
               <button className={buttonClass("ghost", "sm", "text-danger hover:text-danger")}>{t("cardDelete", locale)}</button>
             </ActionForm>
           </div>
         </div>
+
+        {card.archivedAt && (
+          <div
+            role="note"
+            className="flex flex-wrap items-center gap-3 rounded-panel border border-line bg-surface px-4 py-3 text-sm"
+          >
+            <Archive size={18} aria-hidden className="text-ink-muted shrink-0" />
+            <p className="flex-1 min-w-[12rem]">
+              {t("cardArchivedNote", locale)
+                .replace("{date}", archivedDate.format(card.archivedAt))
+                .replace("{column}", card.column.name)}{" "}
+              <Link href={`/tasks/${boardId}/archive`} className="underline hover:text-ink">
+                {t("archiveTitle", locale)}
+              </Link>
+            </p>
+            <ActionForm
+              action={restoreArchivedCardAction}
+              success={t("cardRestoredToast", locale).replace("{title}", card.title).replace("{column}", card.column.name)}
+            >
+              <input type="hidden" name="cardId" value={card.id} />
+              <button className={buttonClass("secondary", "sm")}>
+                <ArchiveRestore size={16} aria-hidden />
+                {t("cardRestore", locale)}
+              </button>
+            </ActionForm>
+          </div>
+        )}
 
         <CardTitleEditor cardId={card.id} initialTitle={card.title} locale={locale} />
         <CardPresence boardId={boardId} cardId={card.id} currentUserId={me.id} locale={locale} />
