@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { S3Client, S3Error, signV4, uriEncode, type S3Config } from "@/server/s3";
+import { S3Client, S3Error, parseListObjects, signV4, uriEncode, type S3Config } from "@/server/s3";
 import { AttachmentNotFoundError, attachmentStorageFrom, localStore, s3Store } from "@/server/attachment-storage";
 import { attachmentsManifest } from "@/server/backup";
 import { openThumbnail, storeThumbnail } from "@/server/attachment-thumbnails";
@@ -105,6 +105,7 @@ let server: Server;
 let endpoint: string;
 const objects = new Map<string, Buffer>();
 const requests: { method: string; path: string }[] = [];
+const LIST_PAGE = 2;
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -151,6 +152,30 @@ beforeAll(async () => {
       return;
     }
     const key = decodeURIComponent(url.pathname);
+    if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
+      // ListObjectsV2 on the bucket (path-style: /<bucket>), LIST_PAGE keys a page.
+      const prefix = url.searchParams.get("prefix") ?? "";
+      const after = url.searchParams.get("continuation-token") ?? "";
+      const bucket = `${key}/`;
+      const keys = [...objects.keys()]
+        .filter((k) => k.startsWith(bucket + prefix))
+        .map((k) => k.slice(bucket.length))
+        .sort()
+        .filter((k) => !after || k > after);
+      const page = keys.slice(0, LIST_PAGE);
+      const truncated = keys.length > page.length;
+      const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      res.writeHead(200, { "content-type": "application/xml" }).end(
+        `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>x</Name><Prefix>${esc(prefix)}</Prefix>` +
+          page
+            .map((k) => `<Contents><Key>${esc(k)}</Key><LastModified>2026-11-30T03:00:00.000Z</LastModified><Size>${objects.get(bucket + k)!.length}</Size></Contents>`)
+            .join("") +
+          `<IsTruncated>${truncated}</IsTruncated>` +
+          (truncated ? `<NextContinuationToken>${esc(page[page.length - 1])}</NextContinuationToken>` : "") +
+          `</ListBucketResult>`
+      );
+      return;
+    }
     if (req.method === "PUT") {
       objects.set(key, body);
       res.writeHead(200, { etag: '"x"' }).end();
@@ -451,5 +476,45 @@ describe("scripts/attachments-to-s3", () => {
 
   it("finds nothing in a missing folder", async () => {
     expect(await localAttachmentFiles(path.join(tmpdir(), "kanbun-missing-folder-x"))).toEqual({ files: [], ignored: 0 });
+  });
+});
+
+describe("S3 listing (ListObjectsV2)", () => {
+  it("lists every object under a prefix across pages, keys without the client prefix", async () => {
+    const client = new S3Client(config({ prefix: "backups/" }));
+    const names = ["kanbun-backup-2026-11-01-03-00.tar.gz", "kanbun-backup-2026-11-02-03-00.tar.gz", "a&b <c>.txt", "deeper/x.tar.gz", "kanbun-backup-2026-11-03-03-00.tar.gz"];
+    for (const n of names) await client.put(n, new TextEncoder().encode(n));
+    await new S3Client(config({ prefix: "prod/" })).put(KEY, new Uint8Array([1]));
+    requests.length = 0;
+    const listed = await client.list();
+    expect(listed.map((o) => o.key).sort()).toEqual([...names].sort());
+    expect(listed.find((o) => o.key === "a&b <c>.txt")).toEqual({ key: "a&b <c>.txt", size: 11, lastModified: new Date("2026-11-30T03:00:00Z") });
+    // Five objects, two a page: three signed requests on the bucket itself.
+    expect(requests).toEqual(Array(3).fill({ method: "GET", path: "/kanbun-files" }));
+    expect((await client.list("deeper/")).map((o) => o.key)).toEqual(["deeper/x.tar.gz"]);
+    expect(await new S3Client(config({ prefix: "empty/" })).list()).toEqual([]);
+  });
+
+  it("addresses the bucket virtual-hosted and path-style", () => {
+    const aws = new S3Client(config({ endpoint: undefined, forcePathStyle: false }));
+    expect(aws.bucketUrl({ "list-type": "2", prefix: "backups/" }).toString()).toBe(
+      "https://kanbun-files.s3.eu-central-1.amazonaws.com/?list-type=2&prefix=backups%2F"
+    );
+    const minio = new S3Client(config({ endpoint: "http://minio:9000" }));
+    expect(minio.bucketUrl({ "list-type": "2", prefix: "a b" }).toString()).toBe("http://minio:9000/kanbun-files?list-type=2&prefix=a%20b");
+  });
+
+  it("reports listing errors", async () => {
+    const client = new S3Client(config({ secretAccessKey: "wrong" }));
+    const err = await client.list().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(S3Error);
+    expect((err as S3Error).code).toBe("SignatureDoesNotMatch");
+  });
+
+  it("parses entities, truncation and tokens", () => {
+    const parsed = parseListObjects(
+      "<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>a&amp;b&#x2F;c&#39;</Key><Size>5</Size></Contents><NextContinuationToken>tok+/=</NextContinuationToken></ListBucketResult>"
+    );
+    expect(parsed).toEqual({ objects: [{ key: "a&b/c'", size: 5, lastModified: null }], truncated: true, nextToken: "tok+/=" });
   });
 });

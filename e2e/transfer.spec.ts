@@ -134,7 +134,7 @@ test("admin backup downloads a non-empty archive", async ({ page }) => {
   expect(await axeViolations(page)).toEqual([]);
   if (process.env.E2E_POSTGRES_URL) {
     // One-click backup is SQLite only; on PostgreSQL the page points to pg_dump.
-    await expect(page.getByText(/pg_dump/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Backup", exact: true }).getByText(/pg_dump/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Download backup" })).toHaveCount(0);
     return;
   }
@@ -170,6 +170,34 @@ test("admin backup downloads a non-empty archive", async ({ page }) => {
   expect(everything.kind).toBe("full");
   expect(everything.users.some((u: { username: string }) => u.username === "admin")).toBe(true);
   expect(JSON.stringify(everything)).not.toContain("passwordHash");
+});
+
+test("admin data page shows scheduled backups", async ({ page }) => {
+  await loginAs(page, "admin");
+  await page.goto("/admin/data");
+  const section = page.getByRole("region", { name: "Scheduled backups" });
+  await expect(section).toBeVisible();
+  if (process.env.E2E_POSTGRES_URL) {
+    // The job does nothing on PostgreSQL; the page shows a pg_dump schedule instead.
+    await expect(section.getByText(/run pg_dump on a schedule/)).toBeVisible();
+    await expect(section.locator("code")).toContainText("pg_dump");
+    await expect(section.getByRole("button", { name: "Run backup now" })).toHaveCount(0);
+    return;
+  }
+  // scripts/e2e-serve.sh turns them on: daily, to prisma/e2e-backups, keep 3.
+  const details = section.getByTestId("scheduled-backup-details");
+  await expect(details).toContainText("On");
+  await expect(details).toContainText("Daily");
+  await expect(details).toContainText("The newest 3 backups");
+  await expect(details).toContainText(/e2e-backups/);
+
+  await section.getByRole("button", { name: "Run backup now" }).click();
+  await expect(page.getByText("Backup written.")).toBeVisible();
+  await expect(details.getByText(/kanbun-backup-.*\.tar\.gz/)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.goto("/admin/audit?action=backup.scheduled");
+  await expect(page.getByRole("cell", { name: /Scheduled backup written/ }).first()).toBeVisible();
 });
 
 test("members cannot download backups or full exports", async ({ page }) => {

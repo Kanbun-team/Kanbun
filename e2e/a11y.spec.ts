@@ -36,7 +36,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await scan("shortcuts");
       await page.keyboard.press("Escape");
 
-      for (const path of [`${boardUrl}/settings`, `${boardUrl}/archive`, "/tasks/me", "/settings", "/admin/users", "/trash", "/whats-new", "/users/marta"]) {
+      for (const path of [`${boardUrl}/settings`, `${boardUrl}/archive`, "/tasks/me", "/settings", "/admin/users", "/admin/data", "/trash", "/whats-new", "/users/marta"]) {
         await page.goto(path);
         await scan(path.replace(boardUrl, "board"));
       }

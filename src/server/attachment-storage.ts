@@ -32,11 +32,17 @@ type Env = Record<string, string | undefined>;
  */
 export function attachmentsDirFrom(env: Env, cwd: string): string {
   if (env.ATTACHMENTS_DIR?.trim()) return path.resolve(cwd, env.ATTACHMENTS_DIR.trim());
+  const dbPath = sqliteDatabasePathFrom(env, cwd);
+  if (!dbPath) return path.resolve(cwd, "prisma", "attachments");
+  return path.join(path.dirname(dbPath), "attachments");
+}
+
+/** Absolute path of the SQLite database file, or null when DATABASE_URL is not a `file:` URL. */
+export function sqliteDatabasePathFrom(env: Env, cwd: string): string | null {
   const url = env.DATABASE_URL?.trim() ?? "";
   const file = url.startsWith("file:") ? url.slice("file:".length).split("?")[0] : "";
-  if (!file) return path.resolve(cwd, "prisma", "attachments");
-  const dbPath = path.isAbsolute(file) ? file : path.resolve(cwd, "prisma", file);
-  return path.join(path.dirname(dbPath), "attachments");
+  if (!file) return null;
+  return path.isAbsolute(file) ? file : path.resolve(cwd, "prisma", file);
 }
 
 /** Upload size limit in bytes from ATTACHMENT_MAX_MB (default 10). */

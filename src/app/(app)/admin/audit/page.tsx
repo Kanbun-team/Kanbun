@@ -145,7 +145,7 @@ export default async function AdminAuditPage({
             <tbody className="divide-y divide-line">
               {entries.map((e) => {
                 const details = Object.entries(auditDetails(e.details));
-                const danger = e.action === "login.failure" || e.action.endsWith(".delete");
+                const danger = e.action === "login.failure" || e.action === "backup.scheduledFailure" || e.action.endsWith(".delete");
                 return (
                   <tr key={e.id} className="block sm:table-row px-3 py-2 sm:p-0 align-top">
                     <td className="block sm:table-cell sm:px-3 sm:py-2 whitespace-nowrap tabular-nums">

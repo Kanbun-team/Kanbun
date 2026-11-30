@@ -105,6 +105,28 @@ Notes for your own setup:
 - Instances apply migrations on start. Prisma takes a database lock, so
   starting several at once is safe.
 
+## Backups with PostgreSQL
+
+Kanbun's one-click and scheduled backups are SQLite only: on PostgreSQL the
+scheduled backup job does nothing even if `BACKUP_SCHEDULE` is set, and
+**Admin > Backup and export** shows a `pg_dump` example instead. Back up the
+database with PostgreSQL's tools (or your managed service's backups) on a
+schedule, and the attachments separately: the shared `ATTACHMENTS_DIR`
+volume, or the S3 bucket with versioning or replication.
+
+A nightly dump from the Compose setup above, kept for 14 days (a cron entry on
+the Docker host):
+
+```bash
+0 3 * * * cd /opt/kanbun && docker compose -f docker-compose.postgres.yml exec -T postgres pg_dump -U kanbun --format=custom kanbun > /backups/kanbun-$(date +\%F).dump && find /backups -name 'kanbun-*.dump' -mtime +14 -delete
+```
+
+Without Compose, `pg_dump --format=custom --file=kanbun-$(date +%F).dump "$DATABASE_URL"`
+does the same from any host that reaches the database. Restore with
+`pg_restore --clean --if-exists --no-owner --dbname "$DATABASE_URL" <file>`
+while the Kanbun instances are stopped. See also
+[README.md, Backup and restore](../README.md#backups-with-postgresql).
+
 ## Moving from SQLite to PostgreSQL
 
 `scripts/sqlite-to-postgres.ts` copies every table of a SQLite database into a

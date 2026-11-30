@@ -36,6 +36,12 @@ if [ -n "$E2E_JOIN" ]; then
   exec npx next start -p "${PORT:-3456}"
 fi
 rm -rf "prisma/$DB-attachments"
+if [ -z "$E2E_EMPTY" ]; then
+  # Scheduled backups on (they do nothing on PostgreSQL): the first one is
+  # written a few seconds after start, for e2e/transfer.spec.ts.
+  export BACKUP_SCHEDULE=daily BACKUP_DIR="prisma/$DB-backups" BACKUP_KEEP=3
+  rm -rf "prisma/$DB-backups"
+fi
 if [ -n "$E2E_POSTGRES_URL" ]; then
   node scripts/db.mjs reset
 else

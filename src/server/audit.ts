@@ -33,6 +33,8 @@ export type AuditAction =
   | "export.board"
   | "export.full"
   | "backup.download"
+  | "backup.scheduled"
+  | "backup.scheduledFailure"
   | "sso.login"
   | "sso.link"
   | "sso.unlink"

@@ -2,9 +2,10 @@ import { createHash, createHmac } from "node:crypto";
 import { defaultCredentialChain, staticCredentials, type CredentialProvider } from "./aws-credentials";
 
 // A minimal client for S3-compatible object storage (AWS S3, MinIO,
-// Cloudflare R2, Backblaze B2): PUT, GET, HEAD and DELETE of single objects,
-// signed with AWS Signature Version 4. That is all attachments need, and it
-// keeps the AWS SDK and its dependency tree out of the app. Requests go
+// Cloudflare R2, Backblaze B2): PUT, GET, HEAD and DELETE of single objects
+// and a listing (ListObjectsV2), signed with AWS Signature Version 4. That is
+// all attachments and scheduled backups need, and it keeps the AWS SDK and
+// its dependency tree out of the app. Requests go
 // through the global fetch. Credentials are static keys from the config or,
 // without them, the AWS default chain (see aws-credentials.ts).
 
@@ -22,6 +23,13 @@ export interface S3Config {
   forcePathStyle: boolean;
   /** Object key prefix, empty or ending in `/`. */
   prefix: string;
+}
+
+export interface S3Object {
+  /** Key without the client's prefix. */
+  key: string;
+  size: number;
+  lastModified: Date | null;
 }
 
 const EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -139,13 +147,36 @@ export class S3Client {
     return base;
   }
 
+  /**
+   * The URL of the bucket itself with a query, for listings. The query is
+   * written already encoded the way SigV4 canonicalizes it, so what is sent
+   * is exactly what is signed.
+   */
+  bucketUrl(query: Record<string, string>): URL {
+    const { bucket, region, endpoint, forcePathStyle } = this.config;
+    const base = new URL(endpoint?.trim() || `https://s3.${region}.amazonaws.com`);
+    const basePath = base.pathname.replace(/\/+$/, "");
+    if (forcePathStyle) {
+      base.pathname = `${basePath}/${uriEncode(bucket, false)}`;
+    } else {
+      base.hostname = `${bucket}.${base.hostname}`;
+      base.pathname = `${basePath}/`;
+    }
+    base.search = Object.entries(query)
+      .map(([k, v]) => `${uriEncode(k, false)}=${uriEncode(v, false)}`)
+      .join("&");
+    base.hash = "";
+    return base;
+  }
+
   private async request(
     method: "GET" | "PUT" | "HEAD" | "DELETE",
-    key: string,
+    target: string | URL,
     body?: Uint8Array,
-    extraHeaders: Record<string, string> = {}
+    extraHeaders: Record<string, string> = {},
+    timeoutMs = REQUEST_TIMEOUT_MS
   ): Promise<Response> {
-    const url = this.objectUrl(key);
+    const url = typeof target === "string" ? this.objectUrl(target) : target;
     const payloadHash = body ? sha256Hex(body) : EMPTY_SHA256;
     const creds = await this.credentials();
     const amzDate = amzDateOf(new Date());
@@ -169,8 +200,8 @@ export class S3Client {
     });
     const controller = new AbortController();
     const timer = setTimeout(
-      () => controller.abort(new Error(`S3 ${method} timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`)),
-      REQUEST_TIMEOUT_MS
+      () => controller.abort(new Error(`S3 ${method} timed out after ${timeoutMs / 1000} seconds`)),
+      timeoutMs
     );
     timer.unref?.();
     try {
@@ -193,8 +224,14 @@ export class S3Client {
     throw new S3Error(`S3 ${method} ${key} failed: HTTP ${res.status}${code ? ` ${code}` : ""}`, res.status, code);
   }
 
-  async put(key: string, body: Uint8Array, contentType = "application/octet-stream"): Promise<void> {
-    const res = await this.request("PUT", key, body, { "content-type": contentType });
+  /**
+   * Uploads an object in one request. S3 makes it visible only once the whole
+   * body has arrived, so a failed upload never leaves a partial object.
+   * `timeoutMs` is how long the upload may take until S3 answers (default 30
+   * seconds; raise it for large bodies).
+   */
+  async put(key: string, body: Uint8Array, contentType = "application/octet-stream", timeoutMs?: number): Promise<void> {
+    const res = await this.request("PUT", key, body, { "content-type": contentType }, timeoutMs);
     if (!res.ok) await this.fail("PUT", key, res);
     await res.body?.cancel();
   }
@@ -225,4 +262,62 @@ export class S3Client {
     if (!res.ok && res.status !== 404) await this.fail("DELETE", key, res);
     await res.body?.cancel();
   }
+
+  /**
+   * Every object whose key (after the client's prefix) starts with `prefix`,
+   * following continuation tokens. Keys come back without the client's prefix.
+   */
+  async list(prefix = ""): Promise<S3Object[]> {
+    const out: S3Object[] = [];
+    let token: string | undefined;
+    for (let page = 0; page < 1000; page++) {
+      const query: Record<string, string> = { "list-type": "2", prefix: this.config.prefix + prefix };
+      if (token) query["continuation-token"] = token;
+      const res = await this.request("GET", this.bucketUrl(query));
+      if (!res.ok) await this.fail("LIST", this.config.prefix + prefix, res);
+      const parsed = parseListObjects(await res.text());
+      for (const o of parsed.objects) {
+        if (!o.key.startsWith(this.config.prefix)) continue;
+        out.push({ ...o, key: o.key.slice(this.config.prefix.length) });
+      }
+      if (!parsed.truncated || !parsed.nextToken) return out;
+      token = parsed.nextToken;
+    }
+    throw new Error("S3 LIST: too many pages");
+  }
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function xmlText(value: string): string {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) => {
+    if (e[0] !== "#") return XML_ENTITIES[e.toLowerCase()];
+    return String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+  });
+}
+
+const tag = (xml: string, name: string) => {
+  const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(xml);
+  return m ? xmlText(m[1]) : null;
+};
+
+/** The objects, truncation flag and continuation token of a ListObjectsV2 answer. */
+export function parseListObjects(xml: string): { objects: S3Object[]; truncated: boolean; nextToken: string | null } {
+  const objects: S3Object[] = [];
+  for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const key = tag(m[1], "Key");
+    if (key === null) continue;
+    const modified = tag(m[1], "LastModified");
+    const date = modified ? new Date(modified) : null;
+    objects.push({
+      key,
+      size: Number(tag(m[1], "Size") ?? 0),
+      lastModified: date && !Number.isNaN(date.getTime()) ? date : null,
+    });
+  }
+  return {
+    objects,
+    truncated: tag(xml, "IsTruncated") === "true",
+    nextToken: tag(xml, "NextContinuationToken"),
+  };
 }

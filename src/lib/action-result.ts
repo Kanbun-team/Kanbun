@@ -21,6 +21,8 @@ export const ERROR_CODES = [
   "tooManyAttempts",
   "lastSignInMethod",
   "cardArchived",
+  "backupFailed",
+  "backupBusy",
   "unknown",
 ] as const;
 
