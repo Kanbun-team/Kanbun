@@ -105,7 +105,7 @@ Goal: help a team see how work moves and spend less time on bookkeeping, without
 
 ## Phase 7: Reach (v1.5): planned
 
-Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` in the changelog is empty, and there are no open issues or pull requests. The product is in good shape; what holds it back now is mostly around it: release notes nobody can read on GitHub, no way in for new contributors, no homepage, and a Pro promise with nothing behind it. Phase 7 fixes those first and adds a few product items found while reading the code.
+Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` in the changelog is empty, and there are no open issues or pull requests. The product is in good shape; what holds it back now is mostly around it: release notes nobody can read on GitHub, no way in for new contributors, no homepage, and docs that still promise Pro plugins. Phase 7 records the monetization decision (enterprise licensing and managed hosting; no Pro plugins for now), follows up by aligning those docs, and adds a few product items found while reading the code.
 
 1. [ ] **Command palette card actions, the rest.** The Phase 3 leftover is smaller than the line above suggests: open, "Move to <column>", "Assign to me", set priority and "New card on <board>" shipped in v1.0.0 (`src/components/CommandPalette.tsx`, CHANGELOG 1.0.0). Still missing: set or clear the deadline (reusing the shared date picker behind `d`), add or remove a tag, assign someone else, watch or unwatch, copy the card link and move to the trash (with the usual undo toast). Also correct this roadmap's Phase 3 note once done.
    - *Why now:* the palette is the fastest way to work with the keyboard only, one of the "how we will know" goals, and these are the card-menu actions it cannot reach yet.
@@ -126,12 +126,9 @@ Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` i
    - *Why now:* the product is stable since v1.0 and has ten languages; a link people can share is the cheapest way to reach more self-hosters.
    - *Size:* M.
 
-5. [ ] **Decision: the first Pro module, or no Pro promise.** `README.md` ("Pro modules (optional)"), `LICENSING.md` (section 3) and `src/lib/plugins.ts` describe `@kanbun/pro-*` packages unlocked by `KANBUN_LICENSE_KEY`, with a footer badge that switches to "Pro". No such package exists. Decide one of two things, and write the decision here:
-   - plan a first Pro module (name, what it does that the community edition does not, how licenses are sold and checked), or
-   - stop promising Pro: soften the README and LICENSING sections to "possible in the future" until a module exists, and keep the loader in `plugins.ts` as it is.
-   - Not in scope: building a plugin.
-   - *Why now:* the README offers something people cannot get, which costs trust with exactly the operators who would pay.
-   - *Size:* S (decision and docs).
+5. [ ] **Monetization: enterprise licensing and managed hosting; no Pro plugins planned for now.** Decision: Kanbun will not ship `@kanbun/pro-*` plugins for the time being. Revenue will come from enterprise licenses and managed hosting; the community edition stays AGPL. The concrete follow-up is to align `README.md` ("Pro modules (optional)"), `LICENSING.md` (section 3) and any footer or badge wording so they no longer promise Pro modules or a `KANBUN_LICENSE_KEY` unlock that does not exist. The unused loader in `src/lib/plugins.ts` can stay until that wording is cleaned up. Not in scope: building a plugin.
+   - *Why now:* the README currently offers something people cannot get, and the product direction is now explicit.
+   - *Size:* S.
 
 6. [ ] **Card archive.** Boards can be archived (`Board.archived`), cards cannot: finished cards stay in the last column or go to the trash, which empties after 30 days. Add "Archive" for cards and a per-board option to archive cards that have been in the last column for N days (a job in `src/server/jobs/`, like the deadline rules). Archived cards leave the board and its counts, stay in search, insights, exports and the REST API (with a filter), and can be restored.
    - *Why now:* done columns only grow, and the performance budget is set at 500 cards per board (`docs/PERFORMANCE.md`); insights read the card history, so archiving loses nothing.
