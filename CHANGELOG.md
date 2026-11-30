@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Phase 7 of the [roadmap](docs/ROADMAP.md): release notes from the changelog, contributors and Discussions, a project website, a decision on Pro modules, and the remaining command palette card actions, card archive, scheduled backups and REST API coverage.
+
 ## [1.4.0] - 2026-11-19
 
 Phase 6, Flow: board insights, swimlanes and automations.

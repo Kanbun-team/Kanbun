@@ -58,7 +58,7 @@ Shipped in v0.4.0. What landed, and what moved:
 
 Shipped in v0.5.0.
 
-1. **Command palette and search.** Done: Cmd/Ctrl+K palette, SQLite FTS5 over titles, descriptions and comments with triggers, accent-insensitive including Polish ł, access-filtered. Running card actions from the palette ("Move to Done") is not in yet. *Fixes F9, F10.*
+1. **Command palette and search.** Done: Cmd/Ctrl+K palette, SQLite FTS5 over titles, descriptions and comments with triggers, accent-insensitive including Polish ł, access-filtered. Running card actions from the palette ("Move to Done") is not in yet. *Fixes F9, F10.* (Card actions shipped in v1.0.0; the rest is in Phase 7.)
 2. **My work.** Done: Overdue, Today, Upcoming, Later, Done this week, with the shared card face.
 3. **Saved filters and views.** Done: board, list and calendar views (`?view=`), saved filters shared per board.
 4. **Better pickers.** Done: searchable comboboxes for assignees, tags and blocking cards, @mention autocomplete and highlighting.
@@ -102,6 +102,48 @@ Goal: help a team see how work moves and spend less time on bookkeeping, without
 2. **Card age on the board.** Done: an hourglass with the days on cards that have been in a work column longer than 85% of the cards that left it in the last 90 days (at least 3 days, with 5 or more of them), said in the card's accessible name.
 3. **Swimlanes.** Group the board by assignee, priority or tag, with drag and drop and keyboard moves across lanes. Done: a "Lanes" menu and `?group=` in the URL, collapsible lanes with counts, "No assignee" and "No tag" lanes, moves that change the grouped field (optimistic, queued offline), Shift+Up/Down while moving, WIP limits across lanes. A card with several assignees or tags is moved from its first lane and shown as a read-only copy in the others (rules in `src/lib/swimlanes.ts`).
 4. **Simple automations.** Done: per-board rules in board settings, listed in plain language. "When a card enters a column" (from any move, a new card, a template or a schedule) assigns or unassigns, adds or removes a tag, sets the priority, sets or clears the deadline and completes the checklist, inside the same transaction as the move; "when the deadline passes" (a background job, once per card and deadline) moves or tags. Every rule run is in the card history under the rule's name and can be undone from the toast or the history; a depth guard keeps rules from looping. Read-only in the REST API, part of board exports and the board trash.
+
+## Phase 7: Reach (v1.5): planned
+
+Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` in the changelog is empty, and there are no open issues or pull requests. The product is in good shape; what holds it back now is mostly around it: release notes nobody can read on GitHub, no way in for new contributors, no homepage, and a Pro promise with nothing behind it. Phase 7 fixes those first and adds a few product items found while reading the code.
+
+1. [ ] **Command palette card actions, the rest.** The Phase 3 leftover is smaller than the line above suggests: open, "Move to <column>", "Assign to me", set priority and "New card on <board>" shipped in v1.0.0 (`src/components/CommandPalette.tsx`, CHANGELOG 1.0.0). Still missing: set or clear the deadline (reusing the shared date picker behind `d`), add or remove a tag, assign someone else, watch or unwatch, copy the card link and move to the trash (with the usual undo toast). Also correct this roadmap's Phase 3 note once done.
+   - *Why now:* the palette is the fastest way to work with the keyboard only, one of the "how we will know" goals, and these are the card-menu actions it cannot reach yet.
+   - *Size:* S.
+
+2. [ ] **GitHub release notes from the changelog.** The `Release` workflow (`.github/workflows/release.yml`) writes a fixed header and an empty "## Changes" heading, then relies on `generate_release_notes`, which lists merged pull requests by label (`.github/release.yml`). Work lands on `main` without pull requests (the last merged PR is #12, May 2026), so v1.1.0 to v1.4.0 show only the Docker pull command and a "Full Changelog" link, while `CHANGELOG.md` has a full section for each. Extract the `## [X.Y.Z]` section from `CHANGELOG.md` in the workflow and use it as the "Changes" body; fail the release when the section is missing; keep the PR-based list only as an optional "Pull requests" appendix. Backfill the bodies of v1.1.0 to v1.4.0 once, and update `RELEASING.md`, which still says notes come from PRs.
+   - *Why now:* the releases page is where self-hosters look before upgrading, and today it says nothing.
+   - *Size:* S.
+
+3. [ ] **Community and contributors.** Three parts:
+   - A good-first-issue pipeline. All eight issues so far were translation requests labeled `good first issue` and `help wanted`, and all are closed, so there is nothing for a newcomer to pick up. Keep 3 to 5 small, well-described issues open at all times (the Phase 7 palette actions and API endpoints below split well), using the existing labels and issue templates (`.github/ISSUE_TEMPLATE/`).
+   - Vietnamese. PR #10 (`i18n(vi)`, by ThaiTrevor) was closed unmerged on 6 June 2026. It predates the v1.3 locale setup and touched `SettingsForm.tsx` and a stray `.bounty_pr.json`; today a language is one `vi.json` plus entries in `LOCALES`, `LOCALE_INFO` and `OTHER_DICTS` (`src/locales/README.md`), checked by `i18n.test.ts`. Invite the author back with those steps, or open a `translation` issue for anyone, with the CLA assistant flow from `CLA.md`.
+   - GitHub Discussions. Discussions are off. Turn them on for questions and ideas, point `ISSUE_TEMPLATE/config.yml` at them, and keep issues for bugs and planned work.
+   - *Why now:* every contribution so far came through translations; with ten languages shipped, that door needs a successor.
+   - *Size:* S (setup), ongoing upkeep.
+
+4. [ ] **Project website and repo homepage.** The repository's homepage field is empty and the README is the only front page. Add a small static site (a landing page with the screenshot, quick start and feature list, plus the existing `docs/*.md` rendered), served from GitHub Pages, and set it as the homepage. No new runtime dependencies for the app itself.
+   - *Why now:* the product is stable since v1.0 and has ten languages; a link people can share is the cheapest way to reach more self-hosters.
+   - *Size:* M.
+
+5. [ ] **Decision: the first Pro module, or no Pro promise.** `README.md` ("Pro modules (optional)"), `LICENSING.md` (section 3) and `src/lib/plugins.ts` describe `@kanbun/pro-*` packages unlocked by `KANBUN_LICENSE_KEY`, with a footer badge that switches to "Pro". No such package exists. Decide one of two things, and write the decision here:
+   - plan a first Pro module (name, what it does that the community edition does not, how licenses are sold and checked), or
+   - stop promising Pro: soften the README and LICENSING sections to "possible in the future" until a module exists, and keep the loader in `plugins.ts` as it is.
+   - Not in scope: building a plugin.
+   - *Why now:* the README offers something people cannot get, which costs trust with exactly the operators who would pay.
+   - *Size:* S (decision and docs).
+
+6. [ ] **Card archive.** Boards can be archived (`Board.archived`), cards cannot: finished cards stay in the last column or go to the trash, which empties after 30 days. Add "Archive" for cards and a per-board option to archive cards that have been in the last column for N days (a job in `src/server/jobs/`, like the deadline rules). Archived cards leave the board and its counts, stay in search, insights, exports and the REST API (with a filter), and can be restored.
+   - *Why now:* done columns only grow, and the performance budget is set at 500 cards per board (`docs/PERFORMANCE.md`); insights read the card history, so archiving loses nothing.
+   - *Size:* M.
+
+7. [ ] **Scheduled backups.** The one-click backup (`src/server/backup.ts`) is manual only and SQLite only. Add an optional scheduled backup as a background job (`src/server/jobs/`, with the existing job lock so only one instance runs it) that writes the same `.tar.gz` to a folder or the S3 bucket already used for attachments, keeps the last N, and records each run in the audit log. For PostgreSQL, document a `pg_dump` schedule instead.
+   - *Why now:* "zero data-loss paths" is a stated goal, and today a server lost between manual backups loses everything since the last one.
+   - *Size:* M.
+
+8. [ ] **REST API coverage.** `/api/v1` reads and writes boards' columns, cards and comments, but not checklists, attachments, tags (read-only list) or automation rules (read-only), and has no search endpoint (`docs/API.md`, Resources). Add checklist items (list, add, tick, reorder), creating tags, attachment upload and download, `GET /search` over the existing FTS5 index (same access filter as the palette), and write access to automation rules for owners and admins. Extend `docs/openapi.json` and the webhook events to match.
+   - *Why now:* integrations (CI bots, forms, scripts) hit these gaps first, and everything needed already exists behind the server actions.
+   - *Size:* M.
 
 ## Quality bar for every release
 
