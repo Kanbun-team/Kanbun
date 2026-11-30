@@ -1,5 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Question or help
+    url: https://github.com/Kanbun-team/Kanbun/discussions/categories/q-a
+    about: Ask how to set up or use Kanbun in GitHub Discussions (Q&A). Issues are for bugs and planned work.
+  - name: Idea or feature discussion
+    url: https://github.com/Kanbun-team/Kanbun/discussions/categories/ideas
+    about: Float an idea in GitHub Discussions (Ideas) before it becomes a feature request.
   - name: Commercial license / hosted version
     url: mailto:mrsanten@tuta.com
     about: Reach out for a commercial license, OEM rights, or Kanbun Cloud.
