@@ -9,7 +9,9 @@ import { buttonClass } from "@/components/ui/button";
 // Shared date picker (DESIGN.md section 5): a popover with the quick picks
 // Today, Tomorrow, Next week and Clear, plus a native date input for any other
 // day. Values are calendar dates as "YYYY-MM-DD" (null clears). Quick picks
-// show their date in the user's locale.
+// show their date in the user's locale. DatePickerPanel is the same picker
+// without the popover, for a view inside another dialog (the command
+// palette); its heading names that dialog's content.
 
 const PICKS: [QuickPick, "dateToday" | "dateTomorrow" | "dateNextWeek"][] = [
   ["today", "dateToday"],
@@ -44,7 +46,7 @@ export function DatePickerPopover({
       className="w-64 rounded-panel border border-line bg-raised text-ink shadow-float outline-none"
     >
       <Dialog aria-label={title} className="p-3 outline-none">
-        <PickerBody
+        <DatePickerPanel
           title={title}
           value={value}
           locale={locale}
@@ -58,7 +60,7 @@ export function DatePickerPopover({
   );
 }
 
-function PickerBody({
+export function DatePickerPanel({
   title,
   value,
   locale,

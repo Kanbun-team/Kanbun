@@ -25,6 +25,28 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // Unreleased (v1.5, Phase 7): the release commit sets the date.
+    date: "2026-11-30",
+    title: {
+      en: "Version 1.5", it: "Versione 1.5", pl: "Wersja 1.5", de: "Version 1.5", fr: "Version 1.5",
+      es: "Versión 1.5", pt: "Versão 1.5", nl: "Versie 1.5", cs: "Verze 1.5", uk: "Версія 1.5",
+    },
+    items: [
+      {
+        en: "More card actions in the command palette (Ctrl+K): set or clear the deadline, add or remove tags, assign anyone on the board, watch, copy the card link and move to the trash with Undo.",
+        it: "Più azioni sulle card nella palette dei comandi (Ctrl+K): imposta o rimuovi la scadenza, aggiungi o rimuovi tag, assegna chiunque nella bacheca, segui, copia il link della card e spostala nel Cestino con Annulla.",
+        pl: "Więcej działań na kartach w palecie poleceń (Ctrl+K): ustaw lub wyczyść termin, dodaj lub usuń tagi, przypisz dowolną osobę z tablicy, obserwuj, skopiuj link do karty i przenieś ją do Kosza z możliwością cofnięcia.",
+        de: "Mehr Kartenaktionen in der Befehlspalette (Strg+K): Frist setzen oder entfernen, Tags hinzufügen oder entfernen, beliebige Personen des Boards zuweisen, beobachten, den Link zur Karte kopieren und sie mit Rückgängig in den Papierkorb legen.",
+        fr: "Plus d'actions sur les cartes dans la palette de commandes (Ctrl+K) : définir ou effacer l'échéance, ajouter ou retirer des étiquettes, assigner n'importe qui du tableau, suivre, copier le lien de la carte et la mettre à la corbeille avec Annuler.",
+        es: "Más acciones de tarjeta en la paleta de comandos (Ctrl+K): fijar o borrar la fecha límite, añadir o quitar etiquetas, asignar a cualquiera del tablero, seguir, copiar el enlace de la tarjeta y moverla a la papelera con Deshacer.",
+        pt: "Mais ações de cartão na paleta de comandos (Ctrl+K): definir ou limpar o prazo, adicionar ou remover etiquetas, atribuir qualquer pessoa do quadro, acompanhar, copiar o link do cartão e movê-lo para a lixeira com Desfazer.",
+        nl: "Meer kaartacties in het opdrachtenpalet (Ctrl+K): deadline instellen of wissen, tags toevoegen of verwijderen, iedereen van het bord toewijzen, volgen, de link naar de kaart kopiëren en hem naar de prullenbak verplaatsen met Ongedaan maken.",
+        cs: "Víc akcí s kartami v paletě příkazů (Ctrl+K): nastav nebo vymaž termín, přidej nebo odeber štítky, přiřaď kohokoli z nástěnky, sleduj, zkopíruj odkaz na kartu a přesuň ji do koše s možností vrátit.",
+        uk: "Більше дій з картками в палітрі команд (Ctrl+K): встанови або очисти термін, додай або прибери мітки, признач будь-кого з дошки, відстежуй, скопіюй посилання на картку й перемісти її в кошик зі скасуванням.",
+      },
+    ],
+  },
+  {
     date: "2026-11-19",
     title: {
       en: "Version 1.4", it: "Versione 1.4", pl: "Wersja 1.4", de: "Version 1.4", fr: "Version 1.4",
