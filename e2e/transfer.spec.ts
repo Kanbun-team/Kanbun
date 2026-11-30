@@ -40,7 +40,8 @@ test("imports a Trello board from the new board dialog", async ({ page }) => {
   await expect(column(page, "Doing")).toBeVisible();
   await expect(column(page, "Ideas").getByText("Design the landing page")).toBeVisible();
   await expect(column(page, "Doing").getByText("Build the signup flow")).toBeVisible();
-  await expect(page.getByText("Archived card")).toHaveCount(0);
+  // Exact: the board header has an "Archived cards" link.
+  await expect(page.getByText("Archived card", { exact: true })).toHaveCount(0);
 });
 
 test("rejects a file that is not a board export", async ({ page }) => {
@@ -108,7 +109,7 @@ test("exports a board as JSON and CSV, and the JSON imports as a new board", asy
   expect(csvDownload.suggestedFilename()).toMatch(/\.csv$/);
   const csv = readFileSync(await csvDownload.path(), "utf8");
   expect(csv.replace(/^﻿/, "").split("\r\n")[0]).toBe(
-    "title,description,column,priority,deadline,tags,assignees,checklist,created"
+    "title,description,column,priority,deadline,tags,assignees,checklist,created,archived"
   );
   expect(csv).toContain('"Plan, the launch"');
 
