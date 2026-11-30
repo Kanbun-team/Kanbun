@@ -1,0 +1,232 @@
+---
+import Base from "./Base.astro";
+import { getDocGroups } from "../lib/docs";
+
+interface Props {
+  title: string;
+  /** Document <title>; defaults to "<title> | Kanbun docs". */
+  pageTitle?: string;
+  description: string;
+  /** Current slug, for aria-current in the sidebar. */
+  slug?: string;
+  /** "On this page" entries. */
+  toc?: { depth: number; slug: string; text: string }[];
+}
+
+const { title, pageTitle, description, slug, toc = [] } = Astro.props;
+const groups = await getDocGroups();
+const current = groups.flatMap((g) => g.docs).find((d) => d.slug === slug);
+---
+
+<Base title={pageTitle ?? `${title} | Kanbun docs`} description={description} ogType="article" wide>
+  <div class="container docs">
+    <details class="mobile-nav">
+      <summary>{current ? `Docs: ${current.label}` : "Docs menu"}</summary>
+      <nav aria-label="Docs (menu)">
+        {
+          groups.map((g) => (
+            <div class="nav-group">
+              <p class="nav-title">{g.group}</p>
+              <ul>
+                {g.docs.map((d) => (
+                  <li>
+                    <a href={`/docs/${d.slug}/`} aria-current={d.slug === slug ? "page" : undefined}>
+                      {d.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </details>
+
+    <aside class="sidebar">
+      <nav aria-label="Docs">
+        <a class="docs-home" href="/docs/" aria-current={slug ? undefined : "page"}>Docs home</a>
+        {
+          groups.map((g) => (
+            <div class="nav-group">
+              <p class="nav-title">{g.group}</p>
+              <ul>
+                {g.docs.map((d) => (
+                  <li>
+                    <a href={`/docs/${d.slug}/`} aria-current={d.slug === slug ? "page" : undefined}>
+                      {d.label}
+                    </a>
+                  </li>
+                ))}
+                {g.group === "Build on Kanbun" && (
+                  <li>
+                    <a href="/openapi.json" download>
+                      openapi.json
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </div>
+          ))
+        }
+      </nav>
+    </aside>
+
+    <div class="content">
+      <slot />
+    </div>
+
+    {
+      toc.length > 1 && (
+        <aside class="toc">
+          <nav aria-labelledby="toc-title">
+            <p class="nav-title" id="toc-title">
+              On this page
+            </p>
+            <ul>
+              {toc.map((h) => (
+                <li class={`depth-${h.depth}`}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+      )
+    }
+  </div>
+</Base>
+
+<style>
+  .docs {
+    display: grid;
+    gap: 32px;
+    padding-top: 24px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 900px) {
+    .docs {
+      grid-template-columns: 220px minmax(0, 1fr);
+      padding-top: 40px;
+    }
+  }
+
+  @media (min-width: 1240px) {
+    .docs {
+      grid-template-columns: 220px minmax(0, 1fr) 220px;
+    }
+  }
+
+  .sidebar,
+  .toc {
+    display: none;
+  }
+
+  @media (min-width: 900px) {
+    .sidebar {
+      display: block;
+    }
+    .mobile-nav {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1240px) {
+    .toc {
+      display: block;
+    }
+  }
+
+  .sidebar nav,
+  .toc nav {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    padding-bottom: 24px;
+  }
+
+  .nav-group + .nav-group {
+    margin-top: 20px;
+  }
+
+  .nav-title {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sidebar a,
+  .mobile-nav a,
+  .docs-home {
+    display: block;
+    padding: 5px 8px;
+    margin-left: -8px;
+    border-radius: var(--radius-control);
+    color: var(--ink-muted);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .docs-home {
+    margin-bottom: 16px;
+    font-weight: 500;
+  }
+
+  .sidebar a:hover,
+  .mobile-nav a:hover {
+    color: var(--ink);
+    background: var(--surface);
+  }
+
+  .sidebar a[aria-current="page"],
+  .mobile-nav a[aria-current="page"] {
+    color: var(--indigo);
+    background: var(--indigo-soft);
+    font-weight: 500;
+  }
+
+  .mobile-nav {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+
+  .mobile-nav summary {
+    padding: 10px 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mobile-nav nav {
+    padding: 4px 14px 14px 22px;
+  }
+
+  .toc a {
+    display: block;
+    padding: 4px 0;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+
+  .toc a:hover {
+    color: var(--ink);
+  }
+
+  .toc .depth-3 a {
+    padding-left: 12px;
+  }
+
+  .content {
+    min-width: 0;
+  }
+</style>

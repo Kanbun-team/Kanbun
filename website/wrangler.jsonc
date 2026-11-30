@@ -1,0 +1,24 @@
+// Cloudflare Workers Static Assets for https://kanbun.io.
+// The site is fully static: `npm run build` writes dist/, and Cloudflare
+// serves it with no Worker script. See README.md for the deploy steps.
+//
+// No routes or custom domains here on purpose. kanbun.io and www.kanbun.io are
+// attached once, by hand, after the DNS cutover described in README.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kanbun-site",
+  "account_id": "6f38a2f97ae454d06e3bed2cf0e72df7",
+  "compatibility_date": "2026-11-30",
+  // Deploys are reachable at https://kanbun-site.<account subdomain>.workers.dev
+  // until the custom domains are attached; set to false after go-live if the
+  // workers.dev URL should stop answering.
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist",
+    // /docs/api serves /docs/api/index.html and redirects to /docs/api/.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get dist/404.html with status 404.
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.dev.vars*
+.env*
+
+# Copied from the repository at build time by src/lib/sync-repo-assets.mjs.
+# The sources of truth are ../docs/ and ../public/icons/.
+public/openapi.json
+public/og/
+public/favicon.svg
+public/favicon-32.png
+public/apple-touch-icon.png
+public/icons/
