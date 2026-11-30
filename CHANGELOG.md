@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Phase 7 of the [roadmap](docs/ROADMAP.md): release notes from the changelog, contributors and Discussions, a project website, monetization through enterprise licensing and managed hosting (no Pro plugins), and the remaining command palette card actions, card archive, scheduled backups and REST API coverage.
 
+### Changed
+
+- Docs no longer promise Pro modules: the "Pro modules (optional)" section is gone from the README, and `LICENSING.md` section 3 and the feature request template now say that monetization is enterprise licensing and managed hosting, with no Pro plugins planned and the community edition staying AGPL.
+
 ## [1.4.0] - 2026-11-19
 
 Phase 6, Flow: board insights, swimlanes and automations.

@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for thinking about how Kanbun could be better. The most actionable feature requests start with a real user problem, not a proposed solution.
 
-        Before opening, consider whether this fits the **community edition** (open source, AGPL) or belongs to a **Pro module**. The maintainer reserves the right to move requests between the two; see [LICENSING.md](../blob/main/LICENSING.md) for the model.
+        Kanbun has one edition: the open-source **community edition** (AGPL). There are no Pro modules; see [LICENSING.md](../blob/main/LICENSING.md) for how the project is licensed and funded.
 
   - type: checkboxes
     id: prereqs
@@ -41,17 +41,6 @@ body:
     attributes:
       label: Alternatives considered
       description: Other approaches you weighed and why they fall short.
-
-  - type: dropdown
-    id: scope
-    attributes:
-      label: Where do you think this fits
-      options:
-        - Community (core, open source)
-        - Pro module (proprietary)
-        - Either, no preference
-    validations:
-      required: true
 
   - type: textarea
     id: extra
