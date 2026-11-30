@@ -13,6 +13,14 @@ vi.mock("@/lib/db-local", async (importOriginal) => ({
     return holder.db;
   },
 }));
+// createTestDb() is always SQLite, whatever DATABASE_URL says (the PostgreSQL
+// CI job sets it to Postgres): keep code that picks its SQL by engine, like
+// search, on the SQLite path.
+vi.mock("@/lib/db-provider", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db-provider")>()),
+  dbProvider: () => "sqlite",
+  isPostgres: () => false,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // The API service resolves access from the token's user; no session needed.
 vi.mock("@/auth", () => ({
