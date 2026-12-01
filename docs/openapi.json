@@ -3,7 +3,7 @@
   "info": {
     "title": "Kanbun REST API",
     "version": "1.0.0",
-    "description": "Read and change boards, columns, cards and comments with a personal access token. See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
+    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags and automation rules, and search cards, with a personal access token. See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
     "license": { "name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/api/v1" }],
@@ -14,7 +14,10 @@
     { "name": "Columns" },
     { "name": "Cards" },
     { "name": "Comments" },
+    { "name": "Checklists" },
+    { "name": "Attachments" },
     { "name": "Tags" },
+    { "name": "Search" },
     { "name": "Automations" }
   ],
   "paths": {
@@ -372,6 +375,300 @@
           "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
+      },
+      "post": {
+        "tags": ["Tags"],
+        "operationId": "createTag",
+        "summary": "Create a tag on a board",
+        "description": "Needs the write scope and a board owner or an admin, like adding a tag in board settings. Tag names are unique per board, ignoring case: a name that is already there answers 409 `tag_exists` with the existing tag's id in `details.tagId`, so a script can reuse it. Put tags on cards with `PATCH /cards/{cardId}` (`tagIds`).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TagCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The new tag.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Tag" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "A tag with this name, ignoring case, is already on the board (`tag_exists`); `details.tagId` is its id.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/cards/{cardId}/checklist": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "get": {
+        "tags": ["Checklists"],
+        "operationId": "listChecklist",
+        "summary": "Checklist items of a card, in order",
+        "responses": {
+          "200": {
+            "description": "All items, in checklist order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/ChecklistItem" } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Checklists"],
+        "operationId": "createChecklistItem",
+        "summary": "Add a checklist item",
+        "description": "Needs the write scope. Anyone who can open the card can add items. An assignee is notified (unless they assign themselves) and must be an active member of the board. Sends `card.updated` with `checklist` in `changes`.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItemCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The new item.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItem" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/checklist/{itemId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ItemId" }],
+      "patch": {
+        "tags": ["Checklists"],
+        "operationId": "updateChecklistItem",
+        "summary": "Tick, untick, rename, assign, set the due date or move an item",
+        "description": "Needs the write scope. Send only the fields to change. Ticking an item (`done: true`) records it in the card history, like the checkbox. `position` is the 0-based place in the checklist; the others move to make room. A change sends `card.updated` with `checklist` in `changes`; a request that changes nothing sends nothing.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItemUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The item after the change.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChecklistItem" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Checklists"],
+        "operationId": "deleteChecklistItem",
+        "summary": "Delete a checklist item",
+        "description": "Needs the write scope. Not kept in the trash.",
+        "responses": {
+          "204": { "description": "Deleted. No body." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/cards/{cardId}/attachments": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "get": {
+        "tags": ["Attachments"],
+        "operationId": "listAttachments",
+        "summary": "Files on a card, oldest first",
+        "responses": {
+          "200": {
+            "description": "All attachments of the card.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Attachment" } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Attachments"],
+        "operationId": "uploadAttachment",
+        "summary": "Upload a file to a card",
+        "description": "Needs the write scope. Send `multipart/form-data` with the file in a field named `file`. The limit is `ATTACHMENT_MAX_MB` (default 10 MB), not the 1 MB JSON limit. The file goes to the instance's attachment storage (next to the database, or S3), large PNG, JPEG and WebP images get the same WebP thumbnail as uploads from the app, and the type is taken from the bytes for images (a file that only claims to be an image is stored as `application/octet-stream`). Records \"added <file>\" in the card history and sends `card.updated` with `attachments` in `changes`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file; its name is kept (cleaned up) as `fileName`."
+                  }
+                }
+              },
+              "encoding": { "file": { "contentType": "*/*" } }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stored attachment.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Attachment" } } }
+          },
+          "400": {
+            "description": "No `file` field, or the body is not valid multipart (`bad_request`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "413": {
+            "description": "The file is over the size limit (`payload_too_large`); `details.maxBytes` is the limit.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "415": {
+            "description": "The body is not `multipart/form-data` (`unsupported_media_type`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": {
+            "description": "The file is empty (`validation_failed`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": {
+            "description": "The attachment storage refused or could not be reached (`storage_unavailable`). Nothing was saved; try again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/attachments/{attachmentId}": {
+      "parameters": [{ "$ref": "#/components/parameters/AttachmentId" }],
+      "get": {
+        "tags": ["Attachments"],
+        "operationId": "getAttachment",
+        "summary": "An attachment's details",
+        "responses": {
+          "200": {
+            "description": "The attachment.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Attachment" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Attachments"],
+        "operationId": "deleteAttachment",
+        "summary": "Delete an attachment",
+        "description": "Needs the write scope, and the uploader or a board owner or admin, like the card panel. The file and its thumbnail are removed from storage. Records \"removed <file>\" in the card history and sends `card.updated` with `attachments` in `changes`.",
+        "responses": {
+          "204": { "description": "Deleted. No body." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/attachments/{attachmentId}/content": {
+      "parameters": [{ "$ref": "#/components/parameters/AttachmentId" }],
+      "get": {
+        "tags": ["Attachments"],
+        "operationId": "downloadAttachment",
+        "summary": "Download the file",
+        "description": "The original bytes, streamed from storage, with `Content-Disposition: attachment` and the original file name. HTML, SVG, XML, JavaScript and PDF are sent as `application/octet-stream`. With `thumb=1`, the WebP thumbnail of a large image (the original until the thumbnail exists, or for other files). This is the `downloadUrl` and `thumbnailUrl` of an attachment; it needs the same bearer token.",
+        "parameters": [
+          {
+            "name": "thumb",
+            "in": "query",
+            "required": false,
+            "description": "`1` for the WebP thumbnail.",
+            "schema": { "type": "string", "enum": ["1"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "tags": ["Search"],
+        "operationId": "search",
+        "summary": "Search cards",
+        "description": "The command palette's search: card titles, descriptions and comments in the full-text index, accent-insensitive (also Polish ł), every word must match, each as the start of a word. Only boards the user can open are searched (every board for admins); archived boards are left out, archived cards are found and marked `archived`. Best match first, a title match above a description or comment match. Find boards by name with `GET /boards`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "The search text, 1 to 200 characters. Text without letters or digits finds nothing (an empty page).",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Cursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of matching cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "next"],
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/SearchHit" } },
+                    "next": { "$ref": "#/components/schemas/NextCursor" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": {
+            "description": "`q` is missing, blank or longer than 200 characters, or `limit` or `cursor` is not valid (`validation_failed`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
       }
     },
     "/boards/{boardId}/automations": {
@@ -380,7 +677,7 @@
         "tags": ["Automations"],
         "operationId": "listAutomations",
         "summary": "Automation rules of a board",
-        "description": "Read-only: rules are added and changed in the board settings by board owners and admins. Every board member can read them.",
+        "description": "Every board member can read the rules; board owners and admins can add, change and delete them here or in board settings.",
         "responses": {
           "200": {
             "description": "All rules, oldest first (the order they run in).",
@@ -394,6 +691,70 @@
               }
             }
           },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Automations"],
+        "operationId": "createAutomation",
+        "summary": "Add an automation rule",
+        "description": "Needs the write scope and a board owner or an admin, like board settings. The body is the shape the list returns, without the generated fields. Columns, tags and people the rule names must be on the board (people as active members); the ones that are not are listed in `details` (`columnIds`, `tagIds`, `userIds`). New rules run last. Recorded in the audit log (`automation.create`).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The new rule.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "The board already has 50 rules (`limit_reached`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/automations/{ruleId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RuleId" }],
+      "patch": {
+        "tags": ["Automations"],
+        "operationId": "updateAutomation",
+        "summary": "Change, enable or disable an automation rule",
+        "description": "Needs the write scope and a board owner or an admin. Send only the fields to change; the rule after the change must be valid as a whole, so switching `trigger` usually needs new `actions` (and a `columnId` for `cardEntersColumn`; it is cleared for `deadlinePassed`). `actions` replaces the whole list. Recorded in the audit log (`automation.update`).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule after the change.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Automations"],
+        "operationId": "deleteAutomation",
+        "summary": "Delete an automation rule",
+        "description": "Needs the write scope and a board owner or an admin. Past runs stay in the card history. Recorded in the audit log (`automation.delete`).",
+        "responses": {
+          "204": { "description": "Deleted. No body." },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -423,6 +784,21 @@
       "BoardId": { "name": "boardId", "in": "path", "required": true, "schema": { "type": "string" } },
       "ColumnId": { "name": "columnId", "in": "path", "required": true, "schema": { "type": "string" } },
       "CardId": { "name": "cardId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "ItemId": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "description": "A checklist item id.",
+        "schema": { "type": "string" }
+      },
+      "AttachmentId": { "name": "attachmentId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "RuleId": {
+        "name": "ruleId",
+        "in": "path",
+        "required": true,
+        "description": "An automation rule id.",
+        "schema": { "type": "string" }
+      },
       "Limit": {
         "name": "limit",
         "in": "query",
@@ -474,11 +850,17 @@
                   "forbidden",
                   "insufficient_scope",
                   "not_found",
+                  "card_archived",
+                  "idempotency_key_conflict",
+                  "invalid_idempotency_key",
+                  "tag_exists",
+                  "limit_reached",
                   "payload_too_large",
                   "unsupported_media_type",
                   "validation_failed",
                   "rate_limited",
-                  "internal_error"
+                  "internal_error",
+                  "storage_unavailable"
                 ]
               },
               "message": { "type": "string" },
@@ -584,6 +966,19 @@
           "boardId": { "type": "string" },
           "name": { "type": "string" },
           "color": { "type": "string" }
+        }
+      },
+      "TagCreate": {
+        "type": "object",
+        "required": ["name", "color"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Unique on the board, ignoring case." },
+          "color": {
+            "type": "string",
+            "pattern": "^#?[0-9a-fA-F]{6}$",
+            "description": "Hex color, with or without `#`; returned with it.",
+            "examples": ["#dc2626"]
+          }
         }
       },
       "Automation": {
@@ -711,6 +1106,164 @@
           "author": { "oneOf": [{ "$ref": "#/components/schemas/UserRef" }, { "type": "null" }] },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChecklistItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "cardId",
+          "title",
+          "done",
+          "position",
+          "assignee",
+          "dueDate",
+          "completedAt",
+          "completedBy",
+          "createdAt"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "cardId": { "type": "string" },
+          "title": { "type": "string" },
+          "done": { "type": "boolean" },
+          "position": { "type": "integer", "minimum": 0 },
+          "assignee": { "oneOf": [{ "$ref": "#/components/schemas/UserRef" }, { "type": "null" }] },
+          "dueDate": {
+            "type": ["string", "null"],
+            "description": "A calendar date, YYYY-MM-DD. Requests also accept an ISO date-time (its UTC date is used).",
+            "examples": ["2026-12-31"]
+          },
+          "completedAt": { "type": ["string", "null"], "format": "date-time" },
+          "completedBy": { "oneOf": [{ "$ref": "#/components/schemas/UserRef" }, { "type": "null" }] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ChecklistItemCreate": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "assigneeId": { "type": ["string", "null"], "description": "An active member of the board." },
+          "dueDate": {
+            "type": ["string", "null"],
+            "description": "A calendar date, YYYY-MM-DD. Requests also accept an ISO date-time (its UTC date is used).",
+            "examples": ["2026-12-31"]
+          },
+          "position": { "type": "integer", "minimum": 0, "description": "0-based place in the checklist; defaults to the end." }
+        }
+      },
+      "ChecklistItemUpdate": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "done": { "type": "boolean" },
+          "assigneeId": { "type": ["string", "null"], "description": "An active member of the board; null unassigns." },
+          "dueDate": {
+            "type": ["string", "null"],
+            "description": "A calendar date, YYYY-MM-DD. Requests also accept an ISO date-time (its UTC date is used).",
+            "examples": ["2026-12-31"]
+          },
+          "position": { "type": "integer", "minimum": 0, "description": "0-based place in the checklist (clamped to the end)." }
+        }
+      },
+      "Attachment": {
+        "type": "object",
+        "required": [
+          "id",
+          "cardId",
+          "fileName",
+          "mimeType",
+          "size",
+          "width",
+          "height",
+          "uploader",
+          "createdAt",
+          "downloadUrl",
+          "thumbnailUrl"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "cardId": { "type": "string" },
+          "fileName": { "type": "string" },
+          "mimeType": {
+            "type": "string",
+            "description": "Sniffed from the bytes for PNG, JPEG, GIF and WebP; otherwise the type sent with the upload, or application/octet-stream."
+          },
+          "size": { "type": "integer", "description": "Bytes." },
+          "width": { "type": ["integer", "null"], "description": "Pixels, for images." },
+          "height": { "type": ["integer", "null"] },
+          "uploader": { "oneOf": [{ "$ref": "#/components/schemas/UserRef" }, { "type": "null" }] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "downloadUrl": {
+            "type": "string",
+            "description": "Path of the file under this server, e.g. /api/v1/attachments/{id}/content. Needs the bearer token."
+          },
+          "thumbnailUrl": {
+            "type": ["string", "null"],
+            "description": "The WebP thumbnail of an image wider than 480 pixels (the original until it exists); null for other files."
+          }
+        }
+      },
+      "SearchHit": {
+        "type": "object",
+        "required": ["id", "boardId", "boardName", "columnId", "columnName", "title", "archived", "snippet", "highlights"],
+        "properties": {
+          "id": { "type": "string", "description": "The card id; read the card with GET /cards/{cardId}." },
+          "boardId": { "type": "string" },
+          "boardName": { "type": "string" },
+          "columnId": { "type": "string" },
+          "columnName": { "type": "string" },
+          "title": { "type": "string" },
+          "archived": { "type": "boolean" },
+          "snippet": {
+            "type": ["string", "null"],
+            "description": "Plain text around the match in the description or a comment; null when only the title matched."
+          },
+          "highlights": {
+            "type": "array",
+            "description": "The matched words in `snippet`, as [start, end) offsets in UTF-16 code units.",
+            "items": {
+              "type": "object",
+              "required": ["start", "end"],
+              "properties": { "start": { "type": "integer" }, "end": { "type": "integer" } }
+            }
+          }
+        }
+      },
+      "AutomationCreate": {
+        "type": "object",
+        "required": ["name", "trigger", "actions"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "trigger": { "type": "string", "enum": ["cardEntersColumn", "deadlinePassed"] },
+          "columnId": {
+            "type": ["string", "null"],
+            "description": "Required for cardEntersColumn; ignored (stored as null) for deadlinePassed."
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/AutomationAction" },
+            "description": "Only the trigger's own action types (see AutomationAction)."
+          },
+          "enabled": { "type": "boolean", "default": true }
+        }
+      },
+      "AutomationUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "trigger": { "type": "string", "enum": ["cardEntersColumn", "deadlinePassed"] },
+          "columnId": { "type": ["string", "null"] },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/AutomationAction" }
+          },
+          "enabled": { "type": "boolean" }
         }
       },
       "Trashed": {
