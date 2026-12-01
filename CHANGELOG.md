@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- Calmer cards: the colored left edge (High and Critical priority) and the colored top band (cover color) are gone. Priority now shows as a pill beside the tags, with a flag and the priority name, still only for High (amber) and Critical (vermilion), and the cover color is a small swatch pill at the start of the tag row. On the board, while dragging, and in My work. `docs/DESIGN.md` section 4.1 is updated.
 - GitHub release notes are now taken from this changelog: the `Release` workflow uses the tag's `## [X.Y.Z]` section as the "Changes" body and fails when it is missing; the list of merged pull requests is only an appendix. The release notes of v1.1.0 to v1.4.0 were backfilled from their sections here.
 - Docs no longer promise Pro modules: the "Pro modules (optional)" section is gone from the README, and `LICENSING.md` section 3 and the feature request template now say that monetization is enterprise licensing and managed hosting, with no Pro plugins planned and the community edition staying AGPL.
 

@@ -155,3 +155,24 @@ test("delete a card from its panel, then restore it from the trash", async ({ pa
   await openDemoBoard(page);
   await expect(card(page, "Done", "Kickoff workshop notes")).toBeVisible();
 });
+
+test("cards show priority and cover as pills, with no colored edges", async ({ page }) => {
+  const critical = card(page, "In progress", "Contact form spam protection").getByRole("link");
+  await expect(critical.locator("[data-priority=critical]")).toContainText("Critical");
+  await expect(critical).toHaveAccessibleName(/Critical priority/);
+  await expect(critical.locator("[data-cover]")).toBeVisible();
+
+  const high = card(page, "In progress", "Responsive navigation").getByRole("link");
+  await expect(high.locator("[data-priority=high]")).toBeVisible();
+  await expect(high.locator("[data-cover]")).toHaveCount(0);
+
+  // Low and Normal carry no signal, so no pill.
+  // (Other tests may have moved these, so look across the board.)
+  const anyCard = (title: string) => page.locator("[data-card-id]").filter({ hasText: title });
+  await expect(anyCard("Dark mode for docs")).toBeVisible();
+  await expect(anyCard("Dark mode for docs").locator("[data-priority]")).toHaveCount(0);
+  await expect(anyCard("Pricing page FAQ copy").locator("[data-priority]")).toHaveCount(0);
+
+  // The old left notch and top band were absolutely positioned edges.
+  await expect(page.locator("[data-card-id] a > span.absolute")).toHaveCount(0);
+});
