@@ -16,7 +16,7 @@ export TOKEN=kbn_...
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/me"
 ```
 
-A token acts as its user, with the same permissions: it sees the boards the user is a member of (every board for admins), and board-owner actions (reordering or deleting columns) need a board owner or an admin. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
+A token acts as its user, with the same permissions: it sees the boards the user is a member of (every board for admins), and board-owner actions (reordering or deleting columns, creating tags, writing automation rules) need a board owner or an admin. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
 
 The API never reads the session cookie, so it is not exposed to cross-site request forgery, and it sends no CORS headers: call it from servers and scripts, not from web pages on other origins. Creating and revoking tokens is recorded in the audit log (`token.create`, `token.revoke`).
 
@@ -32,8 +32,15 @@ The API never reads the session cookie, so it is not exposed to cross-site reque
 | GET, POST | `/boards/{boardId}/cards` | List cards (filters below, archived ones only on request, paginated), create a card |
 | GET, PATCH, DELETE | `/cards/{cardId}` | Read, change, move, archive or restore; delete to the trash |
 | GET, POST | `/cards/{cardId}/comments` | List comments (oldest first, paginated), add one |
-| GET | `/boards/{boardId}/tags` | Tags of a board |
-| GET | `/boards/{boardId}/automations` | Automation rules of a board (read-only) |
+| GET, POST | `/cards/{cardId}/checklist` | List checklist items in order, add one |
+| PATCH, DELETE | `/checklist/{itemId}` | Tick or untick, rename, assign, set the due date, move (`position`); delete |
+| GET, POST | `/cards/{cardId}/attachments` | List a card's files, upload one (`multipart/form-data`) |
+| GET, DELETE | `/attachments/{attachmentId}` | An attachment's details; delete it |
+| GET | `/attachments/{attachmentId}/content` | Download the file (`?thumb=1` for the image thumbnail) |
+| GET, POST | `/boards/{boardId}/tags` | Tags of a board, create one (owners and admins) |
+| GET | `/search?q=` | Search cards, like the command palette (paginated) |
+| GET, POST | `/boards/{boardId}/automations` | Automation rules of a board, add one (owners and admins) |
+| PATCH, DELETE | `/automations/{ruleId}` | Change, enable or disable, delete a rule (owners and admins) |
 
 Card filters on `GET /boards/{boardId}/cards`: `column` (column id), `assignee` (user id or username), `tag` (tag id or exact name), `updatedSince` (ISO 8601 date-time), `archived` (see below).
 
@@ -49,9 +56,85 @@ An archived card is off the board and its counts but not deleted: it keeps its c
 
 Changes made through the API behave like the same change in the browser: card history, watchers and notifications, live updates on open boards, the trash (deleted cards and columns can be restored for 30 days) and webhooks. That includes automation rules: creating a card in a column, or moving one there with `PATCH /cards/{cardId}`, runs that column's rules in the same request, and the card in the response already shows what they changed.
 
+### Checklists
+
+`GET /cards/{cardId}/checklist` returns `{ "data": [ ... ] }` with the card's items in checklist order. Anyone who can open the card can read and change its checklist, as in the card panel.
+
+```json
+{
+  "id": "cm...",
+  "cardId": "cm...",
+  "title": "Keyboard focus",
+  "done": true,
+  "position": 1,
+  "assignee": { "id": "cm...", "username": "marta", "displayName": "Marta Nowak" },
+  "dueDate": "2026-12-24",
+  "completedAt": "2026-12-01T10:00:00.000Z",
+  "completedBy": { "id": "cm...", "username": "marta", "displayName": "Marta Nowak" },
+  "createdAt": "2026-11-30T09:00:00.000Z"
+}
+```
+
+- `POST /cards/{cardId}/checklist` adds an item: `title` (1 to 200 characters), and optionally `assigneeId`, `dueDate` and `position` (0-based; the end when left out).
+- `PATCH /checklist/{itemId}` changes any of `title`, `done`, `assigneeId` (null unassigns), `dueDate` (null clears) and `position` (the item moves there and the others make room). Only what differs is changed; a request that changes nothing sends no webhook.
+- `DELETE /checklist/{itemId}` deletes the item (`204`, not kept in the trash).
+
+Assignees must be active members of the board (`422` otherwise) and are notified, unless they assign themselves. Ticking an item is recorded in the card history. Every change shows up live on open boards and sends `card.updated` with `checklist` in `changes`.
+
+### Attachments
+
+`GET /cards/{cardId}/attachments` returns `{ "data": [ ... ] }` with a card's files, oldest first; `GET /attachments/{attachmentId}` returns one.
+
+```json
+{
+  "id": "cm...",
+  "cardId": "cm...",
+  "fileName": "screen.png",
+  "mimeType": "image/png",
+  "size": 48213,
+  "width": 1280,
+  "height": 800,
+  "uploader": { "id": "cm...", "username": "marta", "displayName": "Marta Nowak" },
+  "createdAt": "2026-12-01T10:00:00.000Z",
+  "downloadUrl": "/api/v1/attachments/cm.../content",
+  "thumbnailUrl": "/api/v1/attachments/cm.../content?thumb=1"
+}
+```
+
+- **Upload** with `POST /cards/{cardId}/attachments` and a `multipart/form-data` body that has the file in a field named `file`. The limit is `ATTACHMENT_MAX_MB` (default 10 MB) instead of the 1 MB JSON limit; a larger file answers `413`. Files go where the app puts them (next to the database, or the S3 bucket when `ATTACHMENTS_S3_BUCKET` is set), PNG, JPEG and WebP images wider than 480 pixels get the same WebP thumbnail, and image types are taken from the bytes (a file that only claims to be an image is stored as `application/octet-stream`). If the storage can not be reached the API answers `503` with `storage_unavailable` and nothing is saved.
+- **Download** with `GET /attachments/{attachmentId}/content` (the `downloadUrl`): the original bytes, as a download with the original file name. HTML, SVG, XML, JavaScript and PDF are sent as `application/octet-stream`. `?thumb=1` (the `thumbnailUrl`, set for large images) gives the WebP thumbnail, or the original until it exists. Both need the bearer token, like every other path.
+- **Delete** with `DELETE /attachments/{attachmentId}` (`204`): the uploader, a board owner or an admin can, like in the card panel. The file and its thumbnail are removed from storage.
+
+Anyone who can open the card can list, download and upload. Uploads and deletions are recorded in the card history, show up live and send `card.updated` with `attachments` in `changes`.
+
+### Search
+
+`GET /search?q=...` searches cards the way the command palette does: titles, descriptions and comments in the full-text index (SQLite FTS5 or PostgreSQL text search), accent-insensitive (`lodz` finds "Łódź"), every word required and matched as the start of a word. Only boards the user can open are searched (every board for admins); archived boards are left out, archived cards are found and marked `archived`. The best match comes first, a title match above a description or comment match. The result is a page (`limit`, `cursor`, see Pagination):
+
+```json
+{
+  "data": [
+    {
+      "id": "cm...",
+      "boardId": "cm...",
+      "boardName": "Website relaunch",
+      "columnId": "cm...",
+      "columnName": "In progress",
+      "title": "Responsive navigation",
+      "archived": false,
+      "snippet": "…collapse the navigation into a menu on phones…",
+      "highlights": [{ "start": 14, "end": 24 }]
+    }
+  ],
+  "next": null
+}
+```
+
+`snippet` is plain text around the match in the description or a comment (null when only the title matched), and `highlights` are the matched words in it as `[start, end)` offsets in UTF-16 code units (what JavaScript's `slice` uses). A missing or blank `q`, or one over 200 characters, answers `422`; a `q` with no letters or digits gives an empty page. To find boards by name, filter `GET /boards`.
+
 ### Automation rules
 
-`GET /boards/{boardId}/automations` returns `{ "data": [ ... ] }` with every rule of the board, oldest first (the order they run in). Rules are managed in board settings by owners and admins; the API only reads them.
+`GET /boards/{boardId}/automations` returns `{ "data": [ ... ] }` with every rule of the board, oldest first (the order they run in). Every board member can read them; board owners and admins can also write them, here or in board settings.
 
 ```json
 {
@@ -68,6 +151,18 @@ Changes made through the API behave like the same change in the browser: card hi
 ```
 
 `trigger` is `cardEntersColumn` (with `columnId`) or `deadlinePassed` (`columnId` is null). Actions: `assign` (`userIds`), `unassignAll`, `addTag` and `removeTag` (`tagId`), `setPriority` (`priority`), `setDeadline` (`days`: today, in UTC, plus that many days), `clearDeadline` and `completeChecklist` for column rules; `moveToColumn` (`columnId`) and `addTag` for deadline rules.
+
+Writing rules needs a **Read and write** token and a board owner or an admin (`403 forbidden` for other members):
+
+- `POST /boards/{boardId}/automations` adds a rule. The body is the shape above without `id`, `boardId`, `createdAt` and `updatedAt`: `name` (1 to 80 characters), `trigger`, `columnId` (for `cardEntersColumn`), `actions` (1 to 10, only the trigger's own types) and `enabled` (default true). A board can have 50 rules; the 51st answers `409 limit_reached`.
+- `PATCH /automations/{ruleId}` changes any of those fields; send `{"enabled": false}` to switch a rule off. The rule after the change must be valid as a whole, so switching `trigger` usually needs new `actions` too. `actions` replaces the whole list.
+- `DELETE /automations/{ruleId}` deletes it (`204`).
+
+An unknown trigger or action, an action that does not fit the trigger, or a missing `columnId` answers `422 validation_failed` with the problems in `details`. Columns, tags and people the rule names must be on the board (people as active members); otherwise the answer is `422` with `details` listing what is missing, as `{ "columnIds": [...], "tagIds": [...], "userIds": [...] }`. Every write is recorded in the audit log as `automation.create`, `automation.update` or `automation.delete`, the same as from board settings, with `via: "api"` and the token id in the details.
+
+### Tags
+
+`GET /boards/{boardId}/tags` lists a board's tags in their order. `POST /boards/{boardId}/tags` creates one at the end, with `name` (1 to 40 characters) and `color` (`#rrggbb`, the `#` is optional): board owners and admins, like in board settings. Names are unique per board, ignoring case: a name that is already there answers `409 tag_exists` with the existing tag's id in `details.tagId`, so a script can reuse it. Put tags on cards with `PATCH /cards/{cardId}` and `tagIds`.
 
 ### Examples
 
@@ -102,6 +197,47 @@ curl -X PATCH "$KANBUN/api/v1/cards/CARD_ID" \
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards?archived=true"
 curl -X PATCH "$KANBUN/api/v1/cards/CARD_ID" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"archived":false}'
+```
+
+Create a tag, or reuse the one already there:
+
+```sh
+curl -X POST "$KANBUN/api/v1/boards/BOARD_ID/tags" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Bug","color":"#dc2626"}'
+# 201 with the tag, or 409 {"error":{"code":"tag_exists","details":{"tagId":"cm..."}}}
+```
+
+Add a checklist item, then tick it:
+
+```sh
+curl -X POST "$KANBUN/api/v1/cards/CARD_ID/checklist" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Update the DNS records","dueDate":"2026-12-20"}'
+curl -X PATCH "$KANBUN/api/v1/checklist/ITEM_ID" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"done":true}'
+```
+
+Upload a file to a card and download it again (`curl -F` sends `multipart/form-data`):
+
+```sh
+curl -X POST "$KANBUN/api/v1/cards/CARD_ID/attachments" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@screenshot.png"
+curl -H "Authorization: Bearer $TOKEN" -o screenshot.png "$KANBUN/api/v1/attachments/ATTACHMENT_ID/content"
+```
+
+Search every board you can open:
+
+```sh
+curl -G -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/search" --data-urlencode "q=certificate renew"
+```
+
+Add an automation rule that tidies up cards moved to Done:
+
+```sh
+curl -X POST "$KANBUN/api/v1/boards/BOARD_ID/automations" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Done cleanup","trigger":"cardEntersColumn","columnId":"DONE_COLUMN_ID","actions":[{"type":"completeChecklist"},{"type":"removeTag","tagId":"TAG_ID"}]}'
 ```
 
 Cards changed in the last hour that are tagged "Bug":
@@ -144,7 +280,7 @@ List endpoints that can grow return a page:
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards?limit=100&cursor=bzo1MA"
 ```
 
-Columns and tags are returned in one piece as `{ "data": [ ... ] }`.
+Columns, tags, checklist items, attachments and automation rules are returned in one piece as `{ "data": [ ... ] }`. `GET /search` is paginated.
 
 ## Errors
 
@@ -156,18 +292,22 @@ Every error has the same shape and a matching HTTP status:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `bad_request` | The body is not a JSON object |
+| 400 | `bad_request` | The body is not a JSON object, or an upload has no `file` field |
+| 400 | `invalid_idempotency_key` | The `Idempotency-Key` header is malformed |
 | 401 | `unauthorized` | Missing, malformed, unknown, expired or revoked token, or a deactivated user |
 | 403 | `forbidden` | No access to the board, or an owner-only action |
 | 403 | `insufficient_scope` | A read-only token tried to change something |
-| 404 | `not_found` | No such board, column, card or endpoint |
+| 404 | `not_found` | No such board, column, card, checklist item, attachment, rule or endpoint |
 | 409 | `card_archived` | Moving an archived card without restoring it |
 | 409 | `idempotency_key_conflict` | Another user already used this `Idempotency-Key` on this card |
-| 413 | `payload_too_large` | Body over 1 MB |
-| 415 | `unsupported_media_type` | Body not sent as `application/json` |
+| 409 | `tag_exists` | The board already has a tag with this name; `details.tagId` is its id |
+| 409 | `limit_reached` | The board already has 50 automation rules |
+| 413 | `payload_too_large` | JSON body over 1 MB, or an uploaded file over `ATTACHMENT_MAX_MB` |
+| 415 | `unsupported_media_type` | Body not sent as `application/json` (or `multipart/form-data` for uploads) |
 | 422 | `validation_failed` | Invalid input; `details` lists the fields |
 | 429 | `rate_limited` | Too many requests, see below |
 | 500 | `internal_error` | A bug; the server log has the details |
+| 503 | `storage_unavailable` | The attachment storage (disk or S3) could not store the file; nothing was saved |
 
 ## Rate limits
 
@@ -184,7 +324,7 @@ Events:
 | Event | When |
 | --- | --- |
 | `card.created` | A card is created (in the board, from a template, from a checklist item, by a schedule or through the API) |
-| `card.updated` | Title, description, priority, deadline, assignees, tags or the position within its column change, or an automation rule marks the checklist done; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `position`, `checklist`) |
+| `card.updated` | Title, description, priority, deadline, assignees, tags or the position within its column change, a checklist item is added, changed, ticked, moved or deleted (also when an automation rule marks the checklist done), or a file is attached or removed; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `position`, `checklist`, `attachments`) |
 | `card.moved` | A card is moved to another column; `from` and `to` name the columns. Reordering within a column is a `card.updated` with `position` in `changes` |
 | `card.deleted` | A card is moved to the trash, on its own or with its column. When its column was deleted, the payload has `reason: "column.deleted"` and `column` (`columnId`, `columnName`); one event is sent per card |
 | `card.archived` | A card is archived, by someone (`actor`) or by the board's auto-archive (`actor` null, `reason: "autoArchive"` and `days`) |
@@ -248,7 +388,7 @@ app.listen(3000);
 - Each attempt times out after 10 seconds. A 2xx response counts as delivered; redirects are not followed. Failed attempts are retried, 3 attempts in total: the second about 5 seconds after the first, the third about 30 seconds after the second. 4xx answers other than 408 and 429 are not retried. The **Send test** ping is tried once.
 - After 10 failed deliveries in a row the webhook is switched off. Turn it back on in board settings once the receiver is fixed.
 - Board settings list the last 20 finished deliveries per webhook, and any still waiting, with the result, status code, duration and attempts.
-- Adding and deleting webhooks is recorded in the audit log (`webhook.create`, `webhook.delete`), and so are adding, changing (including switching on or off) and deleting automation rules (`automation.create`, `automation.update`, `automation.delete`).
+- Adding and deleting webhooks is recorded in the audit log (`webhook.create`, `webhook.delete`), and so are adding, changing (including switching on or off) and deleting automation rules (`automation.create`, `automation.update`, `automation.delete`), from board settings or the API.
 
 ### Allowed addresses
 

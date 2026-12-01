@@ -119,3 +119,49 @@ export function commentJson(c: CommentRow) {
     updatedAt: c.updatedAt.toISOString(),
   };
 }
+
+export const checklistItemInclude = {
+  assignee: { select: userRefSelect },
+  completedBy: { select: userRefSelect },
+} satisfies Prisma.TaskSubtaskInclude;
+type ChecklistItemRow = Prisma.TaskSubtaskGetPayload<{ include: typeof checklistItemInclude }>;
+
+export function checklistItemJson(s: ChecklistItemRow) {
+  return {
+    id: s.id,
+    cardId: s.cardId,
+    title: s.title,
+    done: s.done,
+    position: s.position,
+    assignee: userRef(s.assignee),
+    dueDate: dateOnly(s.dueDate),
+    completedAt: s.completedAt ? s.completedAt.toISOString() : null,
+    completedBy: userRef(s.completedBy),
+    createdAt: s.createdAt.toISOString(),
+  };
+}
+
+export const attachmentInclude = { uploader: { select: userRefSelect } } satisfies Prisma.CardAttachmentInclude;
+type AttachmentRow = Prisma.CardAttachmentGetPayload<{ include: typeof attachmentInclude }>;
+
+/**
+ * An attachment's metadata. `downloadUrl` and `thumbnailUrl` are API paths
+ * (they need the same bearer token); `thumbnailUrl` is set for images large
+ * enough to get a WebP preview, and serves the original until it exists.
+ */
+export function attachmentJson(a: AttachmentRow, thumbnail: boolean) {
+  const content = `/api/v1/attachments/${encodeURIComponent(a.id)}/content`;
+  return {
+    id: a.id,
+    cardId: a.cardId,
+    fileName: a.fileName,
+    mimeType: a.mimeType,
+    size: a.size,
+    width: a.width,
+    height: a.height,
+    uploader: userRef(a.uploader),
+    createdAt: a.createdAt.toISOString(),
+    downloadUrl: content,
+    thumbnailUrl: thumbnail ? `${content}?thumb=1` : null,
+  };
+}

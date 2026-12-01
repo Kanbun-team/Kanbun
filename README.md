@@ -41,7 +41,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Card archive: archive finished cards (with undo) or let a board archive the cards that have been in its last column for N days. Archived cards leave the board and its counts but stay in search, insights, exports and the API, and can be restored from the board's archive at any time.
 - Card templates (title, description, priority, tags, checklist) and repeating cards ("Every Monday", "Monthly on the 1st") per board.
 - Simple automations per board, written in plain language: "When a card enters Done: mark the checklist done, remove tag Blocked", or "When a card's deadline passes: move to Overdue". Rules can assign or unassign, add or remove a tag, set the priority, set or clear the deadline (today + N days) and complete the checklist. Every change shows in the card history under the rule's name and can be undone.
-- REST API with personal access tokens (read or read and write, optional expiry), an OpenAPI 3.1 description, and signed outgoing webhooks per board. See [docs/API.md](docs/API.md).
+- REST API with personal access tokens (read or read and write, optional expiry) for boards, columns, cards, comments, checklists, attachments, tags, automation rules and search, an OpenAPI 3.1 description, and signed outgoing webhooks per board. See [docs/API.md](docs/API.md).
 - First-run setup in the browser and built-in board templates (Simple, Software, Personal).
 - Deactivate users instead of deleting them: they can no longer sign in, but their work stays.
 - Single sign-on with any OpenID Connect provider (Authentik, Keycloak, Google Workspace) alongside passwords, and optional two-factor authentication (TOTP with recovery codes) for password accounts. See [docs/SSO.md](docs/SSO.md).
@@ -183,7 +183,7 @@ You will be prompted for username, display name, and password. The script create
 - `SMTP_FROM` - sender for notification emails, e.g. `Kanbun <kanbun@example.com>`
 - `ATTACHMENTS_DIR` - optional folder for card attachments. Defaults to an `attachments` folder next to the SQLite file (`/data/attachments` in Docker, `prisma/attachments` for `file:./dev.db`). Set it with PostgreSQL, and point every instance at the same shared volume, or use S3 instead
 - `ATTACHMENTS_S3_BUCKET` - optional: store attachments in this S3-compatible bucket instead of on disk (AWS S3, MinIO, Cloudflare R2, Backblaze B2). Uses `ATTACHMENTS_S3_ACCESS_KEY_ID` and `ATTACHMENTS_S3_SECRET_ACCESS_KEY` (plus `ATTACHMENTS_S3_SESSION_TOKEN` for temporary keys), or without them the AWS credential chain (`AWS_*` variables, EKS web identity, ECS or EC2 roles); further options `ATTACHMENTS_S3_REGION` (default `us-east-1`; `auto` for R2), `ATTACHMENTS_S3_ENDPOINT` (for anything but AWS, e.g. `http://minio:9000`), `ATTACHMENTS_S3_FORCE_PATH_STYLE` (`1` or `0`; defaults to on when an endpoint is set) and `ATTACHMENTS_S3_PREFIX` (a folder inside the bucket). See [Attachments in S3](#attachments-in-s3)
-- `ATTACHMENT_MAX_MB` - optional upload limit per file in megabytes, default `10`
+- `ATTACHMENT_MAX_MB` - optional upload limit per file in megabytes, default `10` (also for uploads through the REST API)
 - `IMPORT_MAX_MB` - optional size limit for imported files (Trello, Kanbun JSON, CSV) in megabytes, default `20`
 - `AUDIT_RETENTION_DAYS` - how long audit log entries are kept, default `365`; `0` keeps them forever
 - `BACKUP_SCHEDULE` - optional scheduled backups (SQLite only): `daily` or `weekly`; unset or `off` (the default) turns them off. See [Scheduled backups](#scheduled-backups)

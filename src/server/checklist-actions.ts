@@ -10,12 +10,19 @@ import { logActivity } from "@/server/activity";
 import { publishBoard } from "@/lib/realtime";
 import { emitBoardEvent } from "@/server/webhooks";
 import { requireUser } from "@/auth";
-import { notifySubtaskAssigned } from "@/server/watchers";
 import { publishRuleRuns, runEnterColumnRules } from "@/server/automations";
+import {
+  changeChecklistItem,
+  isActiveBoardMember,
+  loadChecklistItem,
+  type ChecklistActor,
+  type LoadedChecklistItem,
+} from "@/server/checklist";
 
 // Checklists 2.0: per-item assignee and due date, reordering and turning an
 // item into a card of its own. Adding, ticking, renaming and deleting items
-// live with the other card actions in tasks-actions.ts.
+// live with the other card actions in tasks-actions.ts. The writes themselves
+// are in src/server/checklist.ts, shared with the REST API.
 
 async function loadSubtask(subtaskId: string) {
   const sub = await prisma.taskSubtask.findUnique({
@@ -41,12 +48,13 @@ function refresh(boardId: string, cardId: string) {
   publishBoard(boardId);
 }
 
-async function isActiveMember(boardId: string, userId: string) {
-  const member = await prisma.boardMember.findUnique({
-    where: { boardId_userId: { boardId, userId } },
-    select: { user: { select: { deactivatedAt: true } } },
-  });
-  return !!member && !member.user.deactivatedAt;
+/** A checklist item the signed-in user may change, and the user as its actor. */
+async function itemAndActor(subtaskId: string): Promise<{ item: LoadedChecklistItem; actor: ChecklistActor }> {
+  const item = await loadChecklistItem(subtaskId);
+  if (!item) throw new ActionError("notFound");
+  await loadBoardAccess(item.boardId);
+  const user = await requireUser();
+  return { item, actor: { id: user.id, name: user.displayName ?? user.username } };
 }
 
 const assigneeSchema = z.object({ subtaskId: z.string().min(1), userId: z.string().min(1).nullable() });
@@ -55,25 +63,10 @@ const assigneeSchema = z.object({ subtaskId: z.string().min(1), userId: z.string
 export async function setSubtaskAssigneeAction(input: { subtaskId: string; userId: string | null }) {
   return safeAction(async () => {
     const data = assigneeSchema.parse(input);
-    const { sub, boardId } = await loadSubtask(data.subtaskId);
+    const { item, actor } = await itemAndActor(data.subtaskId);
     // Only board members, so an item cannot be used to reach arbitrary users.
-    if (data.userId && !(await isActiveMember(boardId, data.userId))) throw new ActionError("forbidden");
-    await prisma.taskSubtask.update({ where: { id: sub.id }, data: { assigneeId: data.userId } });
-    if (data.userId && data.userId !== sub.assigneeId) {
-      const user = await requireUser();
-      const card = await prisma.taskCard.findUnique({ where: { id: sub.cardId }, select: { title: true } });
-      // Never to the person assigning themselves (dispatch skips the actor).
-      await notifySubtaskAssigned({
-        recipientId: data.userId,
-        item: sub.title,
-        cardId: sub.cardId,
-        cardTitle: card?.title ?? "",
-        boardId,
-        actorId: user.id,
-        actorName: user.displayName ?? user.username,
-      });
-    }
-    refresh(boardId, sub.cardId);
+    if (data.userId && !(await isActiveBoardMember(item.boardId, data.userId))) throw new ActionError("forbidden");
+    await changeChecklistItem(item, { assigneeId: data.userId }, actor);
   });
 }
 
@@ -88,9 +81,8 @@ export async function setSubtaskDueAction(input: { subtaskId: string; dueDate: s
     const data = dueSchema.parse(input);
     const due = data.dueDate ? new Date(`${data.dueDate}T00:00:00.000Z`) : null;
     if (due && Number.isNaN(due.getTime())) throw new ActionError("invalid");
-    const { sub, boardId } = await loadSubtask(data.subtaskId);
-    await prisma.taskSubtask.update({ where: { id: sub.id }, data: { dueDate: due } });
-    refresh(boardId, sub.cardId);
+    const { item, actor } = await itemAndActor(data.subtaskId);
+    await changeChecklistItem(item, { dueDate: due }, actor);
   });
 }
 
@@ -100,19 +92,8 @@ const moveSchema = z.object({ subtaskId: z.string().min(1), position: z.number()
 export async function moveSubtaskAction(input: { subtaskId: string; position: number }) {
   return safeAction(async () => {
     const data = moveSchema.parse(input);
-    const { sub, boardId } = await loadSubtask(data.subtaskId);
-    await prisma.$transaction(async (tx) => {
-      const items = await tx.taskSubtask.findMany({
-        where: { cardId: sub.cardId },
-        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { id: true },
-      });
-      const ids = items.map((i) => i.id).filter((id) => id !== sub.id);
-      const at = Math.min(data.position, ids.length);
-      const order = [...ids.slice(0, at), sub.id, ...ids.slice(at)];
-      await Promise.all(order.map((id, position) => tx.taskSubtask.update({ where: { id }, data: { position } })));
-    });
-    refresh(boardId, sub.cardId);
+    const { item, actor } = await itemAndActor(data.subtaskId);
+    await changeChecklistItem(item, { position: data.position }, actor);
   });
 }
 
@@ -124,7 +105,7 @@ export async function moveSubtaskAction(input: { subtaskId: string; position: nu
 export async function convertSubtaskToCardAction(subtaskId: string) {
   return safeAction(async () => {
     const { sub, access, boardId } = await loadSubtask(z.string().min(1).parse(subtaskId));
-    const assigneeId = sub.assigneeId && (await isActiveMember(boardId, sub.assigneeId)) ? sub.assigneeId : null;
+    const assigneeId = sub.assigneeId && (await isActiveBoardMember(boardId, sub.assigneeId)) ? sub.assigneeId : null;
     const parent = sub.card;
     const card = await prisma.$transaction(async (tx) => {
       await tx.taskCard.updateMany({

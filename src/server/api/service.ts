@@ -19,6 +19,7 @@ import { changedFields, emitBoardEvent, emitColumnCardsDeleted } from "@/server/
 import { ApiError, notFound, type ApiContext, type PageParams } from "./http";
 import { CommentKeyError, createCommentOnce, parseClientKey } from "@/server/comments";
 import { publishRuleRuns, runEnterColumnRules, type RuleRun } from "@/server/automations";
+import { createBoardTag, findTagByName, tagColorSchema, tagNameSchema } from "@/server/board-tags";
 import {
   automationJson,
   boardJson,
@@ -32,24 +33,24 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-const actorName = (ctx: ApiContext) => ctx.user.displayName ?? ctx.user.username;
+export const actorName = (ctx: ApiContext) => ctx.user.displayName ?? ctx.user.username;
 
-function access(ctx: ApiContext, boardId: string): Promise<BoardAccess> {
+export function access(ctx: ApiContext, boardId: string): Promise<BoardAccess> {
   return resolveBoardAccess({ id: ctx.user.id, role: ctx.user.role }, boardId);
 }
 
-function requireManage(a: BoardAccess): void {
+export function requireManage(a: BoardAccess): void {
   if (!canManageBoard(a)) throw new ApiError(403, "forbidden", "Only board owners and admins can do that.");
 }
 
-function refresh(boardId: string, cardId?: string): void {
+export function refresh(boardId: string, cardId?: string): void {
   revalidatePath(`/tasks/${boardId}`);
   if (cardId) revalidatePath(`/tasks/${boardId}/cards/${cardId}`);
   publishBoard(boardId);
 }
 
 // "YYYY-MM-DD" or an ISO date-time; stored as UTC midnight like the UI does.
-const deadlineSchema = z
+export const deadlineSchema = z
   .union([z.string().regex(/^\d{4}-\d{2}-\d{2}(T.*)?$/, "Use YYYY-MM-DD"), z.null()])
   .transform((v, ctx) => {
     if (v === null) return null;
@@ -99,7 +100,24 @@ export async function listTags(ctx: ApiContext, boardId: string) {
   return { data: tags.map(tagJson) };
 }
 
-/** Automation rules, read-only (they are managed in board settings). */
+/**
+ * Creates a tag (board owners and admins, like board settings). A tag with
+ * the same name, ignoring case, answers 409 `tag_exists` with its id, so a
+ * script can reuse it instead of adding a duplicate.
+ */
+const tagCreateSchema = z.object({ name: tagNameSchema, color: tagColorSchema });
+
+export async function createTag(ctx: ApiContext, boardId: string, body: unknown) {
+  const data = tagCreateSchema.parse(body);
+  requireManage(await access(ctx, boardId));
+  const existing = await findTagByName(boardId, data.name);
+  if (existing) {
+    throw new ApiError(409, "tag_exists", `The board already has a tag named "${existing.name}".`, { tagId: existing.id });
+  }
+  return tagJson(await createBoardTag(boardId, data.name, data.color));
+}
+
+/** Automation rules of a board, oldest first (the order they run in). Written in api/automations.ts. */
 export async function listAutomations(ctx: ApiContext, boardId: string) {
   await access(ctx, boardId);
   const rules = await prisma.automationRule.findMany({ where: { boardId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
@@ -227,7 +245,7 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
   return rows.map(cardJson);
 }
 
-async function loadCard(ctx: ApiContext, cardId: string) {
+export async function loadCard(ctx: ApiContext, cardId: string) {
   const card = await prisma.taskCard.findUnique({ where: { id: cardId }, include: cardInclude });
   if (!card) throw notFound("Card");
   const a = await access(ctx, card.column.boardId);
