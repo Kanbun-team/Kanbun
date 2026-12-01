@@ -142,6 +142,38 @@ Status as of v1.4.0 (19 November 2026): Phases 1 to 6 are done, `[Unreleased]` i
    - *Why now:* integrations (CI bots, forms, scripts) hit these gaps first, and everything needed already exists behind the server actions.
    - *Size:* M.
 
+## Phase 8: Connect (v1.6): planned
+
+Phase 7 finished the product around the board: a website, a way in for contributors, the last palette actions, card archive, scheduled backups and full REST API coverage. A team that works inside Kanbun already has what it needs. What 2026 comparison guides still treat as table stakes, and what people in r/selfhosted name when they leave Trello, Jira or a tool that gates features in its self-hosted edition, is how the board meets the rest of their world: a calendar they can subscribe to, a link they can share without an account, a channel they already read, a guest who should only see one board, a field the board does not have a name for yet, and a way in from Jira. Phase 8 adds those, all in the community edition. There are still no Pro plugins; enterprise licensing and managed hosting stay the business model.
+
+1. [ ] **iCal subscription feeds.** Kanbun already has deadlines and an in-app calendar view, but nothing a phone or Outlook can subscribe to. Add read-only iCal feeds, one for a person (their assigned cards and deadlines, across boards they can open) and one per board, behind a revocable token (`webcal://` or https). The board does not need to be public; the feed is the only thing the token can read. Out of scope: writing cards from a calendar, or a full CalDAV server.
+   - *Why now:* Kanboard documents project and user iCal feeds as the way to get tasks into Apple Calendar, Google Calendar and Outlook, and a March 2026 self-hosted comparison still lists CalDAV and calendar sync as a reason to pick Vikunja over a plain board.
+   - *Size:* S.
+
+2. [ ] **Read-only share links.** A board owner can turn on a secret link that shows the board, and a card, as they are, without an account: for a client, a stakeholder, or a TV in the office. The link is a random token, can be revoked (which issues a new one and kills the old URL), refreshes on its own, and never allows edits, comments, membership changes or access to the rest of the instance. Optional expiry. Member email addresses stay hidden.
+   - *Why now:* this is how Trello and Kanboard share a board with someone outside the team or pin it to a wall; Vikunja calls the same idea "link shares". It is the cheapest way for a small team to show progress without creating a user.
+   - *Size:* M.
+
+3. [ ] **Chat notifications for Slack, Discord and Mattermost.** Kanbun can already email people and post signed JSON webhooks, but a team that lives in chat has to write a relay. Add a board setting: an incoming-webhook URL (the Slack-compatible shape that Discord and Mattermost also accept) and a short list of events (new card, move, comment, approaching deadline). Off by default; one destination per board for now. Out of scope: a chat bot, slash commands, or creating cards from chat.
+   - *Why now:* WeKan users have asked for Mattermost and Slack posts on new cards, moves and comments for years (and were still discussing webhook noise in 2026); r/selfhosted threads about replacing Trello keep asking where the notification lands, not only whether the board has an API.
+   - *Size:* S.
+
+4. [ ] **Observer and guest roles.** Today a board only has owners and members, plus the instance admin. Add an observer, who can open the board and comment but cannot move or edit cards, and a guest, who is invited to specific boards only and never sees the rest of the instance. Invites, the REST API and the audit log follow the same rules. Out of scope: custom permission matrices and SCIM (OIDC already covers sign-in).
+   - *Why now:* Vikunja's late-2026 roadmap puts "guest users for clients and freelancers" on its Pro tier. Kanbun's model is the opposite: the community edition stays complete, and this is exactly what an enterprise license or a hosted instance needs in order to work with people outside the core team.
+   - *Size:* M.
+
+5. [ ] **Custom fields.** A board owner can add a small set of fields (text, number, date, dropdown) that appear on the card panel and in the list view, can be used as a filter, and are included in the REST API and in exports. Board-scoped and typed; no Jira-style global schemes, no workflows, no computed fields. Existing tags, priority, deadline and cover stay as they are.
+   - *Why now:* in r/selfhosted (March 2026) custom fields were the requirement people used to reject tools that limit the self-hosted edition (Plane and Leantime came up by name). Planka's custom-fields issue (#762) was still getting requests in 2026 to filter and search by those fields. 2026 comparison write-ups still point Trello migrants who need swimlanes *and* custom fields at Wekan; Kanbun already has the swimlanes.
+   - *Size:* M.
+
+6. [ ] **Jira import.** Trello, Kanbun JSON and CSV already work. Add a Jira import (the official XML or JSON export, with a preview): issue type and status map onto columns, comments and attachments come along, and the Jira key is kept on the card so links do not die. Out of scope: a live two-way Jira or Linear sync.
+   - *Why now:* people leaving Atlassian are the other half of the 2025 to 2026 self-hosted search, and the tools they compare (Plane and similar) advertise a Jira importer as the way in. CSV is not enough for a real Jira project.
+   - *Size:* M.
+
+7. [ ] **Email to a card.** A board can be given a mailbox (IMAP) or an inbound address; a new message becomes a card in a chosen column, with the subject as the title, the body as the description and attachments kept. Off until configured; failures go to the audit log, not into a loop of bounce mail. Out of scope: a full helpdesk, and replying on the card by email.
+   - *Why now:* Trello's email-to-board is how a lot of intake still arrives, and newer self-hosted tools advertise the same path. Kanbun can already send email; it cannot yet receive the work.
+   - *Size:* M.
+
 ## Quality bar for every release
 
 - Lint, typecheck, unit tests, Playwright e2e with `axe`, and i18n completeness pass in CI.
