@@ -19,6 +19,14 @@ import { BOARD_TEMPLATE_IDS, boardTemplateContent } from "@/lib/board-templates"
 import { audit } from "@/server/audit";
 import { CommentKeyError, createCommentOnce, parseClientKey } from "@/server/comments";
 import { publishRuleRuns, runEnterColumnRules, runNotices, type RuleRun } from "@/server/automations";
+import {
+  addChecklistItem,
+  changeChecklistItem,
+  deleteChecklistItem,
+  loadChecklistItem,
+  type ChecklistActor,
+} from "@/server/checklist";
+import { createBoardTag, tagColorSchema, tagNameSchema } from "@/server/board-tags";
 
 /** The signed-in user as an audit actor (only called on rare, audited actions). */
 async function auditActor() {
@@ -909,95 +917,49 @@ export async function addSubtaskAction(formData: FormData) {
     });
     if (!card) throw new ActionError("notFound");
     await loadBoardAccess(card.column.boardId);
-    const last = await prisma.taskSubtask.findFirst({
-      where: { cardId },
-      orderBy: { position: "desc" },
-      select: { position: true },
-    });
-    await prisma.taskSubtask.create({
-      data: {
-        cardId,
-        title: title.slice(0, 200),
-        position: (last?.position ?? -1) + 1,
-      },
-    });
-    revalidatePath(`/tasks/${card.column.boardId}/cards/${cardId}`);
+    await addChecklistItem({ cardId, boardId: card.column.boardId, title }, await checklistActor());
   });
+}
+
+/** The signed-in user as the actor of a checklist change. */
+async function checklistActor(): Promise<ChecklistActor> {
+  const user = await requireUser();
+  return { id: user.id, name: user.displayName ?? user.username };
+}
+
+/** A checklist item the signed-in user may change (board access checked). */
+async function accessibleChecklistItem(subtaskId: string) {
+  const item = await loadChecklistItem(subtaskId);
+  if (!item) throw new ActionError("notFound");
+  await loadBoardAccess(item.boardId);
+  return item;
 }
 
 export async function toggleSubtaskAction(formData: FormData) {
   return safeAction(async () => {
-    const user = await requireUser();
-    const subtaskId = String(formData.get("subtaskId") ?? "");
-    const sub = await prisma.taskSubtask.findUnique({
-      where: { id: subtaskId },
-      select: {
-        done: true,
-        title: true,
-        cardId: true,
-        card: { select: { column: { select: { boardId: true } } } },
-      },
-    });
-    if (!sub) throw new ActionError("notFound");
-    await loadBoardAccess(sub.card.column.boardId);
+    const item = await accessibleChecklistItem(String(formData.get("subtaskId") ?? ""));
     // "done" (1 or 0) sets the state instead of flipping it: an edit queued
     // offline then never undoes a change someone else made meanwhile.
     const wanted = formData.get("done");
-    const newDone = wanted === null ? !sub.done : wanted === "1";
-    if (newDone === sub.done) return;
-    await prisma.$transaction(async (tx) => {
-      await tx.taskSubtask.update({
-        where: { id: subtaskId },
-        data: {
-          done: newDone,
-          completedAt: newDone ? new Date() : null,
-          completedById: newDone ? user.id : null,
-        },
-      });
-      if (newDone) {
-        await logActivity(
-          {
-            cardId: sub.cardId,
-            boardId: sub.card.column.boardId,
-            actorId: user.id,
-            type: "subtaskDone",
-            data: { title: sub.title },
-          },
-          tx
-        );
-      }
-    });
-    revalidatePath(`/tasks/${sub.card.column.boardId}/cards/${sub.cardId}`);
+    const done = wanted === null ? !item.done : wanted === "1";
+    await changeChecklistItem(item, { done }, await checklistActor());
   });
 }
 
 export async function renameSubtaskAction(formData: FormData) {
   return safeAction(async () => {
     const subtaskId = String(formData.get("subtaskId") ?? "");
-    const title = String(formData.get("title") ?? "").trim().slice(0, 200);
+    const title = String(formData.get("title") ?? "").trim();
     if (!subtaskId || !title) throw new ActionError("invalid");
-    const sub = await prisma.taskSubtask.findUnique({
-      where: { id: subtaskId },
-      select: { cardId: true, card: { select: { column: { select: { boardId: true } } } } },
-    });
-    if (!sub) throw new ActionError("notFound");
-    await loadBoardAccess(sub.card.column.boardId);
-    await prisma.taskSubtask.update({ where: { id: subtaskId }, data: { title } });
-    revalidatePath(`/tasks/${sub.card.column.boardId}/cards/${sub.cardId}`);
+    const item = await accessibleChecklistItem(subtaskId);
+    await changeChecklistItem(item, { title }, await checklistActor());
   });
 }
 
 export async function deleteSubtaskAction(formData: FormData) {
   return safeAction(async () => {
-    const subtaskId = String(formData.get("subtaskId") ?? "");
-    const sub = await prisma.taskSubtask.findUnique({
-      where: { id: subtaskId },
-      select: { cardId: true, card: { select: { column: { select: { boardId: true } } } } },
-    });
-    if (!sub) throw new ActionError("notFound");
-    await loadBoardAccess(sub.card.column.boardId);
-    await prisma.taskSubtask.delete({ where: { id: subtaskId } });
-    revalidatePath(`/tasks/${sub.card.column.boardId}/cards/${sub.cardId}`);
+    const item = await accessibleChecklistItem(String(formData.get("subtaskId") ?? ""));
+    await deleteChecklistItem(item, await checklistActor());
   });
 }
 
@@ -1007,8 +969,8 @@ export async function deleteSubtaskAction(formData: FormData) {
 
 const tagCreateSchema = z.object({
   boardId: z.string().min(1),
-  name: z.string().trim().min(1).max(40),
-  color: z.string().regex(/^#?[0-9a-fA-F]{6}$/),
+  name: tagNameSchema,
+  color: tagColorSchema,
 });
 
 export async function createBoardTagAction(formData: FormData) {
@@ -1020,23 +982,7 @@ export async function createBoardTagAction(formData: FormData) {
     });
     const access = await loadBoardAccess(data.boardId);
     if (!canManageBoard(access)) throw new ActionError("forbidden");
-    const last = await prisma.boardTag.findFirst({
-      where: { boardId: data.boardId },
-      orderBy: { position: "desc" },
-      select: { position: true },
-    });
-    const color = data.color.startsWith("#") ? data.color : `#${data.color}`;
-    await prisma.boardTag.create({
-      data: {
-        boardId: data.boardId,
-        name: data.name,
-        color,
-        position: (last?.position ?? -1) + 1,
-      },
-    });
-    revalidatePath(`/tasks/${data.boardId}/settings`);
-    revalidatePath(`/tasks/${data.boardId}`);
-    publishBoard(data.boardId);
+    await createBoardTag(data.boardId, data.name, data.color);
   });
 }
 

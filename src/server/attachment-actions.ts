@@ -1,13 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db-local";
 import { ActionError } from "@/lib/action-result";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import { safeAction } from "@/server/safe-action";
-import { logActivity } from "@/server/activity";
-import { publishBoard } from "@/lib/realtime";
-import { removeAttachmentFiles } from "@/server/attachment-storage";
+import { removeCardAttachment } from "@/server/attachment-files";
 
 // Uploads go through the route handler in src/app/api/attachments (server
 // action bodies are capped at 2 MB); deleting is a plain action.
@@ -30,22 +27,6 @@ export async function deleteAttachmentAction(formData: FormData) {
     const boardId = attachment.card.column.boardId;
     const access = await loadBoardAccess(boardId);
     if (attachment.uploaderId !== access.userId && !canManageBoard(access)) throw new ActionError("forbidden");
-    await prisma.$transaction(async (tx) => {
-      await tx.cardAttachment.delete({ where: { id: attachmentId } });
-      await logActivity(
-        {
-          cardId: attachment.cardId,
-          boardId,
-          actorId: access.userId,
-          type: "attachmentRemoved",
-          data: { name: attachment.fileName },
-        },
-        tx
-      );
-    });
-    await removeAttachmentFiles([attachment.storageKey]);
-    revalidatePath(`/tasks/${boardId}`);
-    revalidatePath(`/tasks/${boardId}/cards/${attachment.cardId}`);
-    publishBoard(boardId);
+    await removeCardAttachment({ id: attachmentId, ...attachment }, boardId, access.userId);
   });
 }
