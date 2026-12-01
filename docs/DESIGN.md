@@ -129,19 +129,18 @@ The card is the one place where the design spends its boldness. Everything else 
 ```
  |                                        |
  |  Responsive navigation                 |   title: text-base, 500, up to 3 lines
- |  Frontend  Design                      |   tags: sentence-case chips
+ |  (==) [flag High]  Frontend  Design    |   cover swatch, priority pill, tag chips
  |  [clock] in 2 days   [list] 3/4  [chat] 2       (MN)(TW) |
  |                                        |
- ^
- priority notch: a 3px left edge, only for High (amber) and Critical (vermilion)
 ```
 
-- **Priority** is a notch on the left edge, shown only for High and Critical. Low and Normal show nothing.
+- **Edges** stay neutral: the card has its normal 1px border, with no colored notch or band.
+- **Priority** is a pill beside the tags, shown only for High (amber) and Critical (vermilion), with a flag icon and the priority name, so color is never the only signal. Low and Normal show nothing: a Normal badge on every card carries no signal.
 - **Deadline** is relative ("Tomorrow", "in 3 days", "2 days late") with the absolute date in a tooltip. Late is vermilion with a clock icon; due within 48 hours is amber.
 - **Blocked** cards show a "Blocked" chip with a lock icon, not a lone "!".
 - **Meta** uses icons with numbers (subtasks 3/4, comments 2), never abbreviations like "2c".
 - **Assignees** are an avatar stack with a 2px ring in the surface color so overlapping avatars stay distinct; more than three collapses to "+2".
-- **Cover color** is a 4px band across the top.
+- **Cover color** is a small swatch pill (24 x 8px, fully rounded) at the start of the tag row, with a faint inset ring so light colors still show on the card in both themes. It is decoration the card's owner picked, not a status, so it has no text and is hidden from screen readers.
 
 ## 5. Components
 

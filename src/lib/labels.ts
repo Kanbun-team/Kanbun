@@ -31,6 +31,21 @@ export function priorityClass(p: string): string {
   }
 }
 
+/**
+ * Classes for the priority pill on a card face, or null when the priority
+ * carries no signal (Low and Normal show nothing, DESIGN.md 4.1).
+ */
+export function priorityBadgeClass(p: string): string | null {
+  switch (p) {
+    case "high":
+      return "bg-warning/10 text-warning";
+    case "critical":
+      return "bg-danger/10 text-danger";
+    default:
+      return null;
+  }
+}
+
 export const ROLES = ["member", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 

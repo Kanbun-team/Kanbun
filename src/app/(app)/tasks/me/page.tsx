@@ -221,10 +221,7 @@ export default async function MyWorkPage() {
                     <a
                       href={`/tasks/${item.boardId}/cards/${item.card.id}`}
                       data-card-id={item.card.id}
-                      className={cn(
-                        "relative flex-1 flex flex-col overflow-hidden rounded-card bg-raised border border-line shadow-card px-3 pt-2.5 pb-2.5 hover:border-line-strong transition-colors duration-[120ms]",
-                        item.card.coverColor && "pt-3.5"
-                      )}
+                      className="relative flex-1 flex flex-col overflow-hidden rounded-card bg-raised border border-line shadow-card px-3 pt-2.5 pb-2.5 hover:border-line-strong transition-colors duration-[120ms]"
                     >
                       <span className="flex-1">
                         <CardFace card={item.card} locale={locale} />

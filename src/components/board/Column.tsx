@@ -445,7 +445,7 @@ const CardBody = memo(function CardBody({
             activateMenu();
             setMenuOpen(true);
           }}
-          className={cn(faceClass, "touch-manipulation", card.coverColor && "pt-3.5")}
+          className={cn(faceClass, "touch-manipulation")}
         >
           <CardFace card={card} locale={locale} />
         </Link>

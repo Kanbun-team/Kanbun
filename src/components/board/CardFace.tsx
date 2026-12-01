@@ -1,33 +1,49 @@
 "use client";
 
-import { Clock, Hourglass, Lock, ListChecks, MessageSquare, Paperclip } from "lucide-react";
+import { Clock, Flag, Hourglass, Lock, ListChecks, MessageSquare, Paperclip } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import TagChip from "@/components/ui/TagChip";
 import { cn } from "@/lib/utils";
 import { formatDate, t, tn, type Locale } from "@/lib/i18n";
-import { priorityLabel } from "@/lib/labels";
+import { priorityBadgeClass, priorityLabel } from "@/lib/labels";
 import { relativeDeadline } from "@/lib/deadline";
 import type { CardDTO } from "./types";
 
-// The card face (DESIGN.md 4.1). Quiet by default: priority shows only for
-// High and Critical (a notch on the left edge), deadlines are relative and
-// turn amber when due within a day and vermilion when late.
+// The card face (DESIGN.md 4.1). Quiet by default: no colored edges; priority
+// shows only for High and Critical (a pill beside the tags), the cover color
+// is a small swatch pill, and deadlines are relative and turn amber when due
+// within a day and vermilion when late.
 export default function CardFace({ card, locale }: { card: CardDTO; locale: Locale }) {
   const deadline = card.deadline ? relativeDeadline(card.deadline, locale) : null;
-  const notch = card.priority === "critical" ? "bg-danger" : card.priority === "high" ? "bg-warning" : null;
+  const priority = priorityBadgeClass(card.priority);
   const extra = card.assignees.length - 3;
   const stale = card.staleDays !== undefined ? tn("cardStaleA11y", card.staleDays, locale) : null;
 
   return (
     <>
-      {notch && <span aria-hidden className={cn("absolute left-0 top-0 bottom-0 w-[3px]", notch)} />}
-      {card.coverColor && (
-        <span aria-hidden className="absolute left-0 right-0 top-0 h-1" style={{ background: card.coverColor }} />
-      )}
       <span className="block text-base font-medium leading-snug line-clamp-3 break-words pr-6">{card.title}</span>
-      {notch && <span className="sr-only">, {t("cardPriorityA11y", locale).replace("{priority}", priorityLabel(card.priority, locale))}</span>}
-      {card.tags.length > 0 && (
-        <span className="flex flex-wrap gap-1 mt-2">
+      {(priority || card.coverColor || card.tags.length > 0) && (
+        <span className="flex flex-wrap items-center gap-1 mt-2">
+          {card.coverColor && (
+            // Decoration the owner picked, like the old top band: no meaning to
+            // announce. The ring keeps light colors visible on the card surface.
+            <span
+              aria-hidden
+              data-cover
+              className="inline-block h-2 w-6 rounded-full ring-1 ring-inset ring-ink/15"
+              style={{ background: card.coverColor }}
+            />
+          )}
+          {priority && (
+            <span
+              data-priority={card.priority}
+              className={cn("inline-flex items-center gap-1 rounded-control px-1.5 py-px text-xs font-medium", priority)}
+            >
+              <Flag size={12} aria-hidden />
+              <span aria-hidden>{priorityLabel(card.priority, locale)}</span>
+              <span className="sr-only">, {t("cardPriorityA11y", locale).replace("{priority}", priorityLabel(card.priority, locale))}</span>
+            </span>
+          )}
           {card.tags.map((tag) => (
             <TagChip key={tag.id} name={tag.name} color={tag.color} />
           ))}
