@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
+Phase 7 of the [roadmap](docs/ROADMAP.md): Reach. Command palette card actions, card archive, scheduled backups, REST API coverage, the project website, and calmer cards.
+
 ### Added
 
 - Project website for https://kanbun.io in `website/`: a static Astro site with a landing page, a pricing page (community edition free under the AGPL, enterprise license and managed hosting on request) and the repository's docs, rendered from the Markdown files at build time. Live at https://kanbun.io (Cloudflare Workers Static Assets, `www` redirects to the apex) and set as the repository homepage; `website/README.md` has the deploy steps. A new `Website` CI job type-checks and builds it. The app itself is unchanged.
@@ -381,7 +385,8 @@ Phase 1 of the [roadmap](docs/ROADMAP.md): foundations and trust.
 - Dual licensing: AGPL-3.0 with commercial option, CLA in place.
 - Resilient session handling: stale/invalid JWT cookies are cleared via `/api/auth/clear` instead of crashing.
 
-[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.1.0...v1.2.0
