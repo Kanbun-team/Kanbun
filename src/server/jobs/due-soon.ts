@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db-local";
 import { isDueSoon, type Candidate } from "@/lib/notification-prefs";
 import { dispatchNotifications } from "@/lib/notifications";
 import { cardWatcherIds } from "@/server/watchers";
+import { emitChatEvent } from "@/server/chat-notifications";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -59,6 +60,7 @@ export async function runDueSoon(now: Date = new Date()): Promise<number> {
       create: { cardId: card.id, deadline, sentAt: now },
     });
     await dispatchNotifications({ cardId: card.id, cardTitle: card.title, boardId, actorId: null, actorName: null }, candidates);
+    emitChatEvent(boardId, "card.due_soon", { cardId: card.id });
     sent++;
   }
   return sent;

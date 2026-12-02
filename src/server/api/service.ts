@@ -16,6 +16,7 @@ import { notifyComment, notifyMoved, notifyNewCards, watchCard } from "@/server/
 import { trashCard, trashColumn } from "@/server/trash";
 import { archiveCard, unarchiveCard } from "@/server/card-archive";
 import { changedFields, emitBoardEvent, emitColumnCardsDeleted } from "@/server/webhooks";
+import { emitChatEvent } from "@/server/chat-notifications";
 import { ApiError, notFound, type ApiContext, type PageParams } from "./http";
 import { CommentKeyError, createCommentOnce, parseClientKey } from "@/server/comments";
 import { publishRuleRuns, runEnterColumnRules, type RuleRun } from "@/server/automations";
@@ -470,6 +471,7 @@ export async function updateCard(ctx: ApiContext, cardId: string, body: unknown)
   const changes = changedFields(activity);
   if (moving && !toColumn && data.position !== card.position) changes.push("position");
   if (changes.length) emitBoardEvent(boardId, "card.updated", { cardId, actorId: userId, extra: { changes } });
+  if (addUsers.length) emitChatEvent(boardId, "card.assigned", { cardId, actorId: userId, assigneeIds: addUsers });
   if (toColumn) {
     emitBoardEvent(boardId, "card.moved", {
       cardId,

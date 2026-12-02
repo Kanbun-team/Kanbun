@@ -15,6 +15,7 @@ import { logActivity, type ActivityEntry } from "@/server/activity";
 import { notifyComment, notifyMoved, notifyNewCards, watchCard } from "@/server/watchers";
 import { getLocale } from "@/lib/get-locale";
 import { changedFields, emitBoardEvent, emitColumnCardsDeleted } from "@/server/webhooks";
+import { emitChatEvent } from "@/server/chat-notifications";
 import { BOARD_TEMPLATE_IDS, boardTemplateContent } from "@/lib/board-templates";
 import { audit } from "@/server/audit";
 import { CommentKeyError, createCommentOnce, parseClientKey } from "@/server/comments";
@@ -899,6 +900,7 @@ export async function toggleAssigneeAction(formData: FormData) {
     revalidatePath(`/tasks/${card.column.boardId}/cards/${data.cardId}`);
     publishBoard(card.column.boardId);
     emitBoardEvent(card.column.boardId, "card.updated", { cardId: data.cardId, actorId: user.id, extra: { changes: ["assignees"] } });
+    if (!existing) emitChatEvent(card.column.boardId, "card.assigned", { cardId: data.cardId, actorId: user.id, assigneeIds: [data.userId] });
   });
 }
 

@@ -130,6 +130,19 @@ interface BoardSnapshot {
     createdById: string | null;
     createdAt: string;
   }[];
+  /** Added in v1.6. The URL stays encrypted; delivery history is not kept. */
+  chatWebhooks?: {
+    id: string;
+    provider: string;
+    name: string;
+    urlEnc: string;
+    urlHint: string;
+    events: string;
+    locale: string;
+    active: boolean;
+    createdById: string | null;
+    createdAt: string;
+  }[];
   /** Added in v1.4. The record of past rule runs is not part of it. */
   automations?: {
     id: string;
@@ -360,6 +373,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         cardTemplates: true,
         cardRecurrences: true,
         webhooks: true,
+        chatWebhooks: true,
         automationRules: true,
         columns: {
           orderBy: { position: "asc" },
@@ -429,6 +443,18 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         active: w.active,
         createdById: w.createdById,
         createdAt: w.createdAt.toISOString(),
+      })),
+      chatWebhooks: board.chatWebhooks.map((c) => ({
+        id: c.id,
+        provider: c.provider,
+        name: c.name,
+        urlEnc: c.urlEnc,
+        urlHint: c.urlHint,
+        events: c.events,
+        locale: c.locale,
+        active: c.active,
+        createdById: c.createdById,
+        createdAt: c.createdAt.toISOString(),
       })),
       automations: board.automationRules.map((r) => ({
         id: r.id,
@@ -649,6 +675,31 @@ async function restoreWebhooks(tx: Tx, b: BoardSnapshot) {
   }
 }
 
+async function restoreChatWebhooks(tx: Tx, b: BoardSnapshot) {
+  const targets = b.chatWebhooks ?? [];
+  const users = await existingIds(
+    targets.map((c) => c.createdById),
+    (ids) => tx.user.findMany({ where: { id: { in: ids } }, select: { id: true } })
+  );
+  for (const c of targets) {
+    await tx.chatWebhook.create({
+      data: {
+        id: c.id,
+        boardId: b.id,
+        provider: c.provider,
+        name: c.name,
+        urlEnc: c.urlEnc,
+        urlHint: c.urlHint,
+        events: c.events,
+        locale: c.locale,
+        active: c.active,
+        createdById: c.createdById && users.has(c.createdById) ? c.createdById : null,
+        createdAt: new Date(c.createdAt),
+      },
+    });
+  }
+}
+
 async function restoreAutomations(tx: Tx, b: BoardSnapshot) {
   const rules = b.automations ?? [];
   const users = await existingIds(
@@ -759,6 +810,7 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
       await restoreCards(tx, b.columns.flatMap((c) => c.cards), (card) => card.columnId);
       await restoreTemplates(tx, b);
       await restoreWebhooks(tx, b);
+      await restoreChatWebhooks(tx, b);
       await restoreAutomations(tx, b);
     }
     await tx.trashItem.delete({ where: { id: item.id } });
