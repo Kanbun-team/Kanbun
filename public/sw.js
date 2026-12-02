@@ -35,9 +35,9 @@ const PAGE_FRESH_MS = 60_000;
 /**
  * Pages that are never stored: they belong to no user, or hold secrets
  * (settings can show a pending two-factor secret, admin pages the user list
- * and the audit log).
+ * and the audit log, a share link's URL is its credential).
  */
-const UNCACHED_PAGES = [/^\/login/, /^\/setup/, /^\/offline/, /^\/api\//, /^\/settings/, /^\/admin/];
+const UNCACHED_PAGES = [/^\/login/, /^\/setup/, /^\/offline/, /^\/api\//, /^\/settings/, /^\/admin/, /^\/share\//];
 
 let currentUser; // undefined: not read yet, null: nobody signed in
 // User changes run one after another, and readers wait for them, so a page
