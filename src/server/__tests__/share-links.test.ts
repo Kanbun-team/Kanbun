@@ -229,7 +229,8 @@ describe("what the share view contains", () => {
       commentsCount: 0,
     });
     expect(landing.tags.map((tg) => tg.name)).toEqual(["Frontend"]);
-    expect(landing.assignees.map((a) => a.displayName)).toEqual(["Olga Owner", "Team member"]);
+    // Assignees come back in user id order; the users are created in parallel.
+    expect(landing.assignees.map((a) => a.displayName).sort()).toEqual(["Olga Owner", "Team member"]);
     const json = JSON.stringify(board);
     for (const secret of ["@example.com", "olga", "mike", "avatars.example.com", owner.id, member.id, "Secret ops card", "Old card"]) {
       expect(json).not.toContain(secret);
@@ -239,11 +240,12 @@ describe("what the share view contains", () => {
   it("shows one card read only, without comments, emails or cards from other boards", async () => {
     const { card, archived, elsewhere } = await seedCard();
     const shared = await loadSharedCard(web, card, "Team member");
+    expect(shared?.assignees).toHaveLength(2);
     expect(shared).toMatchObject({
       title: "Landing page",
       columnName: "To do",
       priority: "critical",
-      assignees: ["Olga Owner", "Team member"],
+      assignees: expect.arrayContaining(["Olga Owner", "Team member"]),
       checklist: [
         { title: "Copy", done: true, dueDate: null },
         { title: "Images", done: false, dueDate: null },
