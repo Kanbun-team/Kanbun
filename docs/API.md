@@ -323,6 +323,10 @@ The read-only iCal feeds (`/api/calendar/<token>.ics`) are not part of this API 
 
 Read-only share links (`/share/<token>`) are pages, not part of this API, and their tokens can not call it. They are turned on, replaced and turned off in the app (**Share link** in the board header), not through the API. See [SHARING.md](SHARING.md).
 
+## Chat notifications
+
+Posting to Slack, Discord or Mattermost does not need a relay: board owners add the channel's incoming webhook in board settings, section **Chat notifications**, and Kanbun posts readable messages in that service's own format. They are managed in the app only, not through this API; their URLs are stored encrypted and never returned. See [CHAT_NOTIFICATIONS.md](CHAT_NOTIFICATIONS.md).
+
 ## Webhooks
 
 Board owners and admins add webhooks in the board's **Settings**, section **Webhooks**: a payload URL and the events to send. Kanbun shows the signing secret once, when the webhook is added.
@@ -402,4 +406,4 @@ app.listen(3000);
 
 Webhook URLs must be `http` or `https`, without user name or password. By default Kanbun refuses to deliver to loopback, private, link-local (including cloud metadata at `169.254.169.254`), carrier-grade NAT, multicast and other reserved addresses, for IPv4 and IPv6. Host names are resolved at delivery time and every address is checked inside the connection, so DNS tricks can not slip past the check.
 
-To post to receivers on your own network (a self-hosted automation server, for example), set `WEBHOOK_ALLOW_PRIVATE=1` in the environment. Only do this if you trust every board owner on the instance, since they could then make the server send requests to internal services.
+The same rules apply to [chat notifications](CHAT_NOTIFICATIONS.md). To post to receivers on your own network (a self-hosted automation server or Mattermost, for example), set `WEBHOOK_ALLOW_PRIVATE=1` in the environment. Only do this if you trust every board owner on the instance, since they could then make the server send requests to internal services.

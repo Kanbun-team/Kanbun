@@ -9,6 +9,8 @@ import { buttonClass } from "@/components/ui/button";
 import TagChip from "@/components/ui/TagChip";
 import TemplateSettings from "@/components/board/TemplateSettings";
 import WebhookSettings from "@/components/board/WebhookSettings";
+import ChatNotificationSettings from "@/components/board/ChatNotificationSettings";
+import { CHAT_EVENTS, CHAT_FAILURE_LIMIT, CHAT_HISTORY, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, parseChatEvents } from "@/lib/chat-notifications";
 import AutomationSettings from "@/components/board/AutomationSettings";
 import { isAutomationTrigger, parseActions } from "@/lib/automations";
 import { WEBHOOK_EVENTS, WEBHOOK_FAILURE_LIMIT, WEBHOOK_HISTORY, parseEvents } from "@/lib/webhooks";
@@ -33,6 +35,41 @@ import { updateAutoArchiveAction } from "@/server/archive-actions";
 import { AUTO_ARCHIVE_MAX_DAYS, AUTO_ARCHIVE_MIN_DAYS } from "@/lib/card-archive";
 
 export const dynamic = "force-dynamic";
+
+const deliverySelect = {
+  id: true,
+  event: true,
+  status: true,
+  success: true,
+  statusCode: true,
+  durationMs: true,
+  error: true,
+  attempts: true,
+  createdAt: true,
+} as const;
+
+type DeliverySelected = {
+  id: string;
+  event: string;
+  status: string;
+  success: boolean;
+  statusCode: number | null;
+  durationMs: number | null;
+  error: string | null;
+  attempts: number;
+  createdAt: Date;
+};
+
+const deliveryRow = (d: DeliverySelected) => ({
+  id: d.id,
+  event: d.event,
+  status: d.status === "pending" ? ("pending" as const) : d.success ? ("success" as const) : ("failed" as const),
+  statusCode: d.statusCode,
+  durationMs: d.durationMs,
+  error: d.error,
+  attempts: d.attempts,
+  createdAt: d.createdAt.toISOString(),
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -71,26 +108,26 @@ export default async function BoardSettingsPage({
         include: { template: { select: { name: true } }, column: { select: { name: true } } },
       },
       automationRules: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+      // Never the URL (`urlEnc`): only its hint leaves the server.
+      chatWebhooks: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          provider: true,
+          name: true,
+          urlHint: true,
+          events: true,
+          active: true,
+          failureCount: true,
+          deliveries: { orderBy: { createdAt: "desc" }, take: CHAT_HISTORY * 2, select: deliverySelect },
+        },
+      },
       webhooks: {
         orderBy: { createdAt: "asc" },
         include: {
           // Pending deliveries and the finished history (pruned to
           // WEBHOOK_HISTORY); capped in case a receiver is down for long.
-          deliveries: {
-            orderBy: { createdAt: "desc" },
-            take: WEBHOOK_HISTORY * 2,
-            select: {
-              id: true,
-              event: true,
-              status: true,
-              success: true,
-              statusCode: true,
-              durationMs: true,
-              error: true,
-              attempts: true,
-              createdAt: true,
-            },
-          },
+          deliveries: { orderBy: { createdAt: "desc" }, take: WEBHOOK_HISTORY * 2, select: deliverySelect },
         },
       },
     },
@@ -304,6 +341,25 @@ export default async function BoardSettingsPage({
         locale={locale}
       />
 
+      <ChatNotificationSettings
+        boardId={board.id}
+        providers={[...CHAT_PROVIDERS]}
+        events={[...CHAT_EVENTS]}
+        max={MAX_CHAT_WEBHOOKS_PER_BOARD}
+        failureLimit={CHAT_FAILURE_LIMIT}
+        locale={locale}
+        targets={board.chatWebhooks.map((c) => ({
+          id: c.id,
+          provider: c.provider,
+          name: c.name,
+          urlHint: c.urlHint,
+          events: parseChatEvents(c.events),
+          active: c.active,
+          failureCount: c.failureCount,
+          deliveries: c.deliveries.map(deliveryRow),
+        }))}
+      />
+
       <WebhookSettings
         boardId={board.id}
         events={[...WEBHOOK_EVENTS]}
@@ -315,16 +371,7 @@ export default async function BoardSettingsPage({
           events: parseEvents(w.events),
           active: w.active,
           failureCount: w.failureCount,
-          deliveries: w.deliveries.map((d) => ({
-            id: d.id,
-            event: d.event,
-            status: d.status === "pending" ? "pending" : d.success ? "success" : "failed",
-            statusCode: d.statusCode,
-            durationMs: d.durationMs,
-            error: d.error,
-            attempts: d.attempts,
-            createdAt: d.createdAt.toISOString(),
-          })),
+          deliveries: w.deliveries.map(deliveryRow),
         }))}
       />
       <section className={`${card} space-y-4`} aria-labelledby="transfer-title">

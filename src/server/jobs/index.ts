@@ -31,14 +31,14 @@ const JOBS: Job[] = [
     },
   },
   {
-    // Webhook outbox: deliveries left pending by a restart, a crash or
-    // another instance. New deliveries and retries are sent at once by the
+    // Webhook and chat notification outboxes: deliveries left pending by a
+    // restart, a crash or another instance. New deliveries and retries are sent at once by the
     // process that queued them; this is the safety net.
     name: "webhooks",
     everyMs: 15_000,
     run: async () => {
-      const { runWebhookQueue } = await import("../webhooks");
-      await runWebhookQueue();
+      const [{ runWebhookQueue }, { runChatQueue }] = await Promise.all([import("../webhooks"), import("../chat-notifications")]);
+      await Promise.all([runWebhookQueue(), runChatQueue()]);
     },
   },
   {

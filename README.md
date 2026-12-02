@@ -24,6 +24,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Boards, columns and cards with drag and drop that works with a mouse, on touch screens (long-press) and with the keyboard (Space, arrows), with screen-reader announcements. Every card also has a "Move to" action.
 - Search everything with Cmd/Ctrl+K: boards, card titles, descriptions and comments (SQLite FTS5 or PostgreSQL full-text search), plus quick commands.
 - Board, list and calendar views, saved filters shared with the board, and a "My tasks" page grouped into overdue, today, upcoming and done this week.
+- Chat notifications: post new cards, moves, assignments, comments and approaching deadlines to a Slack, Discord or Mattermost channel through its incoming webhook, per board, with a test button and a delivery log. The webhook URL is stored encrypted. See [docs/CHAT_NOTIFICATIONS.md](docs/CHAT_NOTIFICATIONS.md).
 - Read-only share links: show a board and its cards to a client, a stakeholder or a TV on the wall, without an account, behind a secret link you can replace, let expire or turn off. No edits, comments or email addresses. See [docs/SHARING.md](docs/SHARING.md).
 - Calendar feeds (iCal) for Apple Calendar, Google Calendar and Outlook: your assigned cards with a deadline across your boards, or every deadline on one board, behind a private address you can replace or turn off. Read only. See [docs/CALENDAR.md](docs/CALENDAR.md).
 - Swimlanes: group the board into rows by assignee, priority or tag (`?group=` in the URL). Drag a card, or move it with the keyboard (Shift+Up/Down while moving), into another lane to change its assignee, priority or tag. A card with several assignees or tags is moved from the first lane it belongs to and shows a read-only copy in the others. WIP limits still count the whole column.
@@ -194,7 +195,7 @@ You will be prompted for username, display name, and password. The script create
 - `TZ` - time zone for repeating card schedules, e.g. `Europe/Warsaw` (the server clock otherwise)
 - `API_RATE_LIMIT` - optional, REST API requests per token per minute, default `120`
 - `TRUSTED_PROXIES` - number of reverse proxies in front of Kanbun that append to `X-Forwarded-For`, default `1`. The client address for rate limits and the audit log is read that many entries from the right, so clients can not choose it. Set `2` behind a CDN plus nginx, for example. See [SECURITY.md](SECURITY.md)
-- `WEBHOOK_ALLOW_PRIVATE` - set to `1` to let webhooks post to private, loopback and link-local addresses (for receivers on your own network). Off by default, so a board owner can not make the server call internal services.
+- `WEBHOOK_ALLOW_PRIVATE` - set to `1` to let webhooks and chat notifications post to private, loopback and link-local addresses (for receivers on your own network). Off by default, so a board owner can not make the server call internal services.
 - `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` - optional single sign-on with an OpenID Connect provider (Authentik, Keycloak, Google Workspace, ...). Further options: `OIDC_SCOPES`, `OIDC_ALLOW_SIGNUP`, `OIDC_ADMIN_GROUP`, `OIDC_MATCH_USERNAME`, `OIDC_MATCH_EMAIL`, `OIDC_DISABLE_PASSWORD`. See [docs/SSO.md](docs/SSO.md).
 
 ### Attachments in S3

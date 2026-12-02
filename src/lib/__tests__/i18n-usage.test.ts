@@ -12,7 +12,7 @@ import en from "@/locales/en.json";
 const DYNAMIC_PREFIXES = [
   "error_", // UiProvider errorMessage(): `error_${code}` for every ActionError code
   "importError_", // transfer/import-errors.ts: `importError_${failure.error}`
-  "webhookEvent_", // WebhookSettings eventLabel(): `webhookEvent_${event}`
+  "webhookEvent_", // DeliveryLog eventLabel(): `webhookEvent_${event}` (webhook and chat events)
   "audit_", // lib/audit-labels.ts: `audit_${action}`
   "auditTarget_", // lib/audit-labels.ts: `auditTarget_${type}`
 ];

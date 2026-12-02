@@ -61,6 +61,7 @@ model User {
   cardRecurrences   CardRecurrence[]     @relation("CardRecurrenceCreator")
   apiTokens         ApiToken[]
   webhooks          Webhook[]            @relation("WebhookCreator")
+  chatWebhooks      ChatWebhook[]        @relation("ChatWebhookCreator")
   identities        UserIdentity[]
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
@@ -126,6 +127,7 @@ model Board {
   cardTemplates CardTemplate[]
   cardRecurrences CardRecurrence[]
   webhooks Webhook[]
+  chatWebhooks ChatWebhook[]
   automationRules AutomationRule[]
   calendarFeeds CalendarFeed[]
   shareLink BoardShareLink?
@@ -622,6 +624,62 @@ model WebhookDelivery {
   webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
 
   @@index([webhookId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+// Chat notifications of a board (Slack, Discord or Mattermost incoming
+// webhooks), managed by its owners. The webhook URL is a credential: it is
+// stored encrypted (`urlEnc`, src/lib/secret-box.ts) and only `urlHint` (host
+// and last characters) is ever shown again. `events` is a JSON array of chat
+// event names (see src/lib/chat-notifications.ts); `locale` is the language
+// the messages are written in. Part of the board trash snapshot (its
+// deliveries are not).
+model ChatWebhook {
+  id              String    @id @default(cuid())
+  boardId         String
+  // slack | discord | mattermost
+  provider        String
+  name            String    @default("")
+  urlEnc          String
+  urlHint         String
+  events          String    @default("[]")
+  locale          String    @default("en")
+  active          Boolean   @default(true)
+  createdById     String?
+  // HTTP status of the last delivery; 0 when no response came back.
+  lastStatus      Int?
+  lastDeliveredAt DateTime?
+  failureCount    Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  board      Board          @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdBy  User?          @relation("ChatWebhookCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries ChatDelivery[]
+
+  @@index([boardId])
+}
+
+// Chat notification deliveries: the outbox and the "Recent deliveries" list,
+// like WebhookDelivery. `payload` is the provider-formatted JSON message.
+model ChatDelivery {
+  id            String    @id @default(cuid())
+  chatWebhookId String
+  event         String
+  // pending | success | failed
+  status        String    @default("pending")
+  payload       String?
+  nextAttemptAt DateTime?
+  success       Boolean   @default(false)
+  statusCode    Int?
+  durationMs    Int?
+  error         String?
+  attempts      Int       @default(0)
+  createdAt     DateTime  @default(now())
+
+  chatWebhook ChatWebhook @relation(fields: [chatWebhookId], references: [id], onDelete: Cascade)
+
+  @@index([chatWebhookId, createdAt])
   @@index([status, nextAttemptAt])
 }
 

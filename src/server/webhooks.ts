@@ -16,35 +16,30 @@
 //
 // SSRF: only http(s) URLs, and every address the host name resolves to must
 // be public, checked inside the connection's DNS lookup so the address that
-// was checked is the one connected to. WEBHOOK_ALLOW_PRIVATE=1 lifts the
-// address checks for setups that post to other services on the local network.
+// was checked is the one connected to (src/server/outbound-http.ts).
+// WEBHOOK_ALLOW_PRIVATE=1 lifts the address checks for setups that post to
+// other services on the local network.
 
-import http from "node:http";
-import https from "node:https";
-import dns from "node:dns";
 import { randomUUID } from "node:crypto";
-import type { LookupFunction } from "node:net";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db-local";
 import {
   TEST_EVENT,
   WEBHOOK_FAILURE_LIMIT,
   WEBHOOK_HISTORY,
-  allowPrivateTargets,
-  checkWebhookUrl,
-  isBlockedAddress,
   parseEvents,
   signPayload,
   type WebhookEvent,
 } from "@/lib/webhooks";
 import { cardInclude, cardJson, dateOnly, userRef, userRefSelect } from "@/server/api/serialize";
+import { isHopeless, postJson, type AttemptResult } from "@/server/outbound-http";
+import { emitChatEvent, isChatEvent } from "@/server/chat-notifications";
 
-const TIMEOUT_MS = 10_000;
 const MAX_ATTEMPTS = 3;
 /** Wait before the 2nd and 3rd attempt. */
 const BACKOFF_MS = [5_000, 30_000];
 const CONCURRENCY = 4;
-/** How long a claimed attempt stays reserved; well above TIMEOUT_MS. */
+/** How long a claimed attempt stays reserved; well above the 10-second request timeout. */
 const LEASE_MS = 60_000;
 /** Due deliveries read per round. */
 const BATCH = 20;
@@ -68,6 +63,9 @@ export interface EventInput {
  */
 export function emitBoardEvent(boardId: string, event: WebhookEvent, input: EventInput, db: PrismaClient = prisma): void {
   void queueBoardEvent(db, boardId, event, input).catch((err) => console.error("[webhooks] emit failed", event, err));
+  // The same change goes to the board's chat notifications, for the events
+  // they know (see src/lib/chat-notifications.ts).
+  if (isChatEvent(event)) emitChatEvent(boardId, event, input, db);
 }
 
 /**
@@ -327,9 +325,7 @@ async function attempt(db: PrismaClient, row: PendingRow): Promise<void> {
     deliveryId: row.id,
     body: row.payload,
   });
-  // Client errors other than timeouts and rate limits will not get better.
-  const hopeless = result.status !== null && result.status >= 400 && result.status < 500 && ![408, 429].includes(result.status);
-  if (result.ok || hopeless || tries >= max) {
+  if (result.ok || isHopeless(result.status) || tries >= max) {
     await finish(db, row, tries, result);
     return;
   }
@@ -398,82 +394,17 @@ async function finish(
 }
 
 // ---------------------------------------------------------------------------
-// HTTP
+// HTTP (the client and the SSRF guard live in src/server/outbound-http.ts)
 // ---------------------------------------------------------------------------
 
-export interface AttemptResult {
-  ok: boolean;
-  status: number | null;
-  durationMs: number;
-  error: string | null;
-}
-
-/** dns.lookup that refuses non-public addresses (unless allowed). */
-export function guardedLookup(allowPrivate: boolean): LookupFunction {
-  return (hostname, options, callback) => {
-    dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
-      if (err) return callback(err, "", 0);
-      const list = addresses as dns.LookupAddress[];
-      if (list.length === 0) return callback(new Error("No address found."), "", 0);
-      if (!allowPrivate && list.some((a) => isBlockedAddress(a.address))) {
-        const blocked = Object.assign(new Error("The host resolves to a private or reserved address."), {
-          code: "EBLOCKED",
-        });
-        return callback(blocked, "", 0);
-      }
-      if (options.all) (callback as unknown as (e: null, a: dns.LookupAddress[]) => void)(null, list);
-      else callback(null, list[0].address, list[0].family);
-    });
-  };
-}
+export { guardedLookup, type AttemptResult } from "@/server/outbound-http";
 
 export function send(rawUrl: string, secret: string, job: Job): Promise<AttemptResult> {
-  const started = Date.now();
-  const allowPrivate = allowPrivateTargets();
-  const check = checkWebhookUrl(rawUrl, allowPrivate);
-  if (!check.ok) {
-    return Promise.resolve({ ok: false, status: null, durationMs: 0, error: `URL not allowed (${check.reason}).` });
-  }
-  const url = check.url;
-  const client = url.protocol === "https:" ? https : http;
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const done = (r: Omit<AttemptResult, "durationMs">) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({ ...r, durationMs: Date.now() - started });
-    };
-    const req = client.request(
-      url,
-      {
-        method: "POST",
-        lookup: guardedLookup(allowPrivate),
-        headers: {
-          "Content-Type": "application/json",
-          "Content-Length": Buffer.byteLength(job.body),
-          "User-Agent": USER_AGENT,
-          "X-Kanbun-Event": job.event,
-          "X-Kanbun-Delivery": job.deliveryId,
-          "X-Kanbun-Signature": signPayload(secret, job.body),
-        },
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        // Redirects are not followed: the target could point anywhere.
-        res.resume();
-        res.on("end", () =>
-          done({ ok: status >= 200 && status < 300, status, error: status >= 200 && status < 300 ? null : `HTTP ${status}` })
-        );
-        res.on("error", (err) => done({ ok: false, status, error: err.message }));
-      }
-    );
-    const timer = setTimeout(() => {
-      req.destroy(new Error("Timed out after 10 seconds."));
-    }, TIMEOUT_MS);
-    req.on("error", (err) => done({ ok: false, status: null, error: err.message.slice(0, 300) }));
-    req.end(job.body);
+  return postJson(rawUrl, job.body, {
+    "User-Agent": USER_AGENT,
+    "X-Kanbun-Event": job.event,
+    "X-Kanbun-Delivery": job.deliveryId,
+    "X-Kanbun-Signature": signPayload(secret, job.body),
   });
 }
 

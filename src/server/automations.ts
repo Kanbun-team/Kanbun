@@ -552,8 +552,9 @@ export async function undoAutomationRun(
  */
 export async function publishRuleRuns(runs: RuleRun[], db: PrismaClient = prisma): Promise<void> {
   if (runs.length === 0) return;
-  const [{ emitBoardEvent }, { notify }, { notifyMoved }] = await Promise.all([
+  const [{ emitBoardEvent }, { emitChatEvent }, { notify }, { notifyMoved }] = await Promise.all([
     import("@/server/webhooks"),
+    import("@/server/chat-notifications"),
     import("@/lib/notifications"),
     import("@/server/watchers"),
   ]);
@@ -582,6 +583,9 @@ export async function publishRuleRuns(runs: RuleRun[], db: PrismaClient = prisma
         { cardId: run.cardId, actorId: run.actorId, extra: { changes: run.fields, automation } },
         db
       );
+    }
+    if (run.assigned.length) {
+      emitChatEvent(run.boardId, "card.assigned", { cardId: run.cardId, actorId: run.actorId, assigneeIds: run.assigned }, db);
     }
     for (const userId of run.assigned) {
       await notify({
