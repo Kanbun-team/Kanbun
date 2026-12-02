@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { loginAction, ssoLoginAction, type LoginState } from "@/server/auth-actions";
 import { t, type Locale } from "@/lib/i18n";
+import { allowOfflineData } from "@/lib/offline-store";
 
 const initial: LoginState = {};
 
@@ -50,6 +51,8 @@ export default function LoginForm({
   locale: Locale;
 }) {
   const [state, formAction] = useActionState(loginAction, initial);
+  // A logout in this tab paused offline storage; signing in again resumes it.
+  useEffect(() => allowOfflineData(), []);
   // Controlled, so the values survive the form reset after the first step.
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

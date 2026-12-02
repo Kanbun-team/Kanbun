@@ -99,9 +99,21 @@ async function readOutbox(userId: string): Promise<StoredOutbox> {
   };
 }
 
+/**
+ * The user who just logged out in this tab. Until the login page shows again,
+ * pages still mounted while the logout redirect runs must not switch the store
+ * back to them and write their data again after it was deleted.
+ */
+let signedOutUser: string | null = null;
+
+/** Called by the login page: the next sign-in may store offline data again. */
+export function allowOfflineData() {
+  signedOutUser = null;
+}
+
 /** Switches the store to this user, loading their outbox and deleting other users' data. */
 export function ensureUser(userId: string) {
-  if (state.userId === userId) return;
+  if (state.userId === userId || signedOutUser === userId) return;
   state = { ...EMPTY, userId };
   persisted.clear();
   prefetched.clear();
@@ -368,6 +380,7 @@ export async function flushOutbox(
  * The static asset cache holds no user data and is kept.
  */
 export async function clearOfflineData() {
+  signedOutUser = state.userId;
   state = { ...EMPTY };
   persisted.clear();
   prefetched.clear();
