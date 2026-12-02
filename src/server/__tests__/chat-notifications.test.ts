@@ -38,6 +38,7 @@ let server: Server;
 let port: number;
 let received: { path: string; headers: IncomingHttpHeaders; body: string }[] = [];
 let status = 200;
+let savedBaseUrl: string | undefined;
 
 type U = { id: string; username: string; role: string };
 let owner: U;
@@ -75,7 +76,9 @@ async function addTarget(provider: string, events: string[], extra: Partial<{ ac
 beforeAll(async () => {
   process.env.AUTH_SECRET = "chat-test-secret";
   process.env.WEBHOOK_ALLOW_PRIVATE = "1";
-  process.env.AUTH_URL = "https://kanbun.example.com/";
+  // appBaseUrl() reads NEXTAUTH_URL first (CI sets it).
+  savedBaseUrl = process.env.NEXTAUTH_URL;
+  process.env.NEXTAUTH_URL = "https://kanbun.example.com/";
   ({ db, cleanup } = createTestDb());
   holder.db = db;
   server = createServer((req, res) => {
@@ -98,7 +101,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   delete process.env.WEBHOOK_ALLOW_PRIVATE;
-  delete process.env.AUTH_URL;
+  if (savedBaseUrl === undefined) delete process.env.NEXTAUTH_URL;
+  else process.env.NEXTAUTH_URL = savedBaseUrl;
   await new Promise((resolve) => server.close(resolve));
   await cleanup();
 });
