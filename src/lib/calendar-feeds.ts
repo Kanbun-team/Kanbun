@@ -40,7 +40,7 @@ export function isFeedTokenFormat(value: string): boolean {
  */
 export function parseFeedToken(segment: string | null | undefined): string | null {
   if (!segment) return null;
-  let value = segment;
+  let value: string;
   try {
     value = decodeURIComponent(segment);
   } catch {
