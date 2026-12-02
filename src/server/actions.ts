@@ -206,11 +206,13 @@ export async function adminResetPasswordAction(formData: FormData) {
       where: { userId: target.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    // And its calendar feed URLs, which work without signing in.
+    const feeds = await prisma.calendarFeed.deleteMany({ where: { userId: target.id } });
     await audit({
       action: "user.passwordReset",
       actor: actorOf(me),
       target: { type: "user", id: target.id, name: target.username },
-      details: { tokensRevoked: revoked.count },
+      details: { tokensRevoked: revoked.count, calendarFeedsRevoked: feeds.count },
     });
     revalidatePath("/admin/users");
   });

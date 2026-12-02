@@ -50,6 +50,7 @@ export const LISTED = [
     description: "How to report a vulnerability, the security model and a hardening checklist for operators.",
   },
   { source: "docs/API.md", slug: "api", label: "REST API and webhooks", group: "Build on Kanbun" },
+  { source: "docs/CALENDAR.md", slug: "calendar", label: "Calendar feeds (iCal)", group: "Build on Kanbun" },
   { source: "docs/DESIGN.md", slug: "design", label: "Design standards", group: "Build on Kanbun" },
   {
     source: "docs/ROADMAP.md",

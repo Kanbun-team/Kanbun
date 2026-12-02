@@ -64,6 +64,7 @@ model User {
   identities        UserIdentity[]
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
+  calendarFeeds     CalendarFeed[]
 }
 
 // A single sign-on (OIDC) identity linked to a user: provider is the Auth.js
@@ -125,6 +126,7 @@ model Board {
   cardRecurrences CardRecurrence[]
   webhooks Webhook[]
   automationRules AutomationRule[]
+  calendarFeeds CalendarFeed[]
 }
 
 model BoardCategory {
@@ -665,4 +667,30 @@ model AutomationRun {
   createdAt DateTime  @default(now())
 
   @@index([cardId, createdAt])
+}
+
+// A read-only iCal subscription feed (src/server/calendar-feeds.ts): the
+// user's personal feed (boardId null: cards assigned to them, with a
+// deadline, on every board they can open) or one board's feed (every card
+// with a deadline on that board). Served at /api/calendar/<token>.ics without
+// a session; only the SHA-256 hash of the token is stored, and the token can
+// read nothing but this feed. Access is checked again on every request, as
+// the user. `feedKey` is "personal" or the board id, one feed per user and
+// key: regenerating replaces the hash (the old URL stops working), revoking
+// deletes the row. Not part of the board trash snapshot or the export.
+model CalendarFeed {
+  id         String    @id @default(cuid())
+  userId     String
+  boardId    String?
+  feedKey    String
+  tokenHash  String    @unique
+  prefix     String
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board Board? @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, feedKey])
+  @@index([boardId])
 }

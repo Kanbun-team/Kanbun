@@ -23,6 +23,8 @@ export type AuditAction =
   | "board.memberRole"
   | "token.create"
   | "token.revoke"
+  | "calendarFeed.create"
+  | "calendarFeed.revoke"
   | "webhook.create"
   | "webhook.delete"
   | "automation.create"

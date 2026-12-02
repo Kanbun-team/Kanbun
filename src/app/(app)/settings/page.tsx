@@ -16,6 +16,8 @@ import { TOKEN_EXPIRY_DAYS, tokenState } from "@/lib/api-tokens";
 import TwoFactorSettings from "./TwoFactorSettings";
 import ConnectedAccounts from "./ConnectedAccounts";
 import { titleMetadata } from "@/server/page-title";
+import CalendarFeedPanel from "@/components/CalendarFeedPanel";
+import { getFeedInfo } from "@/server/calendar-feeds";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +89,7 @@ export default async function SettingsPage({
     where: { userId: user.id, revokedAt: null },
     orderBy: { createdAt: "desc" },
   });
+  const calendarFeed = await getFeedInfo(user.id, null);
   return (
     <div className="space-y-6 max-w-2xl">
       <h1 className="text-xl font-semibold">{t("settingsTitle", locale)}</h1>
@@ -129,6 +132,24 @@ export default async function SettingsPage({
           digest: notif?.digestEnabled ?? false,
         }}
       />
+      <section aria-labelledby="calendar-feed-title" className="bg-surface border border-line rounded-panel p-4 space-y-3">
+        <h2 id="calendar-feed-title" className="text-md font-semibold">
+          {t("calendarFeedTitle", locale)}
+        </h2>
+        <CalendarFeedPanel
+          locale={locale}
+          boardId={null}
+          feed={
+            calendarFeed
+              ? {
+                  prefix: calendarFeed.prefix,
+                  createdAt: calendarFeed.createdAt.toISOString(),
+                  lastUsedAt: calendarFeed.lastUsedAt?.toISOString() ?? null,
+                }
+              : null
+          }
+        />
+      </section>
       <ApiTokenSettings
         locale={locale}
         expiryDays={[...TOKEN_EXPIRY_DAYS]}

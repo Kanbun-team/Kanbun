@@ -14,6 +14,8 @@ import BoardTitleKeeper from "@/components/board/BoardTitleKeeper";
 import { staleCardDays } from "@/server/flow";
 import { Archive, BarChart3 } from "lucide-react";
 import { LIVE_CARD } from "@/lib/card-archive";
+import BoardCalendarFeed from "@/components/board/BoardCalendarFeed";
+import { getFeedInfo } from "@/server/calendar-feeds";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +115,7 @@ export default async function BoardPage({
   });
   const subtasksDone = new Map(doneRows.map((r) => [r.cardId, r._count._all]));
   const stale = await stalePromise;
+  const calendarFeed = await getFeedInfo(access.userId, id);
   const archivedCount = await prisma.taskCard.count({ where: { column: { boardId: id }, archivedAt: { not: null } } });
 
   // One object per person and per tag, shared by every card that uses it, so
@@ -167,7 +170,7 @@ export default async function BoardPage({
             <p className="text-sm text-ink-muted">{board.description}</p>
           )}
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <BoardTitleKeeper boardPath={`/tasks/${board.id}`} title={`${board.name} · Kanbun`} />
           <BoardPresence boardId={board.id} currentUserId={access.userId} locale={locale} />
           {board.archived && (
@@ -176,6 +179,20 @@ export default async function BoardPage({
             </span>
           )}
           <WatchButton kind="board" id={board.id} watching={board.watchers.length > 0} />
+          <BoardCalendarFeed
+            boardId={board.id}
+            boardName={board.name}
+            locale={locale}
+            feed={
+              calendarFeed
+                ? {
+                    prefix: calendarFeed.prefix,
+                    createdAt: calendarFeed.createdAt.toISOString(),
+                    lastUsedAt: calendarFeed.lastUsedAt?.toISOString() ?? null,
+                  }
+                : null
+            }
+          />
           <Link
             href={`/tasks/${board.id}/insights`}
             className="inline-flex items-center gap-1.5 rounded-control px-3 py-1 hover:bg-ink/5"
