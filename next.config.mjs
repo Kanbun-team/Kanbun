@@ -22,6 +22,17 @@ const nextConfig = {
         ],
       },
       {
+        // Read-only share links (src/app/share/[token]): the URL is a
+        // credential, so it is kept out of search engines, Referer headers
+        // and shared caches.
+        source: "/share/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
         // Never serve the service worker from the HTTP cache, or updates
         // would reach users late.
         source: "/sw.js",

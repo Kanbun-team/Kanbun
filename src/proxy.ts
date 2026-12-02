@@ -4,7 +4,9 @@ import { buildCsp, createNonce } from "@/lib/csp";
 
 // /setup is the first-run wizard; it checks for itself whether it may run.
 // /offline is the service worker's fallback page (no user data).
-const PUBLIC_PATHS = ["/login", "/setup", "/api/auth", "/offline"];
+// /share/<token> is a board's read-only share link: the token in the path is
+// the credential (src/server/share-links.ts), so it needs no session.
+const PUBLIC_PATHS = ["/login", "/setup", "/api/auth", "/offline", "/share/"];
 
 /**
  * Passes the request on with a Content-Security-Policy carrying a fresh

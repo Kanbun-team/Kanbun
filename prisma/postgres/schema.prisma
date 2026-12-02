@@ -69,6 +69,7 @@ model User {
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
   calendarFeeds     CalendarFeed[]
+  shareLinks        BoardShareLink[]
 }
 
 // A single sign-on (OIDC) identity linked to a user: provider is the Auth.js
@@ -131,6 +132,7 @@ model Board {
   webhooks Webhook[]
   automationRules AutomationRule[]
   calendarFeeds CalendarFeed[]
+  shareLink BoardShareLink?
 }
 
 model BoardCategory {
@@ -697,4 +699,25 @@ model CalendarFeed {
 
   @@unique([userId, feedKey])
   @@index([boardId])
+}
+
+// A board's read-only share link (src/server/share-links.ts): anyone with the
+// URL /share/<token> sees the board and its cards without an account, read
+// only. One per board; board owners and admins turn it on, replace its token
+// ("New link") and turn it off. Only the SHA-256 hash of the token is stored;
+// a new token replaces the hash (the old URL stops working at once) and
+// turning the link off deletes the row. `expiresAt` null means no expiry.
+// Not part of the board trash snapshot or the export.
+model BoardShareLink {
+  id          String    @id @default(cuid())
+  boardId     String    @unique
+  tokenHash   String    @unique
+  prefix      String
+  createdById String?
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  board     Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 }

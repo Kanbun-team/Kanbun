@@ -20,7 +20,7 @@ interface Urls {
   webcal: string;
 }
 
-function CopyField({ label, value, locale, autoFocus }: { label: string; value: string; locale: Locale; autoFocus?: boolean }) {
+export function CopyField({ label, value, locale, autoFocus }: { label: string; value: string; locale: Locale; autoFocus?: boolean }) {
   const id = useId();
   const [copied, setCopied] = useState(false);
   async function copy() {

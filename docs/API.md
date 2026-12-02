@@ -319,6 +319,10 @@ The limiter is in memory, per process, like the rest of Kanbun's single-process 
 
 The read-only iCal feeds (`/api/calendar/<token>.ics`) are not part of this API and do not take an API token: each feed has its own token in its URL, which can read only that feed. Feed addresses are created, replaced and turned off in the app (Settings, and the board header), not through the API, the same as API tokens and webhook secrets. See [CALENDAR.md](CALENDAR.md).
 
+## Share links
+
+Read-only share links (`/share/<token>`) are pages, not part of this API, and their tokens can not call it. They are turned on, replaced and turned off in the app (**Share link** in the board header), not through the API. See [SHARING.md](SHARING.md).
+
 ## Webhooks
 
 Board owners and admins add webhooks in the board's **Settings**, section **Webhooks**: a payload URL and the events to send. Kanbun shows the signing secret once, when the webhook is added.

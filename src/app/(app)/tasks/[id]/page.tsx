@@ -16,6 +16,9 @@ import { Archive, BarChart3 } from "lucide-react";
 import { LIVE_CARD } from "@/lib/card-archive";
 import BoardCalendarFeed from "@/components/board/BoardCalendarFeed";
 import { getFeedInfo } from "@/server/calendar-feeds";
+import BoardShareLink from "@/components/board/BoardShareLink";
+import { getShareLinkInfo } from "@/server/share-links";
+import { isShareExpired } from "@/lib/share-links";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +119,7 @@ export default async function BoardPage({
   const subtasksDone = new Map(doneRows.map((r) => [r.cardId, r._count._all]));
   const stale = await stalePromise;
   const calendarFeed = await getFeedInfo(access.userId, id);
+  const shareLink = canManage ? await getShareLinkInfo(id) : null;
   const archivedCount = await prisma.taskCard.count({ where: { column: { boardId: id }, archivedAt: { not: null } } });
 
   // One object per person and per tag, shared by every card that uses it, so
@@ -193,6 +197,24 @@ export default async function BoardPage({
                 : null
             }
           />
+          {canManage && (
+            <BoardShareLink
+              boardId={board.id}
+              boardName={board.name}
+              locale={locale}
+              link={
+                shareLink
+                  ? {
+                      prefix: shareLink.prefix,
+                      createdAt: shareLink.createdAt.toISOString(),
+                      expiresAt: shareLink.expiresAt?.toISOString() ?? null,
+                      lastUsedAt: shareLink.lastUsedAt?.toISOString() ?? null,
+                      expired: isShareExpired(shareLink.expiresAt),
+                    }
+                  : null
+              }
+            />
+          )}
           <Link
             href={`/tasks/${board.id}/insights`}
             className="inline-flex items-center gap-1.5 rounded-control px-3 py-1 hover:bg-ink/5"
