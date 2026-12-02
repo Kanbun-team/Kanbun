@@ -25,6 +25,29 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // Unreleased (v1.6, Phase 8): the release commit sets the date.
+    date: "2026-12-02",
+    title: {
+      en: "Version 1.6", it: "Versione 1.6", pl: "Wersja 1.6", de: "Version 1.6", fr: "Version 1.6",
+      es: "Versión 1.6", pt: "Versão 1.6", nl: "Versie 1.6", cs: "Verze 1.6", uk: "Версія 1.6", vi: "Phiên bản 1.6",
+    },
+    items: [
+      {
+        en: "Calendar feeds: subscribe from Apple Calendar, Google Calendar or Outlook to your assigned cards with a deadline (Settings) or to every deadline on a board (Calendar feed in the board header). Read only, behind a private address you can replace or turn off at any time.",
+        it: "Feed del calendario: iscriviti da Apple Calendar, Google Calendar o Outlook alle card assegnate a te con una scadenza (Impostazioni) o a tutte le scadenze di una bacheca (Feed del calendario nell'intestazione della bacheca). Sola lettura, dietro un indirizzo privato che puoi sostituire o disattivare in ogni momento.",
+        pl: "Kanały kalendarza: subskrybuj w Apple Calendar, Google Calendar lub Outlooku przypisane do ciebie karty z terminem (Ustawienia) albo wszystkie terminy na tablicy (Kanał kalendarza w nagłówku tablicy). Tylko do odczytu, pod prywatnym adresem, który w każdej chwili możesz wymienić lub wyłączyć.",
+        de: "Kalender-Feeds: Abonniere in Apple Kalender, Google Kalender oder Outlook deine zugewiesenen Karten mit Frist (Einstellungen) oder alle Fristen eines Boards (Kalender-Feed im Board-Kopf). Nur lesbar, hinter einer privaten Adresse, die du jederzeit ersetzen oder ausschalten kannst.",
+        fr: "Flux de calendrier : abonne-toi depuis Apple Calendrier, Google Agenda ou Outlook aux cartes qui te sont assignées avec une échéance (Paramètres) ou à toutes les échéances d'un tableau (Flux de calendrier dans l'en-tête du tableau). En lecture seule, derrière une adresse privée que tu peux remplacer ou désactiver à tout moment.",
+        es: "Feeds de calendario: suscríbete desde Apple Calendar, Google Calendar u Outlook a tus tarjetas asignadas con fecha límite (Ajustes) o a todas las fechas límite de un tablero (Feed de calendario en la cabecera del tablero). Solo lectura, tras una dirección privada que puedes cambiar o desactivar cuando quieras.",
+        pt: "Feeds de calendário: assine no Apple Calendar, Google Agenda ou Outlook os cartões atribuídos a você com prazo (Configurações) ou todos os prazos de um quadro (Feed de calendário no cabeçalho do quadro). Somente leitura, atrás de um endereço privado que você pode trocar ou desativar quando quiser.",
+        nl: "Agendafeeds: abonneer je vanuit Apple Agenda, Google Agenda of Outlook op je toegewezen kaarten met een deadline (Instellingen) of op alle deadlines van een bord (Agendafeed in de kop van het bord). Alleen-lezen, achter een privé-adres dat je altijd kunt vervangen of uitzetten.",
+        cs: "Kalendářové kanály: přihlas se v Apple Kalendáři, Google Kalendáři nebo Outlooku k odběru karet přiřazených tobě s termínem (Nastavení) nebo všech termínů na nástěnce (Kalendářový kanál v záhlaví nástěnky). Jen pro čtení, za soukromou adresou, kterou můžeš kdykoli vyměnit nebo vypnout.",
+        uk: "Календарні стрічки: підпишися в Apple Calendar, Google Calendar чи Outlook на призначені тобі картки з терміном (Налаштування) або на всі терміни дошки (Календарна стрічка в заголовку дошки). Лише для читання, за приватною адресою, яку можна будь-коли замінити або вимкнути.",
+        vi: "Nguồn lịch: đăng ký từ Apple Calendar, Google Calendar hoặc Outlook để theo dõi các thẻ được giao cho bạn có hạn chót (Cài đặt) hoặc mọi hạn chót của một bảng (Nguồn lịch ở đầu bảng). Chỉ đọc, qua một địa chỉ riêng mà bạn có thể thay hoặc tắt bất cứ lúc nào.",
+      },
+    ],
+  },
+  {
     // v1.5.0 (Phase 7: Reach), released 1 December 2026.
     date: "2026-12-01",
     title: {

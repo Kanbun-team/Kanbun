@@ -49,8 +49,10 @@ export function proxy(req: NextRequest) {
 // route authenticates its bearer token (src/server/api/http.ts) and answers
 // 401 in JSON instead of redirecting to the login page. sw.js is the service
 // worker script, which the browser re-checks even when signed out.
+// api/calendar serves iCal feeds to calendar apps, which have no session: the
+// token in the path is the credential (src/server/calendar-feeds.ts).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/).*)",
   ],
 };

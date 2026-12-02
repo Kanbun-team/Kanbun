@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Calendar feeds (iCal), Phase 8 item 1 of the [roadmap](docs/ROADMAP.md). Read-only feeds that Apple Calendar, Google Calendar and Outlook can subscribe to ([docs/CALENDAR.md](docs/CALENDAR.md)):
+  - **Personal feed** in Settings, section **Calendar feed**: the cards assigned to you that have a deadline, on every board you can open (archived boards left out, like My work).
+  - **Board feed** from the new **Calendar feed** button in the board header, for anyone on the board: every card with a deadline on that board.
+  - Each feed has its own address with a random token (`/api/calendar/kcal_….ics`), shown once as a `webcal://` and an `https://` address with copy buttons and **Open in calendar app**. Kanbun stores only the token's SHA-256 hash and compares it in constant time. **New address** replaces the token and **Turn off** deletes the feed; either way the old address stops working at once. An admin password reset turns off all of the user's feeds.
+  - Access is checked on every fetch, as the feed's owner: archived and trashed cards never appear, a board the user left drops out of the personal feed and its board feed stops answering, and a deactivated user's feeds stop. Unknown, revoked and no-longer-allowed feeds all answer the same `404`; failed lookups are rate limited per client address (30 per 15 minutes) and each feed answers at most 60 requests per 15 minutes.
+  - RFC 5545 output: one all-day event per card on its deadline date, with a stable UID per card, DTSTAMP and LAST-MODIFIED from the card, the board and column in the notes, a link back to the card, tags as categories, escaped text and folded lines. No descriptions, comments, assignees or email addresses. Sent as `text/calendar; charset=utf-8` with `Cache-Control: private, max-age=300` and an `ETag` (`304` when unchanged).
+  - Creating, replacing and turning off a feed is in the audit log (`calendarFeed.create`, with `replaced: true` for a new address, and `calendarFeed.revoke`). Feeds are managed in the app only, not through the REST API, like API tokens and webhook secrets.
+
 ## [1.5.0] - 2026-12-01
 
 Phase 7 of the [roadmap](docs/ROADMAP.md): Reach. Command palette card actions, card archive, scheduled backups, REST API coverage, the project website, and calmer cards.
