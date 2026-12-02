@@ -78,7 +78,7 @@ test("chat notifications: add, test, receive card events, edit, turn off and del
     expect(chat.received).toHaveLength(1);
     expect(chat.received[0].path).toBe(secretPath);
     expect(chat.received[0].body.text).toMatch(/^Kanbun is connected\. Updates from the board Website relaunch will be posted here\.$/);
-    await item.getByText("Recent deliveries").click();
+    await item.locator("summary", { hasText: "Recent deliveries" }).click();
     await expect(item.getByRole("table")).toContainText("Delivered (HTTP 200)");
 
     const violations = await axeViolations(page);
