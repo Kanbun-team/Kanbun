@@ -70,11 +70,14 @@ export default function OfflineCardView({
   locale,
   initial,
   fallback,
+  readOnly = false,
 }: {
   boardId: string;
   cardId: string;
   userId: string;
   locale: Locale;
+  /** Board observers: the fields are read only; comments can still be queued. */
+  readOnly?: boolean;
   /** Details rendered by the server (a full card page served from the offline cache). */
   initial?: StoredCard;
   /** The board's copy of the card, when nothing else is stored. */
@@ -119,6 +122,7 @@ export default function OfflineCardView({
       board={fallback?.card}
       notStored={notStored}
       locale={locale}
+      readOnly={readOnly}
     />
   );
 }
@@ -145,6 +149,7 @@ function CardBody({
   board,
   notStored,
   locale,
+  readOnly,
 }: {
   record: StoredCard;
   view: CardView;
@@ -152,6 +157,7 @@ function CardBody({
   board?: BoardCounts;
   notStored: boolean;
   locale: Locale;
+  readOnly: boolean;
 }) {
   const { card, pendingComments } = view;
   const ui = useUi();
@@ -163,6 +169,8 @@ function CardBody({
   const label = card.title;
 
   function queue(op: OutboxOp) {
+    // Observers may comment; the server refuses every other change from them.
+    if (readOnly && op.kind !== "comment") return;
     queueEdit(boardId, op, label);
   }
 
@@ -202,6 +210,7 @@ function CardBody({
 
       <p className="text-sm text-ink-muted">{card.columnName}</p>
 
+      <fieldset disabled={readOnly} className="space-y-6 min-w-0">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -315,6 +324,8 @@ function CardBody({
         </div>
       </div>
 
+      </fieldset>
+
       <section>
         <h2 className="text-md font-semibold mb-2">{t("cardDescription", locale)}</h2>
         {card.description ? (
@@ -356,6 +367,7 @@ function CardBody({
                     })
                   }
                   aria-label={t("subtaskToggle", locale).replace("{title}", item.title)}
+                  disabled={readOnly}
                   className="w-5 h-5 shrink-0"
                 />
                 <span className={cn("flex-1 min-w-0 break-words", item.done && "line-through text-ink-muted")}>

@@ -51,7 +51,7 @@ async function itemJson(itemId: string) {
 
 /** Items in checklist order. */
 export async function listChecklist(ctx: ApiContext, cardId: string) {
-  await loadCard(ctx, cardId);
+  await loadCard(ctx, cardId, "view");
   const items = await prisma.taskSubtask.findMany({
     where: { cardId },
     include: checklistItemInclude,

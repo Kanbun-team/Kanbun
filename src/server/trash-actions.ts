@@ -6,11 +6,12 @@ import { requireUser } from "@/auth";
 import { ActionError } from "@/lib/action-result";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import { safeAction } from "@/server/safe-action";
+import { can } from "@/lib/permissions";
 import { boardSnapshotOwners, restoreTrashItem } from "@/server/trash";
 import { publishBoard, publishBoardList } from "@/lib/realtime";
 import { audit } from "@/server/audit";
 
-// Who may restore: cards need board membership, columns need board management
+// Who may restore: cards need edit rights on the board (not observers), columns need board management
 // (the same rights it took to delete them), boards need an admin or one of
 // the board's owners at the time it was deleted.
 export async function restoreTrashAction(trashId: string) {
@@ -19,7 +20,8 @@ export async function restoreTrashAction(trashId: string) {
     const item = await prisma.trashItem.findUnique({ where: { id: trashId } });
     if (!item) throw new ActionError("notFound");
     if (item.kind === "board") {
-      if (user.role !== "admin" && !boardSnapshotOwners(item.payload).includes(user.id)) {
+      // A guest is never an owner, so never restores a whole board.
+      if (!can.isAdmin(user.role) && (can.isGuest(user.role) || !boardSnapshotOwners(item.payload).includes(user.id))) {
         throw new ActionError("forbidden");
       }
     } else {

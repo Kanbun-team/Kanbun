@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { visibleBoardsWhere } from "@/server/board-access";
 import Logo from "./Logo";
 import UserMenu from "./UserMenu";
 import MobileNav from "./MobileNav";
@@ -19,9 +20,7 @@ export default async function AppNav({ locale }: { locale: Locale }) {
   const boards = await prisma.board.findMany({
     where: {
       archived: false,
-      ...(user.role === "admin"
-        ? {}
-        : { members: { some: { userId: user.id } } }),
+      ...visibleBoardsWhere(user),
     },
     select: { id: true, name: true },
     orderBy: { name: "asc" },

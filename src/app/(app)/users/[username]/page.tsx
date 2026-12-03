@@ -4,6 +4,8 @@ import Avatar from "@/components/Avatar";
 import DeviceIcon from "@/components/DeviceIcon";
 import Heatmap from "@/components/Heatmap";
 import { auth } from "@/auth";
+import { can } from "@/lib/permissions";
+import { canSeeUser } from "@/server/board-access";
 import { prisma } from "@/lib/db-local";
 import { LIVE_CARD } from "@/lib/card-archive";
 import { getLocale } from "@/lib/get-locale";
@@ -18,9 +20,10 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   if (!session?.user?.id) return {};
   const user = await prisma.user.findUnique({
     where: { username: username.toLowerCase() },
-    select: { username: true, displayName: true },
+    select: { id: true, username: true, displayName: true },
   });
-  return user ? { title: user.displayName ?? user.username } : {};
+  if (!user || !(await canSeeUser(session.user, user.id))) return {};
+  return { title: user.displayName ?? user.username };
 }
 
 export default async function ProfilePage({
@@ -45,6 +48,13 @@ export default async function ProfilePage({
     },
   });
   if (!user) notFound();
+  if (!me?.id) notFound();
+  // Guests only see people they share a board with, and only what happened
+  // on those boards (see docs/ROLES.md).
+  if (!(await canSeeUser(me, user.id))) notFound();
+  const guestBoards = can.isGuest(me.role) ? (await prisma.boardMember.findMany({ where: { userId: me.id }, select: { boardId: true } })).map((m) => m.boardId) : null;
+  const onCards = guestBoards ? { column: { boardId: { in: guestBoards } } } : {};
+  const onBoards = guestBoards ? { boardId: { in: guestBoards } } : {};
 
   const lastSession = await prisma.userSession.findFirst({
     where: { userId: user.id },
@@ -57,13 +67,13 @@ export default async function ProfilePage({
   const [counters, assignedNow, latestMoves, latestComments, moves365, comments365, subs365] = await Promise.all([
     Promise.all([
       // Archived cards are off their boards: not counted as current work.
-      prisma.taskCardAssignee.count({ where: { userId: user.id, card: LIVE_CARD } }),
-      prisma.taskCardComment.count({ where: { authorId: user.id } }),
-      prisma.taskCardMoveEvent.count({ where: { userId: user.id } }),
-      prisma.taskSubtask.count({ where: { completedById: user.id } }),
+      prisma.taskCardAssignee.count({ where: { userId: user.id, card: { ...LIVE_CARD, ...onCards } } }),
+      prisma.taskCardComment.count({ where: { authorId: user.id, card: onCards } }),
+      prisma.taskCardMoveEvent.count({ where: { userId: user.id, ...onBoards } }),
+      prisma.taskSubtask.count({ where: { completedById: user.id, card: onCards } }),
     ]),
     prisma.taskCardAssignee.findMany({
-      where: { userId: user.id, card: LIVE_CARD },
+      where: { userId: user.id, card: { ...LIVE_CARD, ...onCards } },
       take: 10,
       orderBy: { card: { updatedAt: "desc" } },
       include: {
@@ -78,26 +88,26 @@ export default async function ProfilePage({
       },
     }),
     prisma.taskCardMoveEvent.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, ...onBoards },
       take: 10,
       orderBy: { createdAt: "desc" },
     }),
     prisma.taskCardComment.findMany({
-      where: { authorId: user.id },
+      where: { authorId: user.id, card: onCards },
       take: 10,
       orderBy: { createdAt: "desc" },
       include: { card: { select: { id: true, title: true, column: { select: { boardId: true } } } } },
     }),
     prisma.taskCardMoveEvent.findMany({
-      where: { userId: user.id, createdAt: { gte: oneYearAgo } },
+      where: { userId: user.id, createdAt: { gte: oneYearAgo }, ...onBoards },
       select: { createdAt: true },
     }),
     prisma.taskCardComment.findMany({
-      where: { authorId: user.id, createdAt: { gte: oneYearAgo } },
+      where: { authorId: user.id, createdAt: { gte: oneYearAgo }, card: onCards },
       select: { createdAt: true },
     }),
     prisma.taskSubtask.findMany({
-      where: { completedById: user.id, completedAt: { gte: oneYearAgo, not: null } },
+      where: { completedById: user.id, completedAt: { gte: oneYearAgo, not: null }, card: onCards },
       select: { completedAt: true },
     }),
   ]);

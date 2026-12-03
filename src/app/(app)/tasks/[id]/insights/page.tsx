@@ -35,7 +35,7 @@ export default async function InsightsPage({
 }) {
   const { id } = await params;
   try {
-    await loadBoardAccess(id);
+    await loadBoardAccess(id, "view");
   } catch {
     notFound();
   }

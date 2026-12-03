@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { can, type BoardRole } from "@/lib/permissions";
 import { prisma } from "@/lib/db-local";
 import { PALETTE } from "@/lib/palette";
 import type { ImportBoard } from "@/lib/transfer/format";
@@ -29,12 +30,17 @@ export interface BoardImportStats {
   unmatchedUsers: string[];
 }
 
-type UserIndex = Map<string, { id: string; active: boolean }>;
+type UserIndex = Map<string, { id: string; active: boolean; guest?: boolean }>;
 
 async function userIndex(tx: Tx): Promise<UserIndex> {
-  const users = await tx.user.findMany({ select: { id: true, username: true, deactivatedAt: true } });
-  return new Map(users.map((u) => [u.username.toLowerCase(), { id: u.id, active: !u.deactivatedAt }]));
+  const users = await tx.user.findMany({ select: { id: true, username: true, deactivatedAt: true, role: true } });
+  return new Map(
+    users.map((u) => [u.username.toLowerCase(), { id: u.id, active: !u.deactivatedAt, guest: can.isGuest(u.role) }])
+  );
 }
+
+/** owner > member > observer: a user keeps the strongest role the file gives them. */
+const ROLE_RANK: Record<BoardRole, number> = { observer: 0, member: 1, owner: 2 };
 
 const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);
 const tagKey = (name: string) => clip(name.trim(), 40).toLowerCase();
@@ -57,18 +63,20 @@ export async function writeBoard(
 ): Promise<{ boardId: string; stats: BoardImportStats }> {
   const users = opts.users ?? (await userIndex(tx));
   const unmatched = new Set<string>();
-  const memberRoles = new Map<string, "owner" | "member">([[importer.id, "owner"]]);
+  const memberRoles = new Map<string, BoardRole>([[importer.id, "owner"]]);
 
   /** Resolves a username to an active user and makes them a board member. */
-  const member = (username: string | null | undefined, role: "owner" | "member" = "member"): string | null => {
+  const member = (username: string | null | undefined, role: BoardRole = "member"): string | null => {
     if (!username) return null;
     const user = users.get(username.toLowerCase());
     if (!user || !user.active) {
       unmatched.add(username.toLowerCase());
       return null;
     }
+    // Guests are never owners.
+    const wanted: BoardRole = user.guest && role === "owner" ? "member" : role;
     const current = memberRoles.get(user.id);
-    if (current !== "owner") memberRoles.set(user.id, role === "owner" ? "owner" : (current ?? "member"));
+    if (!current || ROLE_RANK[wanted] > ROLE_RANK[current]) memberRoles.set(user.id, wanted);
     return user.id;
   };
   /** Any user (deactivated ones too) for authorship, without membership. */

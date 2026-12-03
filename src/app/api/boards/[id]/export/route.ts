@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = (await auth())?.user;
   if (!user?.id) return fail("unauthorized", 401);
   try {
-    await loadBoardAccess(id);
+    await loadBoardAccess(id, "view");
   } catch (err) {
     const code = err instanceof ActionError ? err.code : "unknown";
     return fail(code, statusOf(code));

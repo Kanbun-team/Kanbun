@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { asBoardRole } from "@/lib/permissions";
 import { prisma } from "@/lib/db-local";
 import { toCsv } from "@/lib/csv";
 import { APP_VERSION } from "@/lib/version";
@@ -91,7 +92,7 @@ async function toExportBoard(
     createdAt: board.createdAt.toISOString(),
     members: board.members.flatMap((m) => {
       const username = names.get(m.userId);
-      return username ? [{ username, role: m.role === "owner" ? ("owner" as const) : ("member" as const) }] : [];
+      return username ? [{ username, role: asBoardRole(m.role) }] : [];
     }),
     tags: board.tags.map((t) => ({ name: t.name, color: t.color })),
     templates: board.cardTemplates.map((tpl) => {

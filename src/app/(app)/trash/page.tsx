@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db-local";
 import { requirePageUser } from "@/auth";
+import { boardRoleCanEdit, can } from "@/lib/permissions";
 import { getLocale } from "@/lib/get-locale";
 import { formatDate, formatDateTime, t } from "@/lib/i18n";
 import ActionForm from "@/components/ui/ActionForm";
@@ -29,14 +30,16 @@ export default async function TrashPage() {
     prisma.trashItem.findMany({ where: { deletedAt: { gte: since } }, orderBy: { deletedAt: "desc" } }),
     prisma.boardMember.findMany({ where: { userId: me.id }, select: { boardId: true, role: true } }),
   ]);
-  const roles = new Map(memberships.map((m) => [m.boardId, m.role]));
+  const isGuest = can.isGuest(me.role);
+  // A guest keeps member rights at most (see resolveBoardAccess).
+  const roles = new Map(memberships.map((m) => [m.boardId, isGuest && m.role === "owner" ? "member" : m.role]));
 
   // Same rules as restoreTrashAction, so every listed item can be restored.
   const visible = items.filter((item) => {
     if (isAdmin) return true;
-    if (item.kind === "board") return boardSnapshotOwners(item.payload).includes(me.id);
+    if (item.kind === "board") return !isGuest && boardSnapshotOwners(item.payload).includes(me.id);
     const role = roles.get(item.boardId);
-    return item.kind === "card" ? role !== undefined : role === "owner";
+    return item.kind === "card" ? role !== undefined && boardRoleCanEdit(role) : role === "owner";
   });
 
   const [boards, users] = await Promise.all([

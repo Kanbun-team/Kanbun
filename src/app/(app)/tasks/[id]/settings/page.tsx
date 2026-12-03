@@ -19,6 +19,7 @@ import { Download } from "lucide-react";
 import { maxImportBytes } from "@/server/transfer/http";
 import { t } from "@/lib/i18n";
 import { boardRoleLabel } from "@/lib/labels";
+import { asBoardRole, BOARD_ROLES, can, GUEST_BOARD_ROLES } from "@/lib/permissions";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import {
   addBoardMemberAction,
@@ -84,7 +85,7 @@ export default async function BoardSettingsPage({
   const { id } = await params;
   let access;
   try {
-    access = await loadBoardAccess(id);
+    access = await loadBoardAccess(id, "view");
   } catch {
     notFound();
   }
@@ -96,7 +97,7 @@ export default async function BoardSettingsPage({
     include: {
       members: {
         include: {
-          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, deactivatedAt: true } },
+          user: { select: { id: true, username: true, displayName: true, avatarUrl: true, deactivatedAt: true, role: true } },
         },
         orderBy: { addedAt: "asc" },
       },
@@ -228,6 +229,10 @@ export default async function BoardSettingsPage({
         <ul className="divide-y divide-line">
           {board.members.map((m) => {
             const name = m.user.displayName ?? m.user.username;
+            const guest = can.isGuest(m.user.role);
+            // Guests are members or observers, never owners (docs/ROLES.md).
+            const roles = guest ? GUEST_BOARD_ROLES : BOARD_ROLES;
+            const current = guest && m.role === "owner" ? "member" : asBoardRole(m.role);
             return (
               <li key={m.userId} className="py-2 flex flex-wrap items-center gap-3">
                 <Avatar src={m.user.avatarUrl} name={name} size={28} />
@@ -238,14 +243,27 @@ export default async function BoardSettingsPage({
                     {m.user.deactivatedAt && `, ${t("userDeactivated", locale).toLowerCase()}`}
                   </div>
                 </div>
-                <span className="text-sm text-ink-muted">{boardRoleLabel(m.role, locale)}</span>
-                <ActionForm action={updateBoardMemberAction}>
+                {guest && (
+                  <span className="text-xs px-2 py-0.5 rounded-control font-medium bg-warning/10 text-warning">
+                    {t("roleGuest", locale)}
+                  </span>
+                )}
+                <ActionForm action={updateBoardMemberAction} success={t("savedToast", locale)} className="flex items-center gap-1.5">
                   <input type="hidden" name="boardId" value={board.id} />
                   <input type="hidden" name="userId" value={m.userId} />
-                  <input type="hidden" name="role" value={m.role === "owner" ? "member" : "owner"} />
-                  <button className={buttonClass("secondary", "sm")}>
-                    {m.role === "owner" ? t("boardMakeMember", locale) : t("boardMakeOwner", locale)}
-                  </button>
+                  <select
+                    name="role"
+                    defaultValue={current}
+                    aria-label={t("boardRoleFor", locale).replace("{name}", name)}
+                    className="h-8 py-0 text-sm w-auto"
+                  >
+                    {roles.map((r) => (
+                      <option key={r} value={r}>
+                        {boardRoleLabel(r, locale)}
+                      </option>
+                    ))}
+                  </select>
+                  <button className={buttonClass("secondary", "sm")}>{t("boardRoleChange", locale)}</button>
                 </ActionForm>
                 <ActionForm
                   action={removeBoardMemberAction}
@@ -266,16 +284,24 @@ export default async function BoardSettingsPage({
             );
           })}
         </ul>
-        <ActionForm action={addBoardMemberAction} resetOnSuccess className="flex gap-2 pt-2">
+        <ActionForm action={addBoardMemberAction} resetOnSuccess className="flex flex-wrap gap-2 pt-2">
           <input type="hidden" name="boardId" value={board.id} />
           <input
             name="username"
             required
             placeholder={t("authUsername", locale)}
             aria-label={t("authUsername", locale)}
+            className="flex-1 min-w-[10rem]"
           />
+          <select name="role" defaultValue="member" aria-label={t("boardRoleLabel", locale)} className="w-auto">
+            <option value="member">{boardRoleLabel("member", locale)}</option>
+            <option value="observer">{boardRoleLabel("observer", locale)}</option>
+          </select>
           <button className={buttonClass("primary", "md", "h-auto")}>{t("boardAddMember", locale)}</button>
         </ActionForm>
+        <p className="text-xs text-ink-muted">
+          {t("boardRolesHelp", locale)}
+        </p>
       </section>
 
       <section className={`${card} space-y-3`}>

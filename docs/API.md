@@ -16,7 +16,7 @@ export TOKEN=kbn_...
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/me"
 ```
 
-A token acts as its user, with the same permissions: it sees the boards the user is a member of (every board for admins), and board-owner actions (reordering or deleting columns, creating tags, writing automation rules) need a board owner or an admin. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
+A token acts as its user, with the same permissions ([ROLES.md](ROLES.md)): it sees the boards the user is on (every board for admins; a guest's token never sees more than the guest's boards), board-owner actions (reordering or deleting columns, creating tags, writing automation rules) need a board owner or an admin, and a board **observer**'s token can read the board and add comments but gets `403 forbidden` for every other write, even with the write scope. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
 
 The API never reads the session cookie, so it is not exposed to cross-site request forgery, and it sends no CORS headers: call it from servers and scripts, not from web pages on other origins. Creating and revoking tokens is recorded in the audit log (`token.create`, `token.revoke`).
 
@@ -295,7 +295,7 @@ Every error has the same shape and a matching HTTP status:
 | 400 | `bad_request` | The body is not a JSON object, or an upload has no `file` field |
 | 400 | `invalid_idempotency_key` | The `Idempotency-Key` header is malformed |
 | 401 | `unauthorized` | Missing, malformed, unknown, expired or revoked token, or a deactivated user |
-| 403 | `forbidden` | No access to the board, or an owner-only action |
+| 403 | `forbidden` | No access to the board, an owner-only action, or a write by a board observer |
 | 403 | `insufficient_scope` | A read-only token tried to change something |
 | 404 | `not_found` | No such board, column, card, checklist item, attachment, rule or endpoint |
 | 409 | `card_archived` | Moving an archived card without restoring it |

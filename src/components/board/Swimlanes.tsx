@@ -644,7 +644,7 @@ const CellContent = memo(function CellContent({
           </span>
         </Link>
       ))}
-      {!dndDisabled &&
+      {!dndDisabled && !shared.readOnly &&
         (adding ? (
           <AddCardForm
             column={column}

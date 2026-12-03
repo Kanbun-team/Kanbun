@@ -12,7 +12,7 @@ import { parseFilters } from "@/lib/board-filters-schema";
 import { boardTitle } from "@/server/page-title";
 import BoardTitleKeeper from "@/components/board/BoardTitleKeeper";
 import { staleCardDays } from "@/server/flow";
-import { Archive, BarChart3 } from "lucide-react";
+import { Archive, BarChart3, Eye } from "lucide-react";
 import { LIVE_CARD } from "@/lib/card-archive";
 import BoardCalendarFeed from "@/components/board/BoardCalendarFeed";
 import { getFeedInfo } from "@/server/calendar-feeds";
@@ -35,7 +35,7 @@ export default async function BoardPage({
   const { id } = await params;
   let access;
   try {
-    access = await loadBoardAccess(id);
+    access = await loadBoardAccess(id, "view");
   } catch {
     notFound();
   }
@@ -100,7 +100,7 @@ export default async function BoardPage({
   const savedFilters: SavedFilterDTO[] = savedRows.flatMap((row) => {
     const filters = parseFilters(row.filters);
     return filters
-      ? [{ id: row.id, name: row.name, filters, canDelete: canManage || row.createdById === access.userId }]
+      ? [{ id: row.id, name: row.name, filters, canDelete: access.canEdit && (canManage || row.createdById === access.userId) }]
       : [];
   });
 
@@ -177,6 +177,15 @@ export default async function BoardPage({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <BoardTitleKeeper boardPath={`/tasks/${board.id}`} title={`${board.name} · Kanbun`} />
           <BoardPresence boardId={board.id} currentUserId={access.userId} locale={locale} />
+          {!access.canEdit && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-control bg-ink/5 text-ink-muted"
+              title={t("observerNote", locale)}
+            >
+              <Eye size={14} aria-hidden />
+              {t("boardObserver", locale)}
+            </span>
+          )}
           {board.archived && (
             <span className="px-2 py-0.5 rounded-control bg-ink/5 text-ink-muted">
               {t("boardArchived", locale)}
@@ -247,6 +256,7 @@ export default async function BoardPage({
         columns={dto}
         locale={locale}
         canManage={canManageBoard(access)}
+        readOnly={!access.canEdit}
         currentUserId={access.userId}
         members={board.members.map((m) => person(m.user))}
         boardTags={[...tagById.values()]}

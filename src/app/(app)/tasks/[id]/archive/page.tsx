@@ -34,7 +34,7 @@ export default async function ArchivePage({
   const { id } = await params;
   let access;
   try {
-    access = await loadBoardAccess(id);
+    access = await loadBoardAccess(id, "view");
   } catch {
     notFound();
   }
@@ -126,7 +126,7 @@ export default async function ArchivePage({
                     ))}
                   </span>
                 )}
-                <ActionForm
+                {access.canEdit && <ActionForm
                   action={restoreArchivedCardAction}
                   success={fill(t("cardRestoredToast", locale), { title: card.title, column: card.column.name })}
                 >
@@ -136,7 +136,7 @@ export default async function ArchivePage({
                     {t("cardRestore", locale)}
                     <span className="sr-only">: {card.title}</span>
                   </button>
-                </ActionForm>
+                </ActionForm>}
               </li>
             ))}
           </ul>

@@ -12,6 +12,9 @@ import { safeAction } from "@/server/safe-action";
 import { ActionError } from "@/lib/action-result";
 import { audit } from "@/server/audit";
 import { AVATAR_URL_MAX, safeAvatarUrl } from "@/lib/avatar";
+import { ROLES } from "@/lib/labels";
+import { can } from "@/lib/permissions";
+import { publishBoardList } from "@/lib/realtime";
 
 type SessionUser = { id: string; username: string };
 const actorOf = (u: SessionUser) => ({ id: u.id, name: u.username });
@@ -106,7 +109,10 @@ const userCreateSchema = z.object({
     .regex(/^[a-z0-9_.-]+$/i, "Invalid username"),
   password: z.string().min(6).max(256),
   displayName: z.string().trim().max(64).optional().nullable(),
-  role: z.enum(["member", "admin"]),
+  role: z.enum(ROLES),
+  // Optional invite: the new account joins this board right away.
+  boardId: z.string().min(1).optional().nullable(),
+  boardRole: z.enum(["member", "observer"]).default("member"),
 });
 
 export async function adminCreateUserAction(formData: FormData) {
@@ -117,7 +123,13 @@ export async function adminCreateUserAction(formData: FormData) {
       password: formData.get("password"),
       displayName: formData.get("displayName") || null,
       role: formData.get("role") || "member",
+      boardId: formData.get("boardId") || null,
+      boardRole: formData.get("boardRole") || undefined,
     });
+    const board = data.boardId
+      ? await prisma.board.findUnique({ where: { id: data.boardId }, select: { id: true, name: true } })
+      : null;
+    if (data.boardId && !board) throw new ActionError("notFound");
     const taken = await prisma.user.findUnique({
       where: { username: data.username.toLowerCase() },
       select: { id: true },
@@ -138,13 +150,23 @@ export async function adminCreateUserAction(formData: FormData) {
       target: { type: "user", id: created.id, name: created.username },
       details: { role: created.role },
     });
+    if (board) {
+      await prisma.boardMember.create({ data: { boardId: board.id, userId: created.id, role: data.boardRole } });
+      await audit({
+        action: can.isGuest(created.role) ? "board.guestInvite" : "board.memberAdd",
+        actor: actorOf(me),
+        target: { type: "board", id: board.id, name: board.name },
+        details: { user: created.username, role: data.boardRole },
+      });
+      publishBoardList();
+    }
     revalidatePath("/admin/users");
   });
 }
 
 const userUpdateSchema = z.object({
   userId: z.string().min(1),
-  role: z.enum(["member", "admin"]),
+  role: z.enum(ROLES),
   displayName: z.string().trim().max(64).optional().nullable(),
 });
 
@@ -172,12 +194,32 @@ export async function adminUpdateUserAction(formData: FormData) {
       },
     });
     if (before.role !== updated.role) {
+      // A guest is never a board owner: owned boards become member boards
+      // (each change is audited like any other board role change).
+      const demoted = can.isGuest(updated.role)
+        ? await prisma.boardMember.findMany({
+            where: { userId: updated.id, role: "owner" },
+            select: { boardId: true, board: { select: { name: true } } },
+          })
+        : [];
+      if (demoted.length) {
+        await prisma.boardMember.updateMany({ where: { userId: updated.id, role: "owner" }, data: { role: "member" } });
+      }
       await audit({
         action: "user.role",
         actor: actorOf(me),
         target: { type: "user", id: updated.id, name: updated.username },
         details: { from: before.role, to: updated.role },
       });
+      for (const m of demoted) {
+        await audit({
+          action: "board.memberRole",
+          actor: actorOf(me),
+          target: { type: "board", id: m.boardId, name: m.board.name },
+          details: { user: updated.username, from: "owner", to: "member" },
+        });
+      }
+      publishBoardList();
     }
     revalidatePath("/admin/users");
   });

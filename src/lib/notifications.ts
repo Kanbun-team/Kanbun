@@ -77,7 +77,15 @@ async function deliver(event: NotifyEvent, candidates: Candidate[]): Promise<voi
   const ids = [...new Set(candidates.map((c) => c.userId))].filter((id) => id && id !== event.actorId);
   if (ids.length === 0) return;
   const users = await prisma.user.findMany({
-    where: { id: { in: ids }, deactivatedAt: null },
+    where: {
+      id: { in: ids },
+      deactivatedAt: null,
+      // Guests hear only about boards they are on now (an assignment or a
+      // watch can outlive their membership); everyone else as before.
+      ...(event.boardId
+        ? { OR: [{ role: { not: "guest" } }, { boards: { some: { boardId: event.boardId } } }] }
+        : { role: { not: "guest" } }),
+    },
     select: { id: true, email: true, locale: true, notificationPrefs: true },
   });
   const byId = new Map(users.map((u) => [u.id, u]));

@@ -93,6 +93,11 @@ export interface BoardProps {
   columns: ColumnDTO[];
   locale: Locale;
   canManage: boolean;
+  /**
+   * Observers: no drag and drop, no adding, no inline edits or card menus.
+   * The server refuses those writes too (src/server/board-access.ts).
+   */
+  readOnly?: boolean;
   currentUserId: string;
   members: MemberOption[];
   boardTags: TagOption[];
@@ -281,6 +286,7 @@ export default function Board({
   columns: serverColumns,
   locale,
   canManage,
+  readOnly = false,
   currentUserId,
   members: membersProp,
   boardTags: boardTagsProp,
@@ -680,7 +686,7 @@ export default function Board({
 
   // ---------- Drag and drop ----------
 
-  const dndGate = useStableHandlers({ blocked: () => filtering });
+  const dndGate = useStableHandlers({ blocked: () => filtering || readOnly });
   const [sensorOptions] = useState(() => ({
     mouse: { ...MOUSE_OPTIONS, blocked: dndGate.blocked },
     touch: { ...TOUCH_OPTIONS, blocked: dndGate.blocked },
@@ -859,6 +865,9 @@ export default function Board({
       } else if (key === "?") {
         e.preventDefault();
         setShortcutsOpen(true);
+      } else if (readOnly && ["d", "a", "n", "e"].includes(key)) {
+        // Observers: nothing to change.
+        return;
       } else if (key === "d" && card) {
         e.preventDefault();
         openDeadlinePicker(card);
@@ -926,6 +935,7 @@ export default function Board({
       boardId,
       locale,
       canManage,
+      readOnly,
       members,
       boardTags,
       templates,
@@ -933,11 +943,11 @@ export default function Board({
       cardHandlers,
       columnHandlers,
     }),
-    [boardId, locale, canManage, members, boardTags, templates, currentUserId, cardHandlers, columnHandlers]
+    [boardId, locale, canManage, readOnly, members, boardTags, templates, currentUserId, cardHandlers, columnHandlers]
   );
 
   // With swimlanes every cell has its own "Add card".
-  const showAddBar = view === "board" && group === "none" && !filtering && columns.length > 0;
+  const showAddBar = view === "board" && group === "none" && !filtering && !readOnly && columns.length > 0;
   const addBarColumn = columns[Math.min(visibleColumnIndex, columns.length - 1)];
 
   // Phones show one column at a time: track which one is in view so the
@@ -1002,6 +1012,7 @@ export default function Board({
           setOpen={setFilterOpen}
           boardId={boardId}
           savedFilters={savedFilters}
+          canSaveFilters={!readOnly}
         />
         <button type="button" className={buttonClass("ghost", "md", "hidden sm:inline-flex")} onClick={() => setShortcutsOpen(true)}>
           <Keyboard size={16} aria-hidden />
@@ -1031,7 +1042,7 @@ export default function Board({
               {columns.length === 0 ? t("boardEmptyNoColumns", locale) : t("boardEmptyBody", locale)}
             </p>
           </div>
-          {columns.length > 0 && (
+          {columns.length > 0 && !readOnly && (
             <button
               type="button"
               className={buttonClass("primary", "md")}
@@ -1099,7 +1110,9 @@ export default function Board({
             onDragCancel={onDragCancel}
             accessibility={{
               announcements,
-              screenReaderInstructions: { draggable: t(filtering ? "dndInstructionsFiltered" : "dndInstructions", locale) },
+              screenReaderInstructions: {
+                draggable: t(readOnly ? "dndInstructionsReadOnly" : filtering ? "dndInstructionsFiltered" : "dndInstructions", locale),
+              },
             }}
           >
             <div
@@ -1119,7 +1132,7 @@ export default function Board({
                     adding={addingColumnId === col.id}
                     editingCardId={editingCardId}
                     armed={armedColumnId === col.id}
-                    dndDisabled={filtering}
+                    dndDisabled={filtering || readOnly}
                     shared={shared}
                   />
                 ))}
@@ -1184,6 +1197,7 @@ export default function Board({
             tags: boardTags,
             renderedAt: offline.dataTime,
           })}
+          readOnly={readOnly}
           onClose={offline.closeOfflineCard}
         />
       )}

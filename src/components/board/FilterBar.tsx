@@ -23,6 +23,7 @@ export default function FilterBar({
   setOpen,
   boardId,
   savedFilters,
+  canSaveFilters = true,
 }: {
   filters: Filters;
   setFilters: (next: Filters) => void;
@@ -35,6 +36,7 @@ export default function FilterBar({
   setOpen: (open: boolean) => void;
   boardId: string;
   savedFilters: SavedFilterDTO[];
+  canSaveFilters?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -169,6 +171,7 @@ export default function FilterBar({
             filtering={filtering}
             setFilters={setFilters}
             locale={locale}
+            canSave={canSaveFilters}
           />
           {filtering && (
             <div className="flex items-center justify-between pt-1 border-t border-line">

@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
 import { auth } from "@/auth";
+import { can } from "@/lib/permissions";
 import { getLocale } from "@/lib/get-locale";
 import { t } from "@/lib/i18n";
 import { publishBoardList } from "@/lib/realtime";
@@ -23,6 +24,9 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return fail("forbidden", 403);
   const user = (await auth())?.user;
   if (!user?.id) return fail("unauthorized", 401);
+  // Guests only work on boards they were invited to (an import creates boards
+  // and matches members by username across the instance).
+  if (!can.useInstance(user.role)) return fail("forbidden", 403);
 
   const max = maxImportBytes();
   const text = await readTextLimited(req, max);

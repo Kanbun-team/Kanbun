@@ -34,6 +34,8 @@ export interface Shared {
   boardId: string;
   locale: Locale;
   canManage: boolean;
+  /** Board observers: read only (no menus, inline edits or adding). */
+  readOnly: boolean;
   members: MemberOption[];
   boardTags: TagOption[];
   templates: TemplateOption[];
@@ -219,16 +221,25 @@ const ColumnContent = memo(function ColumnContent({
         ) : (
           <>
             <h2 className="flex-1 min-w-0">
-              <button
-                type="button"
-                className="w-full text-left font-semibold truncate rounded-control px-1 py-0.5 hover:bg-ink/5"
-                onClick={() => setEditing(true)}
-                title={t("columnRename", locale)}
-              >
-                {column.name}
-              </button>
+              {shared.readOnly ? (
+                <span className="block font-semibold truncate px-1 py-0.5">{column.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="w-full text-left font-semibold truncate rounded-control px-1 py-0.5 hover:bg-ink/5"
+                  onClick={() => setEditing(true)}
+                  title={t("columnRename", locale)}
+                >
+                  {column.name}
+                </button>
+              )}
             </h2>
             <ColumnCount count={column.cards.length} wipLimit={column.wipLimit} locale={locale} />
+            {shared.readOnly ? (
+              <MenuButton label={t("columnActions", locale).replace("{name}", column.name)}>
+                <MenuItem onAction={() => h.toggleCollapsed(column)}>{t("columnCollapse", locale)}</MenuItem>
+              </MenuButton>
+            ) : (
             <MenuButton label={t("columnActions", locale).replace("{name}", column.name)}>
               <MenuItem onAction={() => setEditing(true)}>{t("columnRename", locale)}</MenuItem>
               <MenuItem onAction={() => setEditing(true)}>{t("columnEditWip", locale)}</MenuItem>
@@ -256,6 +267,7 @@ const ColumnContent = memo(function ColumnContent({
                 </>
               )}
             </MenuButton>
+            )}
           </>
         )}
       </header>
@@ -441,6 +453,7 @@ const CardBody = memo(function CardBody({
           }}
           onPointerEnter={onPointerEnter}
           onContextMenu={(e) => {
+            if (shared.readOnly) return;
             e.preventDefault();
             activateMenu();
             setMenuOpen(true);
@@ -451,7 +464,7 @@ const CardBody = memo(function CardBody({
         </Link>
       )}
       <CardFaceViewers boardId={boardId} cardId={card.id} currentUserId={shared.currentUserId} locale={locale} />
-      {!editing && (
+      {!editing && !shared.readOnly && (
         <div
           className={cn(
             "absolute right-1 top-1.5 transition-opacity",

@@ -15,7 +15,7 @@ const pinSchema = z.object({
 export async function setBoardPinAction(input: { boardId: string; pinned: boolean }) {
   return safeAction(async () => {
     const data = pinSchema.parse(input);
-    const access = await loadBoardAccess(data.boardId);
+    const access = await loadBoardAccess(data.boardId, "view");
     const key = { userId: access.userId, boardId: data.boardId };
     if (data.pinned) {
       await prisma.boardPin.upsert({ where: { userId_boardId: key }, create: key, update: {} });

@@ -15,7 +15,7 @@ export async function toggleCardWatchAction(cardId: string) {
       select: { id: true, column: { select: { boardId: true } } },
     });
     if (!card) throw new ActionError("notFound");
-    await loadBoardAccess(card.column.boardId);
+    await loadBoardAccess(card.column.boardId, "view");
     const key = { cardId_userId: { cardId: card.id, userId: user.id } };
     const existing = await prisma.cardWatcher.findUnique({ where: key });
     if (existing) await prisma.cardWatcher.delete({ where: key });
@@ -29,7 +29,7 @@ export async function toggleBoardWatchAction(boardId: string) {
   return safeAction(async () => {
     const user = await requireUser();
     const id = String(boardId ?? "");
-    await loadBoardAccess(id);
+    await loadBoardAccess(id, "view");
     const key = { boardId_userId: { boardId: id, userId: user.id } };
     const existing = await prisma.boardWatcher.findUnique({ where: key });
     if (existing) await prisma.boardWatcher.delete({ where: key });
