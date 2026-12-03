@@ -3,7 +3,7 @@
   "info": {
     "title": "Kanbun REST API",
     "version": "1.0.0",
-    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags and automation rules, and search cards, with a personal access token. See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
+    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags and automation rules, and search cards, with a personal access token. A token has its user's permissions: board observers can read and comment but get 403 for every other write, and guests only see the boards they are on (docs/ROLES.md). See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
     "license": { "name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/api/v1" }],
@@ -307,7 +307,7 @@
         "tags": ["Comments"],
         "operationId": "createComment",
         "summary": "Comment on a card",
-        "description": "Needs the write scope. `@username` mentions and card watchers are notified. Send an `Idempotency-Key` header to retry safely: a repeated request with the same key on the same card returns the comment the first one created (status 200) and notifies nobody again.",
+        "description": "Needs the write scope. `@username` mentions and card watchers are notified. Send an `Idempotency-Key` header to retry safely: a repeated request with the same key on the same card returns the comment the first one created (status 200) and notifies nobody again. Board observers can comment too.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -819,7 +819,7 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "Forbidden": {
-        "description": "The user can not access this board, or the token lacks the write scope (`insufficient_scope`).",
+        "description": "The user can not access this board, the action needs a board owner or admin, the user is an observer on this board (observers can only read and comment), or the token lacks the write scope (`insufficient_scope`).",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "NotFound": { "description": "No such resource.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
