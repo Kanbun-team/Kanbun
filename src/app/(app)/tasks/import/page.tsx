@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { can } from "@/lib/permissions";
 import { requirePageUser } from "@/auth";
 import { getLocale } from "@/lib/get-locale";
 import { t } from "@/lib/i18n";
@@ -13,7 +15,8 @@ export function generateMetadata() {
 }
 
 export default async function ImportBoardPage() {
-  await requirePageUser();
+  const user = await requirePageUser();
+  if (!can.useInstance(user.role)) notFound();
   const locale = await getLocale();
   return (
     <div className="space-y-6 max-w-2xl">

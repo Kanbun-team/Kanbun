@@ -21,6 +21,7 @@ export type AuditAction =
   | "board.memberAdd"
   | "board.memberRemove"
   | "board.memberRole"
+  | "board.guestInvite"
   | "token.create"
   | "token.revoke"
   | "calendarFeed.create"

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db-local";
 import { auth, requireUser } from "@/auth";
-import { canManageBoard, loadBoardAccess } from "@/server/board-access";
+import { canManageBoard, loadBoardAccess, requireInstanceUser } from "@/server/board-access";
+import { BOARD_ROLES, boardRoleAllowedFor, can } from "@/lib/permissions";
 import { publishBoard, publishBoardList, publishUser } from "@/lib/realtime";
 import { notify, notifyMany } from "@/lib/notifications";
 import { safeAction } from "@/server/safe-action";
@@ -57,6 +58,8 @@ const createBoardSchema = z.object({
 export async function createBoardAction(formData: FormData) {
   return safeAction(async () => {
     const user = await requireUser();
+    // Guests only work on boards they were invited to.
+    requireInstanceUser(user);
     const memberIdsRaw = formData.getAll("memberIds").map(String).filter(Boolean);
     const categoryId = (formData.get("categoryId") as string) || null;
     const data = createBoardSchema.parse({
@@ -69,9 +72,17 @@ export async function createBoardAction(formData: FormData) {
     });
     const content = boardTemplateContent(data.template, await getLocale());
 
-    const uniqueMemberIds = Array.from(
-      new Set(data.memberIds.filter((id) => id !== user.id))
-    );
+    // Guests are invited from board settings (audited, with a chosen role),
+    // never added in passing when a board is created.
+    const requestedIds = Array.from(new Set(data.memberIds.filter((id) => id !== user.id)));
+    const uniqueMemberIds = requestedIds.length
+      ? (
+          await prisma.user.findMany({
+            where: { id: { in: requestedIds }, deactivatedAt: null, role: { not: "guest" } },
+            select: { id: true },
+          })
+        ).map((u) => u.id)
+      : [];
 
     const memberCreates = [
       { userId: user.id, role: "owner" },
@@ -117,19 +128,16 @@ export async function moveBoardAction(input: {
 }) {
   return safeAction(async () => {
     const user = await requireUser();
+    requireInstanceUser(user);
     const data = moveBoardSchema.parse(input);
+    // Categories and order are shared by everyone: observers can not move boards.
+    await loadBoardAccess(data.boardId);
 
     const board = await prisma.board.findUnique({
       where: { id: data.boardId },
-      select: {
-        categoryId: true,
-        members: { where: { userId: user.id }, select: { userId: true } },
-      },
+      select: { categoryId: true },
     });
     if (!board) throw new ActionError("notFound");
-    if (user.role !== "admin" && board.members.length === 0) {
-      throw new ActionError("forbidden");
-    }
 
     if (data.toCategoryId) {
       const cat = await prisma.boardCategory.findUnique({
@@ -179,7 +187,7 @@ const createCategorySchema = z.object({
 
 export async function createBoardCategoryAction(formData: FormData) {
   return safeAction(async () => {
-    await requireUser();
+    requireInstanceUser(await requireUser());
     const data = createCategorySchema.parse({
       name: formData.get("name"),
       color: formData.get("color") || "#64748b",
@@ -316,13 +324,19 @@ async function boardName(boardId: string): Promise<string | null> {
 const memberAddSchema = z.object({
   boardId: z.string().min(1),
   username: z.string().trim().min(1),
+  role: z.enum(["member", "observer"]).default("member"),
 });
 
+/**
+ * Invites an existing account to the board as a member or observer. Adding a
+ * guest is audited as `board.guestInvite`, everyone else as `board.memberAdd`.
+ */
 export async function addBoardMemberAction(formData: FormData) {
   return safeAction(async () => {
     const data = memberAddSchema.parse({
       boardId: formData.get("boardId"),
       username: formData.get("username"),
+      role: formData.get("role") || undefined,
     });
     const access = await loadBoardAccess(data.boardId);
     if (!canManageBoard(access)) throw new ActionError("forbidden");
@@ -334,19 +348,17 @@ export async function addBoardMemberAction(formData: FormData) {
       where: { boardId_userId: { boardId: data.boardId, userId: target.id } },
       select: { role: true },
     });
-    await prisma.boardMember.upsert({
-      where: { boardId_userId: { boardId: data.boardId, userId: target.id } },
-      update: {},
-      create: { boardId: data.boardId, userId: target.id, role: "member" },
+    if (existing) return;
+    await prisma.boardMember.create({
+      data: { boardId: data.boardId, userId: target.id, role: data.role },
     });
-    if (!existing) {
-      await audit({
-        action: "board.memberAdd",
-        actor: await auditActor(),
-        target: { type: "board", id: data.boardId, name: await boardName(data.boardId) },
-        details: { user: target.username, role: "member" },
-      });
-    }
+    await audit({
+      action: can.isGuest(target.role) ? "board.guestInvite" : "board.memberAdd",
+      actor: await auditActor(),
+      target: { type: "board", id: data.boardId, name: await boardName(data.boardId) },
+      details: { user: target.username, role: data.role },
+    });
+    publishUser(target.id);
     revalidatePath(`/tasks/${data.boardId}/settings`);
     publishBoardList();
   });
@@ -355,7 +367,7 @@ export async function addBoardMemberAction(formData: FormData) {
 const memberUpdateSchema = z.object({
   boardId: z.string().min(1),
   userId: z.string().min(1),
-  role: z.enum(["owner", "member"]),
+  role: z.enum(BOARD_ROLES),
 });
 
 export async function updateBoardMemberAction(formData: FormData) {
@@ -369,14 +381,17 @@ export async function updateBoardMemberAction(formData: FormData) {
     if (!canManageBoard(access)) throw new ActionError("forbidden");
     const before = await prisma.boardMember.findUnique({
       where: { boardId_userId: { boardId: data.boardId, userId: data.userId } },
-      select: { role: true },
+      select: { role: true, user: { select: { role: true } } },
     });
+    if (!before) throw new ActionError("notFound");
+    // Guests are members or observers, never owners.
+    if (!boardRoleAllowedFor(before.user.role, data.role)) throw new ActionError("guestRole");
     const updated = await prisma.boardMember.update({
       where: { boardId_userId: { boardId: data.boardId, userId: data.userId } },
       data: { role: data.role },
       select: { user: { select: { username: true } } },
     });
-    if (before && before.role !== data.role) {
+    if (before.role !== data.role) {
       await audit({
         action: "board.memberRole",
         actor: await auditActor(),
@@ -1070,7 +1085,8 @@ export async function addCommentAction(formData: FormData) {
     });
     if (!card) throw new ActionError("notFound");
     const boardId = card.column.boardId;
-    await loadBoardAccess(boardId);
+    // Observers may comment: "view" is enough.
+    await loadBoardAccess(boardId, "view");
     let result: Awaited<ReturnType<typeof createCommentOnce>>;
     try {
       result = await createCommentOnce({ cardId, authorId: user.id, body: body.slice(0, 5000), clientKey });
@@ -1107,7 +1123,7 @@ export async function deleteCommentAction(formData: FormData) {
       },
     });
     if (!comment) throw new ActionError("notFound");
-    const access = await loadBoardAccess(comment.card.column.boardId);
+    const access = await loadBoardAccess(comment.card.column.boardId, "view");
     if (comment.authorId !== user.id && !canManageBoard(access)) throw new ActionError("forbidden");
     await prisma.taskCardComment.delete({ where: { id: commentId } });
     revalidatePath(`/tasks/${comment.card.column.boardId}/cards/${comment.cardId}`);

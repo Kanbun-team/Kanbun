@@ -104,7 +104,7 @@ export const exportBoardSchema = z.object({
   archived: z.boolean().default(false),
   category: z.string().max(80).nullable().optional(),
   createdAt: isoDateTime.optional(),
-  members: z.array(z.object({ username, role: z.enum(["owner", "member"]) })).default([]),
+  members: z.array(z.object({ username, role: z.enum(["owner", "member", "observer"]) })).default([]),
   tags: z.array(exportTagSchema).default([]),
   columns: z.array(exportColumnSchema).max(200),
   templates: z

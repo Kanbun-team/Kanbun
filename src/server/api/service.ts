@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db-local";
 import { PRIORITIES } from "@/lib/labels";
 import { publishBoard } from "@/lib/realtime";
 import { notify } from "@/lib/notifications";
-import { canManageBoard, resolveBoardAccess, type BoardAccess } from "@/server/board-access";
+import { canManageBoard, resolveBoardAccess, visibleBoardsWhere, type AccessNeed, type BoardAccess } from "@/server/board-access";
 import { logActivity, type ActivityEntry } from "@/server/activity";
 import { notifyComment, notifyMoved, notifyNewCards, watchCard } from "@/server/watchers";
 import { trashCard, trashColumn } from "@/server/trash";
@@ -36,8 +36,17 @@ type Tx = Prisma.TransactionClient;
 
 export const actorName = (ctx: ApiContext) => ctx.user.displayName ?? ctx.user.username;
 
-export function access(ctx: ApiContext, boardId: string): Promise<BoardAccess> {
-  return resolveBoardAccess({ id: ctx.user.id, role: ctx.user.role }, boardId);
+/**
+ * The token owner's access to a board, with the same rules as the UI (see
+ * src/server/board-access.ts). Writes need "edit" (the default): observers
+ * get a 403 even with a write-scoped token.
+ */
+export async function access(ctx: ApiContext, boardId: string, need: AccessNeed = "edit"): Promise<BoardAccess> {
+  const a = await resolveBoardAccess({ id: ctx.user.id, role: ctx.user.role }, boardId, "view");
+  if (need === "edit" && !a.canEdit) {
+    throw new ApiError(403, "forbidden", "Observers can read this board and comment, but not change it.");
+  }
+  return a;
 }
 
 export function requireManage(a: BoardAccess): void {
@@ -71,7 +80,7 @@ const idList = z.array(z.string().min(1)).max(50).transform((ids) => [...new Set
 
 export async function listBoards(ctx: ApiContext, page: PageParams) {
   const rows = await prisma.board.findMany({
-    where: ctx.user.role === "admin" ? {} : { members: { some: { userId: ctx.user.id } } },
+    where: visibleBoardsWhere(ctx.user),
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     skip: page.skip,
     take: page.take + 1,
@@ -80,7 +89,7 @@ export async function listBoards(ctx: ApiContext, page: PageParams) {
 }
 
 export async function getBoard(ctx: ApiContext, boardId: string) {
-  await access(ctx, boardId);
+  await access(ctx, boardId, "view");
   const board = await prisma.board.findUnique({
     where: { id: boardId },
     include: { columns: { orderBy: { position: "asc" } }, tags: { orderBy: { position: "asc" } } },
@@ -90,13 +99,13 @@ export async function getBoard(ctx: ApiContext, boardId: string) {
 }
 
 export async function listColumns(ctx: ApiContext, boardId: string) {
-  await access(ctx, boardId);
+  await access(ctx, boardId, "view");
   const cols = await prisma.boardColumn.findMany({ where: { boardId }, orderBy: { position: "asc" } });
   return { data: cols.map(columnJson) };
 }
 
 export async function listTags(ctx: ApiContext, boardId: string) {
-  await access(ctx, boardId);
+  await access(ctx, boardId, "view");
   const tags = await prisma.boardTag.findMany({ where: { boardId }, orderBy: { position: "asc" } });
   return { data: tags.map(tagJson) };
 }
@@ -120,7 +129,7 @@ export async function createTag(ctx: ApiContext, boardId: string, body: unknown)
 
 /** Automation rules of a board, oldest first (the order they run in). Written in api/automations.ts. */
 export async function listAutomations(ctx: ApiContext, boardId: string) {
-  await access(ctx, boardId);
+  await access(ctx, boardId, "view");
   const rules = await prisma.automationRule.findMany({ where: { boardId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   return { data: rules.map(automationJson) };
 }
@@ -226,7 +235,7 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
     tag: query.get("tag") ?? undefined,
     updatedSince: query.get("updatedSince") ?? undefined,
   });
-  await access(ctx, boardId);
+  await access(ctx, boardId, "view");
   const where: Prisma.TaskCardWhereInput = { column: { boardId } };
   if (q.archived === "false") where.archivedAt = null;
   else if (q.archived === "true") where.archivedAt = { not: null };
@@ -246,15 +255,15 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
   return rows.map(cardJson);
 }
 
-export async function loadCard(ctx: ApiContext, cardId: string) {
+export async function loadCard(ctx: ApiContext, cardId: string, need: AccessNeed = "edit") {
   const card = await prisma.taskCard.findUnique({ where: { id: cardId }, include: cardInclude });
   if (!card) throw notFound("Card");
-  const a = await access(ctx, card.column.boardId);
+  const a = await access(ctx, card.column.boardId, need);
   return { card, access: a };
 }
 
 export async function getCard(ctx: ApiContext, cardId: string) {
-  return cardJson((await loadCard(ctx, cardId)).card);
+  return cardJson((await loadCard(ctx, cardId, "view")).card);
 }
 
 /** Puts a card at `position` (clamped) in `columnId` and renumbers that column. */
@@ -507,7 +516,7 @@ export async function deleteCard(ctx: ApiContext, cardId: string) {
 // ---------------------------------------------------------------------------
 
 export async function listComments(ctx: ApiContext, cardId: string, page: PageParams) {
-  await loadCard(ctx, cardId);
+  await loadCard(ctx, cardId, "view");
   const rows = await prisma.taskCardComment.findMany({
     where: { cardId },
     include: commentInclude,
@@ -533,7 +542,8 @@ export async function addComment(ctx: ApiContext, cardId: string, body: unknown,
   } catch {
     throw new ApiError(400, "invalid_idempotency_key", "Idempotency-Key must be 1 to 100 letters, digits or _ . : -");
   }
-  const { card } = await loadCard(ctx, cardId);
+  // Observers may comment.
+  const { card } = await loadCard(ctx, cardId, "view");
   const boardId = card.column.boardId;
   const userId = ctx.user.id;
   let result: Awaited<ReturnType<typeof createCommentOnce>>;

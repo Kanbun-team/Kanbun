@@ -428,6 +428,11 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
       icon: <Trash2 size={16} aria-hidden />,
       run: () => void trash(card),
     };
+    if (!card.board.canEdit) {
+      // Observers: open, watch and copy the link; nothing that changes the card.
+      items.push(watchItem, copyItem);
+      return items;
+    }
     if (card.archived) {
       // Off the board: bring it back first; moves and edits come after.
       const column = card.board.columns.find((c) => c.id === card.columnId)?.name ?? "";
@@ -573,7 +578,7 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
   const actions: PaletteItem[] = useMemo(() => {
     const list: PaletteItem[] = [];
     const board = context.board;
-    if (board && board.columns.length > 0) {
+    if (board && board.canEdit && board.columns.length > 0) {
       list.push({
         id: "new-card",
         label: t("paletteNewCard", locale).replace("{board}", board.name),

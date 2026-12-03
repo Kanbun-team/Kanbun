@@ -31,7 +31,7 @@ import { buildCalendar, type IcalEvent } from "@/lib/ical";
 import { isLocale, t, type Locale } from "@/lib/i18n";
 import { APP_VERSION } from "@/lib/version";
 import { audit } from "@/server/audit";
-import { resolveBoardAccess } from "@/server/board-access";
+import { resolveBoardAccess, visibleBoardsWhere } from "@/server/board-access";
 import { appBaseUrl } from "@/server/email";
 
 /** Most events in one feed; the latest deadlines are kept. */
@@ -57,7 +57,7 @@ const feedKeyOf = (boardId: string | null) => boardId ?? PERSONAL_FEED_KEY;
 
 /** A board feed needs a user who can open the board now. Returns the board's name. */
 async function requireFeedBoard(user: FeedUser, boardId: string): Promise<string> {
-  await resolveBoardAccess(user, boardId); // throws notFound / forbidden
+  await resolveBoardAccess(user, boardId, "view"); // throws notFound / forbidden
   const board = await prisma.board.findUnique({ where: { id: boardId }, select: { name: true } });
   if (!board) throw new ActionError("notFound");
   return board.name;
@@ -178,7 +178,7 @@ export async function renderFeed(segment: string, now: Date = new Date()): Promi
       ...LIVE_CARD,
       deadline: { not: null },
       assignees: { some: { userId: user.id } },
-      column: { board: { archived: false, ...(isAdmin ? {} : { members: { some: { userId: user.id } } }) } },
+      column: { board: { archived: false, ...visibleBoardsWhere(user) } },
     };
     name = t("calendarFeedPersonalName", locale);
   }

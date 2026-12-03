@@ -25,7 +25,8 @@ import { CardPresence } from "@/components/presence/Presence";
 import CardWatchToggle from "@/components/card/CardWatchToggle";
 import { deleteCardAction } from "@/server/tasks-actions";
 import { archiveCardAction, restoreArchivedCardAction } from "@/server/archive-actions";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Eye } from "lucide-react";
+import { SharedCardBody } from "@/components/share/SharedBoardView";
 import { parseMentions } from "@/lib/notifications";
 import { activityRule, parseActivityData } from "@/lib/activity";
 import { FULL_LIMITS, toOfflineCard, type StoredCard } from "@/lib/offline-card";
@@ -47,7 +48,7 @@ export default async function CardDetail({
   const me = await requirePageUser();
   let access;
   try {
-    access = await loadBoardAccess(boardId);
+    access = await loadBoardAccess(boardId, "view");
   } catch {
     notFound();
   }
@@ -114,6 +115,9 @@ export default async function CardDetail({
   ]);
   const candidates = allCards.filter((c) => !linkedIds.has(c.id));
   const canManage = canManageBoard(access);
+  // Observers read the card and comment; every edit control is left out (and
+  // the server refuses the writes anyway, see src/server/board-access.ts).
+  const readOnly = !access.canEdit;
 
   const [recentActivity, mentionedUsers] = await Promise.all([
     // The newest 300 entries; the timeline shows them oldest first.
@@ -167,7 +171,7 @@ export default async function CardDetail({
   };
 
   return (
-    <CardOffline record={offlineRecord} userId={me.id} locale={locale} gate={!panel}>
+    <CardOffline record={offlineRecord} userId={me.id} locale={locale} gate={!panel} readOnly={readOnly}>
       <div className="space-y-6">
         <div className="flex items-center justify-between flex-wrap gap-2">
           {panel ? (
@@ -181,7 +185,7 @@ export default async function CardDetail({
           )}
           <div className="flex items-center gap-1 ml-auto">
             <CardWatchToggle cardId={card.id} userId={me.id} />
-            {!card.archivedAt && (
+            {!readOnly && !card.archivedAt && (
               <ActionForm
                 action={archiveCardAction}
                 undo
@@ -195,10 +199,12 @@ export default async function CardDetail({
                 </button>
               </ActionForm>
             )}
-            <ActionForm action={deleteCardAction} undo success={t("cardDeleted", locale)} redirectTo={`/tasks/${boardId}`}>
-              <input type="hidden" name="cardId" value={card.id} />
-              <button className={buttonClass("ghost", "sm", "text-danger hover:text-danger")}>{t("cardDelete", locale)}</button>
-            </ActionForm>
+            {!readOnly && (
+              <ActionForm action={deleteCardAction} undo success={t("cardDeleted", locale)} redirectTo={`/tasks/${boardId}`}>
+                <input type="hidden" name="cardId" value={card.id} />
+                <button className={buttonClass("ghost", "sm", "text-danger hover:text-danger")}>{t("cardDelete", locale)}</button>
+              </ActionForm>
+            )}
           </div>
         </div>
 
@@ -216,7 +222,7 @@ export default async function CardDetail({
                 {t("archiveTitle", locale)}
               </Link>
             </p>
-            <ActionForm
+            {!readOnly && <ActionForm
               action={restoreArchivedCardAction}
               success={t("cardRestoredToast", locale).replace("{title}", card.title).replace("{column}", card.column.name)}
             >
@@ -225,13 +231,69 @@ export default async function CardDetail({
                 <ArchiveRestore size={16} aria-hidden />
                 {t("cardRestore", locale)}
               </button>
-            </ActionForm>
+            </ActionForm>}
           </div>
         )}
 
-        <CardTitleEditor cardId={card.id} initialTitle={card.title} locale={locale} />
+        {readOnly && (
+          <p role="note" className="flex items-center gap-2 rounded-panel border border-line bg-surface px-4 py-2 text-sm text-ink-muted">
+            <Eye size={16} aria-hidden className="shrink-0" />
+            {t("observerNote", locale)}
+          </p>
+        )}
+
+        {readOnly ? (
+          <h1 className="text-xl font-semibold break-words">{card.title}</h1>
+        ) : (
+          <CardTitleEditor cardId={card.id} initialTitle={card.title} locale={locale} />
+        )}
         <CardPresence boardId={boardId} cardId={card.id} currentUserId={me.id} locale={locale} />
 
+        {readOnly ? (
+          <div className="space-y-6">
+            <SharedCardBody
+              locale={locale}
+              attachmentHref={(id) => `/api/attachments/${id}?download=1`}
+              card={{
+                id: card.id,
+                title: card.title,
+                columnName: card.column.name,
+                description: card.description ?? "",
+                priority: card.priority,
+                coverColor: card.coverColor,
+                deadline: card.deadline ? card.deadline.toISOString() : null,
+                assignees: card.assignees.map((a) => a.user.displayName ?? a.user.username),
+                tags: board.tags
+                  .filter((tt) => card.tags.some((ct) => ct.tagId === tt.id))
+                  .map((tt) => ({ id: tt.id, name: tt.name, color: tt.color })),
+                checklist: card.subtasks.map((s) => ({
+                  id: s.id,
+                  title: s.title,
+                  done: s.done,
+                  dueDate: s.dueDate ? s.dueDate.toISOString().slice(0, 10) : null,
+                })),
+                attachments: card.attachments.map((a) => ({ id: a.id, fileName: a.fileName, mimeType: a.mimeType, size: a.size })),
+                blockedBy: card.blockedBy.map((b) => b.blocker.title),
+              }}
+            />
+            <section>
+              <Comments
+                cardId={card.id}
+                locale={locale}
+                comments={card.comments.map((c) => ({
+                  id: c.id,
+                  body: c.body,
+                  createdAt: c.createdAt.toISOString(),
+                  author: c.author,
+                  canDelete: c.authorId === me.id,
+                }))}
+                activity={timeline.map((a) => ({ ...a, undoRunId: undefined }))}
+                members={board.members.map((m) => m.user)}
+                mentionable={mentionedUsers.map((u) => u.username)}
+              />
+            </section>
+          </div>
+        ) : (
         <div className={panel ? "grid gap-6" : "grid lg:grid-cols-3 gap-6"}>
           <div className={panel ? "space-y-6 order-2" : "lg:col-span-2 space-y-6"}>
             <section>
@@ -351,6 +413,7 @@ export default async function CardDetail({
             </section>
           </aside>
         </div>
+        )}
       </div>
     </CardOffline>
   );

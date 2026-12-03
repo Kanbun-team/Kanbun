@@ -16,12 +16,15 @@ export default function CardOffline({
   userId,
   locale,
   gate,
+  readOnly = false,
   children,
 }: {
   record: StoredCard;
   userId: string;
   locale: Locale;
   gate: boolean;
+  /** Board observers: only comments can be queued. */
+  readOnly?: boolean;
   children: ReactNode;
 }) {
   const online = useOnline();
@@ -43,6 +46,7 @@ export default function CardOffline({
         userId={userId}
         locale={locale}
         initial={record}
+        readOnly={readOnly}
       />
     </>
   );

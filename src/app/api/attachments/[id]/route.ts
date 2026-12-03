@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   if (!attachment) return new Response("Not found", { status: 404 });
   try {
-    await loadBoardAccess(attachment.card.column.boardId);
+    await loadBoardAccess(attachment.card.column.boardId, "view");
   } catch {
     // Same answer whether the file exists or not.
     return new Response("Not found", { status: 404 });

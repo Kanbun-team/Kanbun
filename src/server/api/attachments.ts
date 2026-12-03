@@ -6,7 +6,7 @@
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db-local";
-import { canManageBoard } from "@/server/board-access";
+import { canManageBoard, type AccessNeed } from "@/server/board-access";
 import { maxAttachmentBytes } from "@/server/attachment-storage";
 import { wantsThumbnail } from "@/server/attachment-thumbnails";
 import {
@@ -24,7 +24,7 @@ const json = (a: Row) => attachmentJson(a, wantsThumbnail(a.mimeType, a.width));
 
 /** A card's files, oldest first (the card panel's order). */
 export async function listAttachments(ctx: ApiContext, cardId: string) {
-  await loadCard(ctx, cardId);
+  await loadCard(ctx, cardId, "view");
   const rows = await prisma.cardAttachment.findMany({
     where: { cardId },
     include: attachmentInclude,
@@ -65,18 +65,18 @@ export async function uploadAttachment(ctx: ApiContext, cardId: string, req: Nex
 }
 
 /** 404 when there is no such attachment, 403 without access to its board. */
-async function loadAttachment(ctx: ApiContext, attachmentId: string) {
+async function loadAttachment(ctx: ApiContext, attachmentId: string, need: AccessNeed = "edit") {
   const attachment = await prisma.cardAttachment.findUnique({
     where: { id: attachmentId },
     include: { ...attachmentInclude, card: { select: { column: { select: { boardId: true } } } } },
   });
   if (!attachment) throw notFound("Attachment");
-  const boardAccess = await access(ctx, attachment.card.column.boardId);
+  const boardAccess = await access(ctx, attachment.card.column.boardId, need);
   return { attachment, boardAccess, boardId: attachment.card.column.boardId };
 }
 
 export async function getAttachment(ctx: ApiContext, attachmentId: string) {
-  return json((await loadAttachment(ctx, attachmentId)).attachment);
+  return json((await loadAttachment(ctx, attachmentId, "view")).attachment);
 }
 
 /**
@@ -84,7 +84,7 @@ export async function getAttachment(ctx: ApiContext, attachmentId: string) {
  * or with `thumb` the WebP preview of a large image when there is one.
  */
 export async function downloadAttachment(ctx: ApiContext, attachmentId: string, thumb: boolean) {
-  const { attachment } = await loadAttachment(ctx, attachmentId);
+  const { attachment } = await loadAttachment(ctx, attachmentId, "view");
   const res = await attachmentFileResponse(attachment, { inline: false, thumb, cacheControl: "no-store" });
   if (!res) throw new ApiError(404, "not_found", "The attachment's file is missing from storage.");
   return res;

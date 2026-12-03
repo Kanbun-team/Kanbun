@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   "cardArchived",
   "backupFailed",
   "backupBusy",
+  "guestRole",
   "unknown",
 ] as const;
 

@@ -46,25 +46,33 @@ export function priorityBadgeClass(p: string): string | null {
   }
 }
 
-export const ROLES = ["member", "admin"] as const;
+export const ROLES = ["member", "admin", "guest"] as const;
 export type Role = (typeof ROLES)[number];
 
 export function asAppRole(role: string): Role {
-  return role === "admin" ? "admin" : "member";
+  return role === "admin" ? "admin" : role === "guest" ? "guest" : "member";
 }
 
 export function roleFullLabel(role: string, locale: Locale): string {
-  return asAppRole(role) === "admin" ? t("roleAdmin", locale) : t("roleMember", locale);
+  const r = asAppRole(role);
+  return r === "admin" ? t("roleAdmin", locale) : r === "guest" ? t("roleGuest", locale) : t("roleMember", locale);
 }
 
 export function roleBadgeClass(role: string): string {
-  return asAppRole(role) === "admin"
+  const r = asAppRole(role);
+  return r === "admin"
     ? "bg-accent-soft text-accent"
-    : "bg-ink/5 text-ink-muted";
+    : r === "guest"
+      ? "bg-warning/10 text-warning"
+      : "bg-ink/5 text-ink-muted";
 }
 
 export function boardRoleLabel(role: string, locale: Locale): string {
-  return role === "owner" ? t("boardOwner", locale) : t("boardMember", locale);
+  return role === "owner"
+    ? t("boardOwner", locale)
+    : role === "observer"
+      ? t("boardObserver", locale)
+      : t("boardMember", locale);
 }
 
 export function statusLabel(done: boolean, locale: Locale): string {

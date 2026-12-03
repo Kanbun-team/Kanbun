@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const user = (await auth())?.user;
   if (!user?.id) return fail("unauthorized", 401);
   try {
-    await loadBoardAccess(id);
+    await loadBoardAccess(id, "view");
   } catch (err) {
     const code = err instanceof ActionError ? err.code : "unknown";
     // Same answer for a board that does not exist and one the user can not open.

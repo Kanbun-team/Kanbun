@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { visibleBoardsWhere } from "@/server/board-access";
 import { cookies } from "next/headers";
 import { requirePageUser } from "@/auth";
+import { can } from "@/lib/permissions";
 import { prisma } from "@/lib/db-local";
 import { getLocale } from "@/lib/get-locale";
 import { t } from "@/lib/i18n";
@@ -25,12 +27,14 @@ const userSelect = { id: true, username: true, displayName: true, avatarUrl: tru
 export default async function TasksIndexPage() {
   const user = await requirePageUser();
   const locale = await getLocale();
-  const isAdmin = user.role === "admin";
+  // Guests see their boards and nothing else of the instance: no people
+  // directory, no categories they have no board in, no "New board".
+  const isGuest = can.isGuest(user.role);
   const recentIds = parseRecentBoards((await cookies()).get(RECENT_BOARDS_COOKIE)?.value);
 
   const [boardsRaw, otherUsers, categories, pins] = await Promise.all([
     prisma.board.findMany({
-      where: isAdmin ? {} : { members: { some: { userId: user.id } } },
+      where: visibleBoardsWhere(user),
       orderBy: [{ archived: "asc" }, { position: "asc" }, { updatedAt: "desc" }],
       select: {
         id: true,
@@ -51,11 +55,13 @@ export default async function TasksIndexPage() {
       },
     }),
     prisma.user.findMany({
-      where: { id: { not: user.id }, deactivatedAt: null },
+      // Guests are invited from board settings, not picked for a new board.
+      where: isGuest ? { id: "" } : { id: { not: user.id }, deactivatedAt: null, role: { not: "guest" } },
       orderBy: [{ displayName: "asc" }, { username: "asc" }],
       select: userSelect,
     }),
     prisma.boardCategory.findMany({
+      where: isGuest ? { boards: { some: visibleBoardsWhere(user) } } : {},
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       select: { id: true, name: true, color: true },
     }),
@@ -101,8 +107,8 @@ export default async function TasksIndexPage() {
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="text-lg font-semibold">{t("boardsTitle", locale)}</h1>
         <div className="flex items-center gap-2 flex-wrap">
-          <CreateCategoryModal locale={locale} />
-          {boards.length > 0 && <CreateBoardModal users={otherUsers} categories={categories} locale={locale} />}
+          {!isGuest && <CreateCategoryModal locale={locale} />}
+          {!isGuest && boards.length > 0 && <CreateBoardModal users={otherUsers} categories={categories} locale={locale} />}
         </div>
       </header>
 
@@ -110,9 +116,9 @@ export default async function TasksIndexPage() {
         <EmptyState
           icon={<LayoutDashboard size={20} />}
           title={t("homeEmptyTitle", locale)}
-          action={<CreateBoardModal users={otherUsers} categories={categories} locale={locale} />}
+          action={isGuest ? undefined : <CreateBoardModal users={otherUsers} categories={categories} locale={locale} />}
         >
-          {t("homeEmpty", locale)}
+          {isGuest ? t("homeEmptyGuest", locale) : t("homeEmpty", locale)}
         </EmptyState>
       )}
 
@@ -155,7 +161,7 @@ export default async function TasksIndexPage() {
         </section>
       )}
 
-      <CategorizedBoards boards={boards} categories={categories} users={otherUsers} locale={locale} />
+      <CategorizedBoards boards={boards} categories={categories} users={otherUsers} locale={locale} readOnly={isGuest} />
     </div>
   );
 }

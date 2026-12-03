@@ -20,6 +20,8 @@ export interface PaletteBoard {
   id: string;
   name: string;
   columns: PaletteColumn[];
+  /** False for observers: no new cards, moves or edits from the palette. */
+  canEdit: boolean;
 }
 
 export interface PaletteTag {
@@ -69,20 +71,20 @@ const person = { select: { id: true, username: true, displayName: true, avatarUr
 
 const idSchema = z.string().min(1).max(64);
 
-async function boardWithColumns(boardId: string): Promise<PaletteBoard> {
+async function boardWithColumns(boardId: string, canEdit: boolean): Promise<PaletteBoard> {
   const board = await prisma.board.findUnique({
     where: { id: boardId },
     select: { id: true, name: true, columns: { orderBy: { position: "asc" }, select: { id: true, name: true } } },
   });
   if (!board) throw new ActionError("notFound");
-  return board;
+  return { ...board, canEdit };
 }
 
 export async function paletteBoardAction(boardId: string): Promise<ActionResult<PaletteBoard>> {
   return safeAction(async () => {
     const id = idSchema.parse(boardId);
-    await loadBoardAccess(id);
-    return boardWithColumns(id);
+    const access = await loadBoardAccess(id, "view");
+    return boardWithColumns(id, access.canEdit);
   });
 }
 
@@ -105,9 +107,9 @@ export async function paletteCardAction(cardId: string): Promise<ActionResult<Pa
     });
     if (!card) throw new ActionError("notFound");
     const boardId = card.column.boardId;
-    const access = await loadBoardAccess(boardId);
+    const access = await loadBoardAccess(boardId, "view");
     const [board, members, tags, watcher] = await Promise.all([
-      boardWithColumns(boardId),
+      boardWithColumns(boardId, access.canEdit),
       prisma.boardMember.findMany({
         where: { boardId, user: { deactivatedAt: null } },
         select: { user: person },
@@ -137,7 +139,7 @@ export async function paletteCardAction(cardId: string): Promise<ActionResult<Pa
       priority: card.priority,
       meId: access.userId,
       assignedToMe: assigned.has(access.userId),
-      canAssignMe: assigned.has(access.userId) || isMember,
+      canAssignMe: access.canEdit && (assigned.has(access.userId) || isMember),
       deadline: card.deadline ? card.deadline.toISOString() : null,
       tags: tags.map((tg) => ({ ...tg, on: tagged.has(tg.id) })),
       people: [...people.values()],

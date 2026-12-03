@@ -7,7 +7,7 @@ import { getLocale } from "@/lib/get-locale";
 import ActionForm from "@/components/ui/ActionForm";
 import { buttonClass } from "@/components/ui/button";
 import { t, formatDateTime } from "@/lib/i18n";
-import { asAppRole, roleBadgeClass, roleFullLabel } from "@/lib/labels";
+import { asAppRole, boardRoleLabel, roleBadgeClass, roleFullLabel } from "@/lib/labels";
 import { isOnline } from "@/lib/sessions";
 import {
   adminCreateUserAction,
@@ -43,6 +43,12 @@ export default async function AdminUsersPage() {
       },
       identities: { where: { provider: SSO_PROVIDER_ID }, select: { email: true }, take: 1 },
     },
+  });
+
+  const boards = await prisma.board.findMany({
+    where: { archived: false },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
   });
 
   const adminCount = users.filter((u) => asAppRole(u.role) === "admin").length;
@@ -82,11 +88,35 @@ export default async function AdminUsersPage() {
             </label>
             <label className="block">
               <span className="text-sm text-ink-muted">{t("adminRole", locale)}</span>
-              <select name="role" defaultValue="member">
+              <select name="role" defaultValue="member" aria-describedby="new-user-role-help">
                 <option value="member">{roleFullLabel("member", locale)}</option>
+                <option value="guest">{roleFullLabel("guest", locale)}</option>
                 <option value="admin">{roleFullLabel("admin", locale)}</option>
               </select>
             </label>
+            <p id="new-user-role-help" className="text-xs text-ink-muted -mt-2">{t("adminGuestHelp", locale)}</p>
+            {boards.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-sm text-ink-muted">{t("adminInviteBoard", locale)}</span>
+                  <select name="boardId" defaultValue="">
+                    <option value="">{t("adminInviteBoardNone", locale)}</option>
+                    {boards.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-sm text-ink-muted">{t("boardRoleLabel", locale)}</span>
+                  <select name="boardRole" defaultValue="member">
+                    <option value="member">{boardRoleLabel("member", locale)}</option>
+                    <option value="observer">{boardRoleLabel("observer", locale)}</option>
+                  </select>
+                </label>
+              </div>
+            )}
             <button className={buttonClass("primary", "md", "w-full")}>
               {t("create", locale)}
             </button>
@@ -172,6 +202,7 @@ export default async function AdminUsersPage() {
                       <span className="text-sm text-ink-muted">{t("adminRole", locale)}</span>
                       <select name="role" defaultValue={role} disabled={isMe}>
                         <option value="member">{roleFullLabel("member", locale)}</option>
+                        <option value="guest">{roleFullLabel("guest", locale)}</option>
                         <option value="admin">{roleFullLabel("admin", locale)}</option>
                       </select>
                       {isMe && (

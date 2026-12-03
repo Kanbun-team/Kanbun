@@ -30,6 +30,8 @@ interface Props {
   categories: CategoryOption[];
   users: UserOption[];
   locale: Locale;
+  /** Guests can not create boards or rearrange them (categories are instance-wide). */
+  readOnly?: boolean;
 }
 
 const GRID_CLASS = BOARD_GRID_CLASS;
@@ -70,7 +72,7 @@ interface DragOver {
   fullIndex: number;
 }
 
-export default function CategorizedBoards({ boards: initial, categories, users, locale }: Props) {
+export default function CategorizedBoards({ boards: initial, categories, users, locale, readOnly = false }: Props) {
   const [boards, setBoards] = useSyncedState<Board[]>(initial);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<DragOver | null>(null);
@@ -215,11 +217,12 @@ export default function CategorizedBoards({ boards: initial, categories, users, 
               key={b.id}
               className={cn(
                 "relative h-full transition-[opacity,transform] duration-200",
-                "cursor-grab active:cursor-grabbing",
+                !readOnly && "cursor-grab active:cursor-grabbing",
                 isSource && "opacity-30 scale-[0.98]"
               )}
-              draggable
+              draggable={!readOnly}
               onDragStart={(e) => {
+                if (readOnly) return;
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("text/plain", b.id);
                 // Defer state update so the browser captures the original
@@ -327,7 +330,7 @@ export default function CategorizedBoards({ boards: initial, categories, users, 
                 {cat.name}
               </h2>
               <span className="text-sm text-ink-muted tabular-nums">{list.length}</span>
-              <span className="ml-auto">
+              {!readOnly && <span className="ml-auto">
                 <CreateBoardModal
                   users={users}
                   categories={categories}
@@ -336,7 +339,7 @@ export default function CategorizedBoards({ boards: initial, categories, users, 
                   variant="inline"
                   inlineLabel={t("boardNewIn", locale).replace("{category}", cat.name)}
                 />
-              </span>
+              </span>}
             </header>
             {renderGrid(list, cat.id)}
           </section>

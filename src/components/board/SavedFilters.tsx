@@ -19,6 +19,7 @@ export default function SavedFilters({
   filtering,
   setFilters,
   locale,
+  canSave = true,
 }: {
   boardId: string;
   saved: SavedFilterDTO[];
@@ -26,6 +27,8 @@ export default function SavedFilters({
   filtering: boolean;
   setFilters: (next: Filters) => void;
   locale: Locale;
+  /** Saved filters are shared with the board: observers apply them but do not save new ones. */
+  canSave?: boolean;
 }) {
   const [naming, setNaming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,7 +92,7 @@ export default function SavedFilters({
     }
   }
 
-  if (saved.length === 0 && !filtering) return null;
+  if (saved.length === 0 && (!filtering || !canSave)) return null;
 
   return (
     <div className="pt-2 border-t border-line space-y-1.5">
@@ -179,7 +182,7 @@ export default function SavedFilters({
           </ul>
         </>
       )}
-      {filtering &&
+      {filtering && canSave &&
         (naming ? (
           <form
             className="flex gap-1.5"

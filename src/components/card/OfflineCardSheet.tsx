@@ -13,6 +13,7 @@ export default function OfflineCardSheet({
   userId,
   locale,
   fallback,
+  readOnly = false,
   onClose,
 }: {
   boardId: string;
@@ -20,11 +21,12 @@ export default function OfflineCardSheet({
   userId: string;
   locale: Locale;
   fallback?: BoardCardFallback;
+  readOnly?: boolean;
   onClose: () => void;
 }) {
   return (
     <CardSheet boardHref={`/tasks/${boardId}`} locale={locale} onClose={onClose}>
-      <OfflineCardView key={cardId} boardId={boardId} cardId={cardId} userId={userId} locale={locale} fallback={fallback} />
+      <OfflineCardView key={cardId} boardId={boardId} cardId={cardId} userId={userId} locale={locale} fallback={fallback} readOnly={readOnly} />
     </CardSheet>
   );
 }

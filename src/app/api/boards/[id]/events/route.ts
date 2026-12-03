@@ -20,7 +20,7 @@ export async function GET(
   // Only members (or admins) of the board may listen to its event stream.
   let access;
   try {
-    access = await loadBoardAccess(id);
+    access = await loadBoardAccess(id, "view");
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

@@ -85,8 +85,20 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** The read-only details of one card, inside SharedCardDialog. */
-export function SharedCardBody({ card, locale }: { card: SharedCard; locale: Locale }) {
+/**
+ * The read-only details of one card, inside SharedCardDialog and, for board
+ * observers, in the card panel. `attachmentHref` (signed-in observers only)
+ * turns attachment names into downloads; share links never get it.
+ */
+export function SharedCardBody({
+  card,
+  locale,
+  attachmentHref,
+}: {
+  card: SharedCard;
+  locale: Locale;
+  attachmentHref?: (id: string) => string;
+}) {
   const deadline = card.deadline ? relativeDeadline(card.deadline, locale) : null;
   const badge = priorityBadgeClass(card.priority);
   const done = card.checklist.filter((i) => i.done).length;
@@ -213,13 +225,19 @@ export function SharedCardBody({ card, locale }: { card: SharedCard; locale: Loc
                 <li key={a.id} className="flex items-center gap-3 rounded-card border border-line bg-surface p-2">
                   <Paperclip size={16} aria-hidden className="text-ink-muted shrink-0" />
                   <span className="flex-1 min-w-0">
-                    <span className="block truncate">{a.fileName}</span>
+                    {attachmentHref ? (
+                      <a href={attachmentHref(a.id)} className="block truncate text-accent hover:underline" download>
+                        {a.fileName}
+                      </a>
+                    ) : (
+                      <span className="block truncate">{a.fileName}</span>
+                    )}
                     <span className="block text-xs text-ink-muted">{formatBytes(a.size, nf)}</span>
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-sm text-ink-muted">{t("shareViewAttachmentsHint", locale)}</p>
+            {!attachmentHref && <p className="mt-2 text-sm text-ink-muted">{t("shareViewAttachmentsHint", locale)}</p>}
           </>
         )}
       </section>

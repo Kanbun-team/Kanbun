@@ -1,4 +1,5 @@
 import { requirePageUser } from "@/auth";
+import { visibleBoardsWhere } from "@/server/board-access";
 import { prisma } from "@/lib/db-local";
 import { getLocale } from "@/lib/get-locale";
 import { formatDate, t, type DictKey } from "@/lib/i18n";
@@ -63,7 +64,7 @@ export default async function MyWorkPage() {
       column: {
         board: {
           archived: false,
-          ...(user.role === "admin" ? {} : { members: { some: { userId: user.id } } }),
+          ...visibleBoardsWhere(user),
         },
       },
     },
@@ -100,7 +101,7 @@ export default async function MyWorkPage() {
         column: {
           board: {
             archived: false,
-            ...(user.role === "admin" ? {} : { members: { some: { userId: user.id } } }),
+            ...visibleBoardsWhere(user),
           },
         },
       },

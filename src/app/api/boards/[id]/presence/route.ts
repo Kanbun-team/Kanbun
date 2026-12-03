@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let access;
   try {
-    access = await loadBoardAccess(id);
+    access = await loadBoardAccess(id, "view");
   } catch {
     return new Response("Forbidden", { status: 403 });
   }

@@ -3,6 +3,7 @@
 // part, in the reader's language. Board and card names are only revealed to
 // people who can open the board; everyone else gets the plain app title.
 
+import { visibleBoardsWhere } from "@/server/board-access";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { auth } from "@/auth";
@@ -19,7 +20,7 @@ const visibleBoard = cache(async (boardId: string): Promise<{ name: string } | n
   const user = session?.user;
   if (!user?.id) return null;
   return prisma.board.findFirst({
-    where: { id: boardId, ...(user.role === "admin" ? {} : { members: { some: { userId: user.id } } }) },
+    where: { id: boardId, ...visibleBoardsWhere(user) },
     select: { name: true },
   });
 });

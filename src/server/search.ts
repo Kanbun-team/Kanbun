@@ -5,6 +5,8 @@
 
 import { DbPrisma as Prisma, prisma } from "@/lib/db-local";
 import { isPostgres } from "@/lib/db-provider";
+import { can } from "@/lib/permissions";
+import { visibleBoardsWhere } from "@/server/board-access";
 import { buildFtsQuery, buildTsQuery, MARK_END, MARK_START, MAX_QUERY_LENGTH, matchesTerms, searchTerms } from "@/lib/search-query";
 
 export interface SearchUser {
@@ -26,9 +28,14 @@ export interface CardSearchRow {
 
 type SqlFragment = ReturnType<typeof Prisma.sql>;
 
-/** Only boards the user can open: every board for admins, else boards they are a member of. */
+/**
+ * Only boards the user can open: every board for admins, else boards they are
+ * a member of in any role (observers included). The SQL twin of
+ * visibleBoardsWhere() in src/server/board-access.ts; it is what keeps guests
+ * from finding cards on boards they were not invited to.
+ */
 function accessFilter(user: SearchUser): SqlFragment {
-  return user.role === "admin"
+  return can.isAdmin(user.role)
     ? Prisma.sql``
     : Prisma.sql`AND EXISTS (SELECT 1 FROM "BoardMember" m WHERE m."boardId" = b."id" AND m."userId" = ${user.id})`;
 }
@@ -59,7 +66,7 @@ export async function searchBoards(user: SearchUser, input: string, limit: numbe
   const terms = searchTerms(input.slice(0, MAX_QUERY_LENGTH));
   if (!terms.length) return [];
   const rows = await prisma.board.findMany({
-    where: { archived: false, ...(user.role === "admin" ? {} : { members: { some: { userId: user.id } } }) },
+    where: { archived: false, ...visibleBoardsWhere(user) },
     select: { id: true, name: true, color: true },
     orderBy: [{ position: "asc" }, { name: "asc" }],
   });
