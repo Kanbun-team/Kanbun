@@ -1,0 +1,118 @@
+{
+  "expand": "schema,names",
+  "startAt": 0,
+  "maxResults": 50,
+  "total": 4,
+  "issues": [
+    {
+      "id": "10010",
+      "key": "PRJ-10",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10010",
+      "fields": {
+        "summary": "Login fails on Safari",
+        "issuetype": { "name": "Bug", "subtask": false },
+        "project": { "key": "PRJ", "name": "Customer Portal" },
+        "status": { "name": "Selected for Development", "statusCategory": { "key": "new", "name": "To Do" } },
+        "priority": { "name": "High" },
+        "labels": ["bug", "safari"],
+        "duedate": "2026-12-24",
+        "created": "2026-11-01T09:00:00.000+0100",
+        "updated": "2026-11-02T10:00:00.000+0100",
+        "assignee": { "accountId": "a1", "displayName": "Marta Nowak", "emailAddress": "MARTA@example.com" },
+        "reporter": { "accountId": "a0", "displayName": "Admin", "emailAddress": "admin@example.com" },
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                { "type": "text", "text": "Steps on " },
+                { "type": "text", "text": "Safari 18", "marks": [{ "type": "strong" }] },
+                { "type": "text", "text": ":" }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "content": [
+                { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Open the login page" }] }] },
+                { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Sign in" }] }] }
+              ]
+            },
+            { "type": "codeBlock", "attrs": { "language": "text" }, "content": [{ "type": "text", "text": "TypeError: undefined" }] }
+          ]
+        },
+        "comment": {
+          "comments": [
+            {
+              "author": { "displayName": "Marta Nowak", "emailAddress": "marta@example.com" },
+              "body": { "type": "doc", "version": 1, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "I can reproduce it." }] }] },
+              "created": "2026-11-01T10:00:00.000+0100"
+            },
+            {
+              "author": { "displayName": "Outside Contractor", "emailAddress": "contractor@elsewhere.test" },
+              "body": "Fixed in *build 42*.",
+              "created": "2026-11-02T09:00:00.000+0100"
+            }
+          ]
+        },
+        "subtasks": [
+          { "key": "PRJ-11", "fields": { "summary": "Reproduce", "status": { "name": "Done", "statusCategory": { "key": "done" } } } },
+          { "key": "PRJ-12", "fields": { "summary": "Fix the cookie flag", "status": { "name": "To Do", "statusCategory": { "key": "new" } } } }
+        ],
+        "issuelinks": [
+          { "type": { "name": "Blocks", "inward": "is blocked by", "outward": "blocks" }, "outwardIssue": { "key": "PRJ-13" } }
+        ]
+      }
+    },
+    {
+      "id": "10011",
+      "key": "PRJ-11",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10011",
+      "fields": {
+        "summary": "Reproduce",
+        "issuetype": { "name": "Subtask", "subtask": true },
+        "parent": { "key": "PRJ-10" },
+        "project": { "key": "PRJ", "name": "Customer Portal" },
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "priority": { "name": "Medium" },
+        "labels": [],
+        "created": "2026-11-01T09:05:00.000+0100"
+      }
+    },
+    {
+      "id": "10013",
+      "key": "PRJ-13",
+      "self": "https://example.atlassian.net/rest/api/2/issue/10013",
+      "fields": {
+        "summary": "Release 2.0",
+        "issuetype": { "name": "Task", "subtask": false },
+        "project": { "key": "PRJ", "name": "Customer Portal" },
+        "status": { "name": "In Review", "statusCategory": { "key": "indeterminate" } },
+        "priority": { "name": "Lowest" },
+        "labels": ["release"],
+        "duedate": null,
+        "created": "2026-11-03T08:00:00.000+0000",
+        "assignee": null,
+        "reporter": { "displayName": "Admin", "emailAddress": "admin@example.com" },
+        "description": "h2. Plan\n* ship the *beta*\n** nested item\nSee [the notes|https://example.com/notes].\n{code:java}\nint x = 1;\n{code}",
+        "comment": { "comments": [] }
+      }
+    },
+    {
+      "id": "10014",
+      "key": "PRJ-14",
+      "self": "https://example.atlassian.net/rest/api/3/issue/10014",
+      "fields": {
+        "summary": "Archive old builds",
+        "issuetype": { "name": "Task", "subtask": false },
+        "project": { "key": "PRJ", "name": "Customer Portal" },
+        "status": { "name": "Won't Do", "statusCategory": { "key": "done" } },
+        "priority": { "name": "Medium" },
+        "labels": ["Release"],
+        "created": "2026-11-04T08:00:00.000+0000",
+        "reporter": { "displayName": "Former Colleague", "emailAddress": "gone@example.com" }
+      }
+    }
+  ]
+}

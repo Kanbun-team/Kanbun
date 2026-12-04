@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/get-locale";
 import { t } from "@/lib/i18n";
 import { publishBoardList } from "@/lib/realtime";
 import { EXPORT_VERSION, kanbunExportSchema, looksLikeKanbunExport, type ImportBoard } from "@/lib/transfer/format";
+import { looksLikeJiraJson } from "@/lib/transfer/jira";
 import { mapTrelloBoard, TrelloFormatError } from "@/lib/transfer/trello";
 import { audit } from "@/server/audit";
 import { importBoards } from "@/server/transfer/import";
@@ -43,6 +44,9 @@ export async function POST(req: NextRequest) {
   const locale = await getLocale();
   const originallyBy = (name: string, date: string) =>
     t("importOriginallyBy", locale).replace("{name}", name).replace("{date}", date);
+
+  // Jira files have their own import (with a preview): point there.
+  if (looksLikeJiraJson(raw)) return fail("useJiraImport", 400);
 
   let boards: ImportBoard[];
   let source: "trello" | "kanbun";

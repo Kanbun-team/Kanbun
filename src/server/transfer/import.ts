@@ -11,6 +11,7 @@ import {
   MAX_FIELDS_PER_BOARD,
   newOptionId,
   normalizeFieldValue,
+  toFieldDef,
   type FieldDef,
 } from "@/lib/custom-fields";
 
@@ -59,40 +60,7 @@ const parseDate = (d: string | null | undefined) => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
-/**
- * Creates one board from validated export data, owned by the importer.
- * `originallyBy` formats the prefix of comments whose author is not a user here.
- */
-export async function writeBoard(
-  tx: Tx,
-  board: ImportBoard,
-  importer: Importer,
-  opts: { originallyBy: (name: string, date: string) => string; users?: UserIndex }
-): Promise<{ boardId: string; stats: BoardImportStats }> {
-  const users = opts.users ?? (await userIndex(tx));
-  const unmatched = new Set<string>();
-  const memberRoles = new Map<string, BoardRole>([[importer.id, "owner"]]);
-
-  /** Resolves a username to an active user and makes them a board member. */
-  const member = (username: string | null | undefined, role: BoardRole = "member"): string | null => {
-    if (!username) return null;
-    const user = users.get(username.toLowerCase());
-    if (!user || !user.active) {
-      unmatched.add(username.toLowerCase());
-      return null;
-    }
-    // Guests are never owners.
-    const wanted: BoardRole = user.guest && role === "owner" ? "member" : role;
-    const current = memberRoles.get(user.id);
-    if (!current || ROLE_RANK[wanted] > ROLE_RANK[current]) memberRoles.set(user.id, wanted);
-    return user.id;
-  };
-  /** Any user (deactivated ones too) for authorship, without membership. */
-  const author = (username: string | null | undefined): string | null =>
-    username ? (users.get(username.toLowerCase())?.id ?? null) : null;
-
-  for (const m of board.members) member(m.username, m.role);
-
+async function createBoardRow(tx: Tx, board: ImportBoard, importer: Importer): Promise<string> {
   const category = board.category
     ? await tx.boardCategory.findFirst({ where: { name: board.category }, select: { id: true } })
     : null;
@@ -101,7 +69,6 @@ export async function writeBoard(
     orderBy: { position: "desc" },
     select: { position: true },
   });
-
   const created = await tx.board.create({
     data: {
       name: clip(board.name, 120),
@@ -114,27 +81,100 @@ export async function writeBoard(
     },
     select: { id: true },
   });
-  const boardId = created.id;
+  return created.id;
+}
+
+/**
+ * Creates one board from validated export data, owned by the importer.
+ * `originallyBy` formats the prefix of comments whose author is not a user here.
+ *
+ * With `intoBoardId` the content is added to that existing board instead
+ * (the caller checked the importer may manage it): columns, tags and custom
+ * fields are matched by name (ignoring case) and created when missing, cards
+ * go to the end of their columns, and nobody is added to the board: people
+ * who are not members already are left out (reported as unmatched). The
+ * board's own settings (name, color, members) stay as they are.
+ */
+export async function writeBoard(
+  tx: Tx,
+  board: ImportBoard,
+  importer: Importer,
+  opts: { originallyBy: (name: string, date: string) => string; users?: UserIndex; intoBoardId?: string }
+): Promise<{ boardId: string; stats: BoardImportStats }> {
+  const users = opts.users ?? (await userIndex(tx));
+  const unmatched = new Set<string>();
+  const into = opts.intoBoardId ?? null;
+  const memberRoles = new Map<string, BoardRole>();
+  if (into) {
+    for (const m of await tx.boardMember.findMany({ where: { boardId: into }, select: { userId: true, role: true } })) {
+      memberRoles.set(m.userId, m.role as BoardRole);
+    }
+  } else memberRoles.set(importer.id, "owner");
+  const existingMembers = new Set(into ? memberRoles.keys() : []);
+
+  /** Resolves a username to an active user and makes them a board member. */
+  const member = (username: string | null | undefined, role: BoardRole = "member"): string | null => {
+    if (!username) return null;
+    const user = users.get(username.toLowerCase());
+    if (!user || !user.active || (into && !existingMembers.has(user.id))) {
+      unmatched.add(username.toLowerCase());
+      return null;
+    }
+    // Importing into a board never changes who is on it.
+    if (into) return user.id;
+    // Guests are never owners.
+    const wanted: BoardRole = user.guest && role === "owner" ? "member" : role;
+    const current = memberRoles.get(user.id);
+    if (!current || ROLE_RANK[wanted] > ROLE_RANK[current]) memberRoles.set(user.id, wanted);
+    return user.id;
+  };
+  /** Any user (deactivated ones too) for authorship, without membership. */
+  const author = (username: string | null | undefined): string | null =>
+    username ? (users.get(username.toLowerCase())?.id ?? null) : null;
+
+  if (!into) for (const m of board.members) member(m.username, m.role);
+
+  const boardId = into ?? (await createBoardRow(tx, board, importer));
 
   // Tags: the board's own list first, then any name only used on a card.
   const tagIds = new Map<string, string>();
+  let tagPosition = 0;
+  if (into) {
+    for (const tag of await tx.boardTag.findMany({ where: { boardId }, orderBy: { position: "asc" } })) {
+      if (!tagIds.has(tagKey(tag.name))) tagIds.set(tagKey(tag.name), tag.id);
+      tagPosition = Math.max(tagPosition, tag.position + 1);
+    }
+  }
+  let newTags = 0;
   const ensureTag = async (name: string, color?: string) => {
     const key = tagKey(name);
     if (!key || tagIds.has(key)) return;
     const tag = await tx.boardTag.create({
-      data: { boardId, name: clip(name.trim(), 40), color: color ?? PALETTE[tagIds.size % PALETTE.length], position: tagIds.size },
+      data: { boardId, name: clip(name.trim(), 40), color: color ?? PALETTE[tagIds.size % PALETTE.length], position: tagPosition++ },
       select: { id: true },
     });
     tagIds.set(key, tag.id);
+    newTags += 1;
   };
   for (const tag of board.tags) await ensureTag(tag.name, tag.color);
 
   // Custom fields, by name (ignoring case). Cards' values that do not fit
   // their field (an unknown option, text in a number field) are skipped.
   const fieldByName = new Map<string, FieldDef>();
+  let fieldPosition = 0;
+  let fieldRows = 0;
+  if (into) {
+    for (const row of await tx.boardCustomField.findMany({ where: { boardId }, orderBy: { position: "asc" } })) {
+      fieldRows += 1;
+      fieldPosition = Math.max(fieldPosition, row.position + 1);
+      const def = toFieldDef(row);
+      const key = row.name.trim().toLowerCase();
+      if (def && !fieldByName.has(key)) fieldByName.set(key, def);
+    }
+  }
   for (const f of board.fields) {
     const key = f.name.trim().toLowerCase();
-    if (!key || fieldByName.has(key) || fieldByName.size >= MAX_FIELDS_PER_BOARD) continue;
+    if (!key || fieldByName.has(key) || fieldRows >= MAX_FIELDS_PER_BOARD) continue;
     const ids: string[] = [];
     const options =
       f.type === "dropdown"
@@ -148,9 +188,10 @@ export async function writeBoard(
         : [];
     if (f.type === "dropdown" && options.length === 0) continue;
     const row = await tx.boardCustomField.create({
-      data: { boardId, name: clip(f.name.trim(), 40), type: f.type, options: JSON.stringify(options), position: fieldByName.size },
+      data: { boardId, name: clip(f.name.trim(), 40), type: f.type, options: JSON.stringify(options), position: fieldPosition++ },
       select: { id: true, name: true },
     });
+    fieldRows += 1;
     fieldByName.set(key, { id: row.id, name: row.name, type: f.type, options });
   }
   const fieldValues = (values: Record<string, string | number> | undefined) => {
@@ -177,13 +218,33 @@ export async function writeBoard(
   const blocks: { from: string; to: string }[] = [];
   const activity: Prisma.CardActivityCreateManyInput[] = [];
 
-  for (const [colIndex, col] of board.columns.entries()) {
-    const column = await tx.boardColumn.create({
-      data: { boardId, name: clip(col.name, 80), position: colIndex, wipLimit: col.wipLimit ?? null },
-      select: { id: true },
-    });
-    stats.columns += 1;
-    for (const [position, card] of col.cards.entries()) {
+  // Existing columns (only when importing into a board), by name.
+  const existingColumns = new Map<string, string>();
+  let columnPosition = 0;
+  if (into) {
+    for (const c of await tx.boardColumn.findMany({ where: { boardId }, orderBy: { position: "asc" } })) {
+      if (!existingColumns.has(c.name.toLowerCase())) existingColumns.set(c.name.toLowerCase(), c.id);
+      columnPosition = Math.max(columnPosition, c.position + 1);
+    }
+  }
+
+  for (const col of board.columns) {
+    let columnId = existingColumns.get(clip(col.name, 80).toLowerCase());
+    let firstPosition = 0;
+    if (columnId) {
+      const lastCard = await tx.taskCard.findFirst({ where: { columnId }, orderBy: { position: "desc" }, select: { position: true } });
+      firstPosition = (lastCard?.position ?? -1) + 1;
+    } else {
+      const created = await tx.boardColumn.create({
+        data: { boardId, name: clip(col.name, 80), position: columnPosition++, wipLimit: col.wipLimit ?? null },
+        select: { id: true },
+      });
+      columnId = created.id;
+      stats.columns += 1;
+    }
+    const column = { id: columnId };
+    for (const [index, card] of col.cards.entries()) {
+      const position = firstPosition + index;
       for (const name of card.tags) await ensureTag(name);
       const assigneeIds = Array.from(new Set(card.assignees.map((u) => member(u)).filter((id): id is string => !!id)));
       const createdAt = parseDate(card.createdAt);
@@ -323,11 +384,14 @@ export async function writeBoard(
     });
   }
 
-  await tx.boardMember.createMany({
-    data: Array.from(memberRoles, ([userId, role]) => ({ boardId, userId, role })),
-  });
+  if (!into) {
+    await tx.boardMember.createMany({
+      data: Array.from(memberRoles, ([userId, role]) => ({ boardId, userId, role })),
+    });
+  }
 
-  stats.tags = tagIds.size;
+  // Into an existing board: only what this import added.
+  stats.tags = into ? newTags : tagIds.size;
   stats.members = memberRoles.size;
   stats.unmatchedUsers = Array.from(unmatched).sort();
   return { boardId, stats };

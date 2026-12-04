@@ -43,6 +43,7 @@ export type AuditAction =
   | "customField.delete"
   | "import.board"
   | "import.csv"
+  | "import.jira"
   | "export.board"
   | "export.full"
   | "backup.download"

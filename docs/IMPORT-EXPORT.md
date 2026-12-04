@@ -1,6 +1,6 @@
 # Import, export and backup
 
-Kanbun can bring boards in from Trello, CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
+Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
 
 ## Importing a board (Trello or Kanbun JSON)
 
@@ -22,6 +22,10 @@ In Trello, open the board menu, then **Print, export and share > Export as JSON*
 | Card members | Assignees, when a Kanbun user has the same username. They are added to the board as members. Others are listed in the summary and left out |
 
 Attachments, custom fields, power-ups, stickers and votes are not imported.
+
+### From Jira
+
+Jira XML and JSON exports have their own section on the same page, with a preview first, and can also go into an existing board. See [IMPORT_JIRA.md](IMPORT_JIRA.md).
 
 ### From a Kanbun export
 
