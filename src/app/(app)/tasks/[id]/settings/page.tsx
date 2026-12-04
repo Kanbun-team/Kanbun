@@ -445,6 +445,13 @@ export default async function BoardSettingsPage({
             locale={locale}
           />
         </div>
+        <div className="space-y-2 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold">{t("jiraTitle", locale)}</h3>
+          <p className="text-sm text-ink-muted max-w-prose">{t("jiraSettingsBody", locale)}</p>
+          <Link href={`/tasks/import?board=${encodeURIComponent(board.id)}#jira`} className="text-sm text-accent hover:underline">
+            {t("jiraSettingsLink", locale)}
+          </Link>
+        </div>
       </section>
     </div>
   );
