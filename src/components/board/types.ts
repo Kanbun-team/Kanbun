@@ -31,6 +31,11 @@ export interface CardDTO {
   blockedByCount: number;
   attachmentsCount: number;
   /**
+   * Custom field values by field id, stored form (src/lib/custom-fields.ts).
+   * Absent when the card has none.
+   */
+  fields?: Record<string, string>;
+  /**
    * Whole days in the current column, only when that is longer than usual
    * for the column (board insights, src/lib/flow.ts). Absent otherwise.
    */

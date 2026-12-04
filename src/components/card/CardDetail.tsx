@@ -31,6 +31,8 @@ import { parseMentions } from "@/lib/notifications";
 import { activityRule, parseActivityData } from "@/lib/activity";
 import { FULL_LIMITS, toOfflineCard, type StoredCard } from "@/lib/offline-card";
 import CardOffline from "@/components/card/CardOffline";
+import CardCustomFields from "@/components/card/CardCustomFields";
+import { toFieldDefs } from "@/lib/custom-fields";
 
 // The card view, shared by the full page (/tasks/[id]/cards/[cardId]) and the
 // side panel that opens over the board. In the panel the layout is a single
@@ -62,6 +64,7 @@ export default async function CardDetail({
         include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
       },
       tags: { select: { tagId: true } },
+      fieldValues: { select: { fieldId: true, value: true } },
       subtasks: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         include: { assignee: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
@@ -96,6 +99,10 @@ export default async function CardDetail({
         include: { user: { select: { id: true, username: true, displayName: true, avatarUrl: true } } },
       },
       tags: { orderBy: { position: "asc" } },
+      customFields: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, type: true, options: true },
+      },
       columns: {
         orderBy: { position: "asc" },
         // Blocker candidates: cards on the board (archived ones are done).
@@ -160,6 +167,8 @@ export default async function CardDetail({
     return runId && lastOfRun.get(runId) === a.id ? { ...a, undoRunId: runId } : a;
   });
   const members = board.members.map((m) => m.user);
+  const customFields = toFieldDefs(board.customFields);
+  const fieldValues = Object.fromEntries(card.fieldValues.map((v) => [v.fieldId, v.value]));
   const archivedDate = new Intl.DateTimeFormat(intlLocale(locale), { year: "numeric", month: "short", day: "numeric" });
   // Stored on the device for offline reading (CardOffline).
   const offlineRecord: StoredCard = {
@@ -276,6 +285,7 @@ export default async function CardDetail({
                 blockedBy: card.blockedBy.map((b) => b.blocker.title),
               }}
             />
+            <CardCustomFields cardId={card.id} fields={customFields} values={fieldValues} readOnly locale={locale} />
             <section>
               <Comments
                 cardId={card.id}
@@ -356,6 +366,7 @@ export default async function CardDetail({
           </div>
 
           <aside className={panel ? "space-y-4 order-1" : "space-y-4"}>
+            <CardCustomFields cardId={card.id} fields={customFields} values={fieldValues} readOnly={false} locale={locale} />
             <div className="bg-surface border border-line rounded-panel divide-y divide-line">
               <div className="p-4 space-y-2">
                 <h3 className="text-sm font-medium text-ink-muted">{t("cardPriority", locale)}</h3>
