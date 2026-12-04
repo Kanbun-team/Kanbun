@@ -32,6 +32,12 @@ export type ActivityData = {
   /** `auto` with `days`: archived by the board's auto-archive job (no actor). */
   archived: { column: string; columnId?: string; auto?: boolean; days?: number };
   unarchived: { column: string; columnId?: string };
+  /**
+   * A custom field's value changed (v1.6). `field` is the field's name and
+   * `to` the new value as text (a dropdown's option name, a date as
+   * YYYY-MM-DD), null when it was cleared. `kind` is the field type.
+   */
+  fieldChanged: { field: string; kind?: string; to: string | null };
 };
 
 export type ActivityType = keyof ActivityData;
@@ -64,6 +70,7 @@ const TEMPLATES: Record<ActivityType, DictKey> = {
   automationUndone: "activityAutomationUndone",
   archived: "activityArchived",
   unarchived: "activityUnarchived",
+  fieldChanged: "activityFieldSet",
 };
 
 export function isActivityType(value: string): value is ActivityType {
@@ -163,6 +170,12 @@ export function describeActivity(
       case "unarchived":
         values = { column: str(data, "column") };
         break;
+      case "fieldChanged": {
+        const to = str(data, "to");
+        values = { field: str(data, "field"), value: data.kind === "date" && to ? formatDeadline(`${to}T00:00:00.000Z`, locale) : to };
+        if (!to) key = "activityFieldCleared";
+        break;
+      }
       default:
         break;
     }

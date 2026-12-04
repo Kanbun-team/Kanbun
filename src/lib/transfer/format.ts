@@ -69,6 +69,13 @@ export const exportCardSchema = z.object({
    * bump: older files have none, and older Kanbun versions ignore it.
    */
   archivedAt: isoDateTime.nullable().optional(),
+  /**
+   * Custom field values by field name (see the board's `fields`): text, a
+   * number, a date (YYYY-MM-DD) or a dropdown option's name. Added in v1.6
+   * without a version bump; values that do not fit their field are skipped
+   * on import.
+   */
+  fields: z.record(z.string().min(1).max(40), z.union([z.string().max(500), z.number()])).optional(),
 });
 
 export const exportColumnSchema = z.object({
@@ -97,6 +104,17 @@ export const exportAutomationSchema = z.object({
   actions: z.array(z.looseObject({ type: z.string().min(1).max(64) })).max(50).default([]),
 });
 
+/**
+ * A board's custom field (docs/CUSTOM_FIELDS.md). Cards name it in their
+ * `fields`. Added in v1.6 without a version bump: older files have none.
+ */
+export const exportFieldSchema = z.object({
+  name: z.string().min(1).max(40),
+  type: z.enum(["text", "number", "date", "dropdown"]),
+  /** Option names, for dropdowns. */
+  options: z.array(z.string().min(1).max(60)).max(50).default([]),
+});
+
 export const exportBoardSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).nullable().optional(),
@@ -120,6 +138,7 @@ export const exportBoardSchema = z.object({
     )
     .default([]),
   automations: z.array(exportAutomationSchema).max(200).default([]),
+  fields: z.array(exportFieldSchema).max(20).default([]),
 });
 
 export const exportUserSchema = z.object({
@@ -148,6 +167,7 @@ export type ExportCard = z.input<typeof exportCardSchema>;
 export type ExportColumn = z.input<typeof exportColumnSchema>;
 export type ExportBoard = z.input<typeof exportBoardSchema>;
 export type ExportAutomation = z.input<typeof exportAutomationSchema>;
+export type ExportField = z.input<typeof exportFieldSchema>;
 export type KanbunExport = z.input<typeof kanbunExportSchema>;
 /** A board after validation, with defaults filled in. What the importer writes. */
 export type ImportBoard = z.output<typeof exportBoardSchema>;

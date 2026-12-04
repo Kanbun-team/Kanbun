@@ -5,6 +5,7 @@ import { toCsv } from "@/lib/csv";
 import { APP_VERSION } from "@/lib/version";
 import { EXPORT_FORMAT, EXPORT_VERSION, type ExportBoard, type ExportCard, type KanbunExport } from "@/lib/transfer/format";
 import { automationToExport, parseActions } from "@/lib/automations";
+import { fieldValueJson, fieldValueText, toFieldDefs } from "@/lib/custom-fields";
 
 // Builds the Kanbun export (format documented in docs/IMPORT-EXPORT.md) and
 // the cards CSV from the database. Server-only.
@@ -15,6 +16,7 @@ const boardInclude = {
   tags: { orderBy: { position: "asc" } },
   cardTemplates: { orderBy: { name: "asc" } },
   automationRules: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+  customFields: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
   columns: {
     orderBy: { position: "asc" },
     include: {
@@ -27,6 +29,7 @@ const boardInclude = {
           comments: { orderBy: { createdAt: "asc" } },
           blocking: { select: { blockedId: true } },
           attachments: { orderBy: { createdAt: "asc" } },
+          fieldValues: { select: { fieldId: true, value: true } },
         },
       },
     },
@@ -79,6 +82,19 @@ async function toExportBoard(
   withActivity: boolean
 ): Promise<ExportBoard> {
   const tagName = new Map(board.tags.map((t) => [t.id, t.name]));
+  const fields = toFieldDefs(board.customFields);
+  const fieldById = new Map(fields.map((f) => [f.id, f]));
+  /** A card's values by field name; dropdowns by option name. */
+  const cardFields = (values: { fieldId: string; value: string }[]) => {
+    const out: Record<string, string | number> = {};
+    for (const v of values) {
+      const field = fieldById.get(v.fieldId);
+      if (!field) continue;
+      const value = field.type === "dropdown" ? fieldValueText(field, v.value) : fieldValueJson(field, v.value);
+      if (value !== "") out[field.name] = value;
+    }
+    return out;
+  };
   const name = (id: string | null) => (id ? (names.get(id) ?? null) : null);
   const activity = withActivity
     ? await activityByCard(board.columns.flatMap((c) => c.cards.map((card) => card.id)), names)
@@ -119,6 +135,7 @@ async function toExportBoard(
         { columns: new Map(board.columns.map((c) => [c.id, c.name])), tags: tagName, users: names }
       )
     ),
+    fields: fields.map((f) => ({ name: f.name, type: f.type, options: f.options.map((o) => o.name) })),
     columns: board.columns.map((col) => ({
       name: col.name,
       wipLimit: col.wipLimit,
@@ -154,6 +171,7 @@ async function toExportBoard(
         ...(activity ? { activity: activity.get(card.id) ?? [] } : {}),
         // Archived cards are exported too (in their column), marked.
         archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
+        ...(card.fieldValues.length ? { fields: cardFields(card.fieldValues) } : {}),
       })),
     })),
   };
@@ -205,10 +223,15 @@ export async function exportEverything(opts: { activity?: boolean } = {}): Promi
 
 export const CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created", "archived"];
 
-/** Cards of a board as CSV, with the columns the CSV import reads back. */
+/**
+ * Cards of a board as CSV, with the columns the CSV import reads back,
+ * then one column per custom field, headed by its name (dropdowns as the
+ * option name). The CSV import does not read those back.
+ */
 export function boardCardsCsv(data: KanbunExport): string {
   const board = data.boards[0];
-  const rows: unknown[][] = [CSV_HEADERS];
+  const fieldNames = (board.fields ?? []).map((f) => f.name);
+  const rows: unknown[][] = [[...CSV_HEADERS, ...fieldNames]];
   for (const col of board.columns) {
     for (const card of col.cards ?? []) {
       const checklist = card.checklist ?? [];
@@ -224,6 +247,7 @@ export function boardCardsCsv(data: KanbunExport): string {
         card.createdAt ?? "",
         // The day it was archived; empty for cards on the board.
         card.archivedAt ? card.archivedAt.slice(0, 10) : "",
+        ...fieldNames.map((n) => card.fields?.[n] ?? ""),
       ]);
     }
   }

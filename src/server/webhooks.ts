@@ -99,6 +99,7 @@ const FIELD_OF_ACTIVITY: Record<string, string> = {
   assigneeRemoved: "assignees",
   tagAdded: "tags",
   tagRemoved: "tags",
+  fieldChanged: "customFields",
 };
 
 /** The card fields a list of card history entries changed, for `card.updated`. */

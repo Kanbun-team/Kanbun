@@ -150,6 +150,8 @@ describe("saved filter JSON", () => {
       priority: "",
       deadline: "none",
       mine: false,
+      fieldId: "",
+      fieldValue: "",
     });
   });
 

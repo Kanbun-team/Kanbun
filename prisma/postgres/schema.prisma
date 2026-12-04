@@ -135,6 +135,7 @@ model Board {
   automationRules AutomationRule[]
   calendarFeeds CalendarFeed[]
   shareLink BoardShareLink?
+  customFields BoardCustomField[]
 }
 
 model BoardCategory {
@@ -202,6 +203,7 @@ model TaskCard {
   blockedBy  TaskBlock[]        @relation("CardBlocked")
   watchers   CardWatcher[]
   attachments CardAttachment[]
+  fieldValues CardFieldValue[]
 
   @@index([columnId, position])
   @@index([columnId, archivedAt])
@@ -778,4 +780,43 @@ model BoardShareLink {
 
   board     Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
   createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+// A custom field of a board (src/lib/custom-fields.ts), managed by board
+// owners and admins in board settings: a name, a type ("text" | "number" |
+// "date" | "dropdown") and, for dropdowns, `options`, a JSON array of
+// { id, name } (values store the option id, so renaming an option keeps
+// them). Board-scoped only: no instance-wide schemes. Deleting a field
+// deletes its values. Part of the board trash snapshot and the export.
+model BoardCustomField {
+  id        String   @id @default(cuid())
+  boardId   String
+  name      String
+  type      String
+  options   String   @default("[]")
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  board  Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  values CardFieldValue[]
+
+  @@index([boardId, position])
+}
+
+// A card's value for one custom field of its board, stored as text in a
+// canonical form per type: text as is, a number as a decimal string, a date
+// as YYYY-MM-DD, a dropdown as the option id. No row means no value. Part
+// of the card trash snapshot.
+model CardFieldValue {
+  cardId    String
+  fieldId   String
+  value     String
+  updatedAt DateTime @updatedAt
+
+  card  TaskCard         @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  field BoardCustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, fieldId])
+  @@index([fieldId])
 }

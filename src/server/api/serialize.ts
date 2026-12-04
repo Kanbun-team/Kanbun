@@ -3,6 +3,7 @@
 
 import type { Prisma } from "@prisma/client";
 import { parseActions } from "@/lib/automations";
+import { fieldValueJson, toFieldDef, toFieldDefs, type FieldDef } from "@/lib/custom-fields";
 
 export const userRefSelect = { id: true, username: true, displayName: true } satisfies Prisma.UserSelect;
 type UserRef = Prisma.UserGetPayload<{ select: typeof userRefSelect }>;
@@ -21,6 +22,7 @@ export const cardInclude = {
   createdBy: { select: userRefSelect },
   assignees: { select: { user: { select: userRefSelect } } },
   tags: { select: { tag: { select: { id: true, name: true, color: true, position: true } } } },
+  fieldValues: { select: { value: true, field: { select: { id: true, name: true, type: true, options: true } } } },
 } satisfies Prisma.TaskCardInclude;
 
 export type CardRow = Prisma.TaskCardGetPayload<{ include: typeof cardInclude }>;
@@ -45,9 +47,51 @@ export function cardJson(c: CardRow) {
     /** Archived cards are off the board but still readable; see docs/API.md. */
     archived: c.archivedAt !== null,
     archivedAt: c.archivedAt ? c.archivedAt.toISOString() : null,
+    /**
+     * Custom field values by field id (docs/CUSTOM_FIELDS.md): text, a
+     * number, a date (YYYY-MM-DD) or a dropdown option id. Fields without a
+     * value are left out.
+     */
+    customFields: customFieldsJson(c.fieldValues),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
+}
+
+function customFieldsJson(rows: CardRow["fieldValues"]): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const row of rows) {
+    const field = toFieldDef(row.field);
+    if (field) out[field.id] = fieldValueJson(field, row.value);
+  }
+  return out;
+}
+
+/** A board's custom field definition. */
+export function customFieldJson(
+  f: FieldDef & { boardId: string; position: number },
+  extra?: { createdAt: Date; updatedAt: Date }
+) {
+  return {
+    id: f.id,
+    boardId: f.boardId,
+    name: f.name,
+    type: f.type,
+    position: f.position,
+    /** Dropdown options in order; empty for the other types. */
+    options: f.options,
+    ...(extra ? { createdAt: extra.createdAt.toISOString(), updatedAt: extra.updatedAt.toISOString() } : {}),
+  };
+}
+
+export function customFieldRowsJson(
+  rows: { id: string; boardId: string; name: string; type: string; options: string; position: number; createdAt: Date; updatedAt: Date }[]
+) {
+  const defs = new Map(toFieldDefs(rows).map((d) => [d.id, d]));
+  return rows.flatMap((r) => {
+    const def = defs.get(r.id);
+    return def ? [customFieldJson({ ...def, boardId: r.boardId, position: r.position }, r)] : [];
+  });
 }
 
 export type CardJson = ReturnType<typeof cardJson>;

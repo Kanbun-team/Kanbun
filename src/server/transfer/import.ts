@@ -5,6 +5,14 @@ import { PALETTE } from "@/lib/palette";
 import type { ImportBoard } from "@/lib/transfer/format";
 import type { CsvPlan } from "@/lib/transfer/csv-import";
 import { automationFromExport } from "@/lib/automations";
+import {
+  cleanOptionNames,
+  MAX_FIELD_OPTIONS,
+  MAX_FIELDS_PER_BOARD,
+  newOptionId,
+  normalizeFieldValue,
+  type FieldDef,
+} from "@/lib/custom-fields";
 
 // Writes imported boards and CSV rows. Every import runs in one transaction:
 // a file either lands completely or not at all. Server-only.
@@ -121,6 +129,41 @@ export async function writeBoard(
   };
   for (const tag of board.tags) await ensureTag(tag.name, tag.color);
 
+  // Custom fields, by name (ignoring case). Cards' values that do not fit
+  // their field (an unknown option, text in a number field) are skipped.
+  const fieldByName = new Map<string, FieldDef>();
+  for (const f of board.fields) {
+    const key = f.name.trim().toLowerCase();
+    if (!key || fieldByName.has(key) || fieldByName.size >= MAX_FIELDS_PER_BOARD) continue;
+    const ids: string[] = [];
+    const options =
+      f.type === "dropdown"
+        ? cleanOptionNames(f.options)
+            .slice(0, MAX_FIELD_OPTIONS)
+            .map((name) => {
+              const id = newOptionId(ids);
+              ids.push(id);
+              return { id, name };
+            })
+        : [];
+    if (f.type === "dropdown" && options.length === 0) continue;
+    const row = await tx.boardCustomField.create({
+      data: { boardId, name: clip(f.name.trim(), 40), type: f.type, options: JSON.stringify(options), position: fieldByName.size },
+      select: { id: true, name: true },
+    });
+    fieldByName.set(key, { id: row.id, name: row.name, type: f.type, options });
+  }
+  const fieldValues = (values: Record<string, string | number> | undefined) => {
+    const out: { fieldId: string; value: string }[] = [];
+    for (const [name, raw] of Object.entries(values ?? {})) {
+      const field = fieldByName.get(name.trim().toLowerCase());
+      if (!field || out.some((v) => v.fieldId === field.id)) continue;
+      const result = normalizeFieldValue(field, raw);
+      if (result.ok && result.value !== null) out.push({ fieldId: field.id, value: result.value });
+    }
+    return out;
+  };
+
   const stats: BoardImportStats = {
     columns: 0,
     cards: 0,
@@ -162,6 +205,7 @@ export async function writeBoard(
             ),
           },
           assignees: { create: assigneeIds.map((userId) => ({ userId })) },
+          fieldValues: { create: fieldValues(card.fields) },
           subtasks: {
             create: card.checklist.map((item, i) => ({
               title: clip(item.title, 500),

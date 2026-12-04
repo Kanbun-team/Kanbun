@@ -17,6 +17,7 @@
     { "name": "Checklists" },
     { "name": "Attachments" },
     { "name": "Tags" },
+    { "name": "Custom fields" },
     { "name": "Search" },
     { "name": "Automations" }
   ],
@@ -347,6 +348,33 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/boards/{boardId}/fields": {
+      "parameters": [{ "$ref": "#/components/parameters/BoardId" }],
+      "get": {
+        "tags": ["Custom fields"],
+        "operationId": "listCustomFields",
+        "summary": "Custom fields of a board",
+        "description": "The board's custom field definitions in board order. Board owners manage them in board settings; cards carry their values in `customFields` and take new ones in create and update requests.",
+        "responses": {
+          "200": {
+            "description": "All custom fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/CustomField" } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -1039,6 +1067,7 @@
           "tags",
           "archived",
           "archivedAt",
+          "customFields",
           "createdAt",
           "updatedAt"
         ],
@@ -1064,6 +1093,7 @@
           },
           "archived": { "type": "boolean", "description": "Archived cards are off the board but keep their column and position." },
           "archivedAt": { "type": ["string", "null"], "format": "date-time", "description": "When the card was archived; null on the board." },
+          "customFields": { "$ref": "#/components/schemas/CustomFieldValues" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
@@ -1079,7 +1109,8 @@
           "deadline": { "$ref": "#/components/schemas/Deadline" },
           "position": { "type": "integer", "minimum": 0, "description": "Defaults to the end of the column." },
           "assigneeIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50, "description": "Active members of the board." },
-          "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 }
+          "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+          "customFields": { "$ref": "#/components/schemas/CustomFieldInput" }
         }
       },
       "CardUpdate": {
@@ -1093,8 +1124,43 @@
           "position": { "type": "integer", "minimum": 0, "description": "Position in the (new) column; moving to another column without it puts the card at the end." },
           "assigneeIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
           "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
-          "archived": { "type": "boolean", "description": "true archives the card, false restores it to its column." }
+          "archived": { "type": "boolean", "description": "true archives the card, false restores it to its column." },
+          "customFields": { "$ref": "#/components/schemas/CustomFieldInput" }
         }
+      },
+      "CustomField": {
+        "type": "object",
+        "required": ["id", "boardId", "name", "type", "position", "options", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "boardId": { "type": "string" },
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"] },
+          "position": { "type": "integer", "minimum": 0 },
+          "options": {
+            "type": "array",
+            "description": "Dropdown options in order; empty for the other types. Card values store the option id.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CustomFieldValues": {
+        "type": "object",
+        "description": "Custom field values by field id: text (string), number (number), date (YYYY-MM-DD) or dropdown (option id). Fields without a value are left out.",
+        "additionalProperties": { "type": ["string", "number"] },
+        "examples": [{ "cm3field1": "ACME Corp", "cm3field2": 8, "cm3field3": "2026-12-31", "cm3field4": "o4k2m9x1ab" }]
+      },
+      "CustomFieldInput": {
+        "type": "object",
+        "description": "Values to set, by field id: text, a number (or a numeric string), a date (YYYY-MM-DD) or, for a dropdown, an option id or option name (ignoring case). null or an empty string clears a value; fields not named keep theirs. An unknown field id or an invalid value is a 422 and nothing is changed.",
+        "maxProperties": 50,
+        "additionalProperties": { "type": ["string", "number", "null"] }
       },
       "Comment": {
         "type": "object",
