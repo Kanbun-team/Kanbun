@@ -10,8 +10,8 @@ Kanbun has two kinds of roles. An **instance role** says what someone can do on 
 
 | Board role | Can |
 | --- | --- |
-| **Owner** | Everything a member can, plus board settings: name, members and their roles, tags, templates, recurring cards, automations, webhooks, chat notifications, share link, auto-archive, CSV import, moving and deleting columns, deleting the board |
-| **Member** | Open the board, create, edit, move, archive and delete cards, add columns, checklists, attachments, tags on cards, blockers, saved filters, comments |
+| **Owner** | Everything a member can, plus board settings: name, members and their roles, tags, custom fields, templates, recurring cards, automations, webhooks, chat notifications, share link, auto-archive, CSV import, moving and deleting columns, deleting the board |
+| **Member** | Open the board, create, edit, move, archive and delete cards, add columns, checklists, attachments, tags on cards, custom field values, blockers, saved filters, comments |
 | **Observer** | Open the board and its cards, comment (and delete their own comments), watch cards and the board, pin the board, subscribe to its calendar feed, export it. Nothing else |
 
 Admins can do everything on every board, whether or not they are on it.

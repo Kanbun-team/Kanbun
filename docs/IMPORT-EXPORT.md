@@ -51,7 +51,7 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
 ## Exporting
 
 - **Board JSON**: board settings, **Export > Download JSON**. "JSON with card history" also includes each card's activity. Anyone who can open a board can export it via `GET /api/boards/<id>/export?format=json[&activity=1]`.
-- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card, archived cards included, with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created, archived` (`archived` is the day a card was archived, empty for cards on the board). The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
+- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card, archived cards included, with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created, archived` (`archived` is the day a card was archived, empty for cards on the board), then one column per custom field headed by the field's name (dropdowns as the option name; the CSV import does not read these back). The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
 - **Everything** (admins): **Admin > Backup and export > Export everything** (`GET /api/admin/export[?activity=1]`). Every board including archived ones, users (without passwords) and categories.
 
 ### The Kanbun export format (version 1)
@@ -86,6 +86,11 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
         },
         { "name": "Overdue", "enabled": true, "trigger": "deadlinePassed", "column": null, "actions": [{ "type": "moveToColumn", "column": "To do" }] }
       ],
+      "fields": [
+        { "name": "Client", "type": "text", "options": [] },
+        { "name": "Estimate", "type": "number", "options": [] },
+        { "name": "Size", "type": "dropdown", "options": ["Small", "Large"] }
+      ],
       "columns": [
         {
           "name": "To do",
@@ -107,7 +112,8 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
               "blocks": ["cm3def"],
               "attachments": [{ "fileName": "hero.png", "mimeType": "image/png", "size": 48213, "createdAt": "2026-11-02T08:00:00.000Z" }],
               "activity": [{ "type": "moved", "data": { "from": "Backlog", "to": "To do" }, "actor": "ada", "createdAt": "2026-11-03T08:00:00.000Z" }],
-              "archivedAt": null
+              "archivedAt": null,
+              "fields": { "Client": "ACME", "Estimate": 3, "Size": "Large" }
             }
           ]
         }
@@ -126,6 +132,7 @@ Notes:
 - `activity` is only present in exports "with card history". Since v1.4, created and moved entries also carry the column ids of the exporting server (`columnId`, `fromId`, `toId`); an import keeps them, and board insights fall back to the column names when they do not match. `attachments` lists metadata only.
 - `automations` (added in Kanbun 1.4, still version 1: files without it import as before) name their column, tags (`tag`) and people (`users`, usernames) instead of ids; the other actions are as in the REST API (docs/API.md). On import, names are matched on the new board (people only if they are members of it); actions that do not resolve, and action types this Kanbun does not know, are left out, and a rule left without its column or any action is skipped.
 - `archivedAt` (added in Kanbun 1.5, still version 1) is when a card was archived, or null for a card on the board. Archived cards are exported in their column like any other card, so an export holds the whole board; an import restores them archived. Files without it import every card onto the board, and Kanbun versions before 1.5 ignore it (their import puts archived cards back on the board).
+- `fields` (added in Kanbun 1.6, still version 1) are the board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)): name, `type` (`text`, `number`, `date` or `dropdown`) and the dropdown's option names. A card's `fields` holds its values by field name: text, a number, a date (`YYYY-MM-DD`) or the option's name. On import the fields are created on the new board and a value that does not fit its field is skipped. Files without them import as before, and older Kanbun versions ignore them.
 - A future incompatible change gets a new `version`. Kanbun refuses versions it does not know instead of guessing.
 
 ## Backup and restore

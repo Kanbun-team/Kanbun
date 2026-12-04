@@ -13,6 +13,8 @@ export const filtersSchema = z.object({
   priority: z.enum(["", "low", "normal", "high", "critical"]).default(""),
   deadline: z.enum(["", "overdue", "has", "none"]).default(""),
   mine: z.boolean().default(false),
+  fieldId: z.string().max(64).default(""),
+  fieldValue: z.string().max(200).default(""),
 }) satisfies z.ZodType<Filters, unknown>;
 
 /** Parses stored JSON; null when it is not a valid filter. */

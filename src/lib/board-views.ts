@@ -1,4 +1,5 @@
 import type { CardDTO } from "@/components/board/types";
+import { fieldSortValue, type FieldDef } from "@/lib/custom-fields";
 
 // Pure helpers for the board's List and Calendar views. Dates are handled as
 // "YYYY-MM-DD" keys: deadlines are calendar dates stored as UTC midnight, so
@@ -94,7 +95,7 @@ export function quickPickDate(pick: QuickPick, now: Date): string {
 
 // ---------- List view sorting ----------
 
-export type SortKey = "title" | "column" | "assignees" | "priority" | "deadline" | "subtasks";
+export type SortKey = "title" | "column" | "assignees" | "priority" | "deadline" | "subtasks" | `field:${string}`;
 export type SortDirection = "ascending" | "descending";
 
 export interface ListRow {
@@ -113,11 +114,20 @@ const nameOf = (u: CardDTO["assignees"][number]) => u.displayName ?? u.username;
  * assignees, no subtasks) always go last, whichever the direction. Ties keep
  * board order (column, then position in the column).
  */
-export function sortRows(rows: ListRow[], key: SortKey, direction: SortDirection, locale: string): ListRow[] {
+export function sortRows(
+  rows: ListRow[],
+  key: SortKey,
+  direction: SortDirection,
+  locale: string,
+  /** The board's custom fields, for `field:<id>` keys. */
+  fields: FieldDef[] = []
+): ListRow[] {
   const collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
   const boardOrder = (a: ListRow, b: ListRow) => a.columnIndex - b.columnIndex || a.card.position - b.card.position;
+  const field = key.startsWith("field:") ? fields.find((f) => `field:${f.id}` === key) : undefined;
   const value = (row: ListRow): string | number | null => {
     const c = row.card;
+    if (field) return fieldSortValue(field, c.fields?.[field.id]);
     switch (key) {
       case "title":
         return c.title;
@@ -131,6 +141,8 @@ export function sortRows(rows: ListRow[], key: SortKey, direction: SortDirection
         return c.deadline ? deadlineKey(c.deadline) : null;
       case "subtasks":
         return c.subtasksTotal ? c.subtasksDone / c.subtasksTotal : null;
+      default:
+        return null;
     }
   };
   const sign = direction === "ascending" ? 1 : -1;

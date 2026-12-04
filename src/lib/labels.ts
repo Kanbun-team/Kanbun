@@ -78,3 +78,15 @@ export function boardRoleLabel(role: string, locale: Locale): string {
 export function statusLabel(done: boolean, locale: Locale): string {
   return done ? t("yes", locale) : t("no", locale);
 }
+
+const FIELD_TYPE_KEYS = {
+  text: "customFieldTypeText",
+  number: "customFieldTypeNumber",
+  date: "customFieldTypeDate",
+  dropdown: "customFieldTypeDropdown",
+} as const;
+
+/** The name of a custom field type (src/lib/custom-fields.ts). */
+export function fieldTypeLabel(type: keyof typeof FIELD_TYPE_KEYS, locale: Locale): string {
+  return t(FIELD_TYPE_KEYS[type], locale);
+}

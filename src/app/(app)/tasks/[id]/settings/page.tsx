@@ -8,6 +8,8 @@ import ActionForm from "@/components/ui/ActionForm";
 import { buttonClass } from "@/components/ui/button";
 import TagChip from "@/components/ui/TagChip";
 import TemplateSettings from "@/components/board/TemplateSettings";
+import CustomFieldSettings from "@/components/board/CustomFieldSettings";
+import { MAX_FIELDS_PER_BOARD, toFieldDefs } from "@/lib/custom-fields";
 import WebhookSettings from "@/components/board/WebhookSettings";
 import ChatNotificationSettings from "@/components/board/ChatNotificationSettings";
 import { CHAT_EVENTS, CHAT_FAILURE_LIMIT, CHAT_HISTORY, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, parseChatEvents } from "@/lib/chat-notifications";
@@ -102,6 +104,10 @@ export default async function BoardSettingsPage({
         orderBy: { addedAt: "asc" },
       },
       tags: { orderBy: { position: "asc" } },
+      customFields: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, type: true, options: true },
+      },
       columns: { orderBy: { position: "asc" }, select: { id: true, name: true } },
       cardTemplates: { orderBy: { name: "asc" } },
       cardRecurrences: {
@@ -342,6 +348,13 @@ export default async function BoardSettingsPage({
           <button className={buttonClass("primary")}>{t("add", locale)}</button>
         </ActionForm>
       </section>
+
+      <CustomFieldSettings
+        boardId={board.id}
+        fields={toFieldDefs(board.customFields)}
+        max={MAX_FIELDS_PER_BOARD}
+        locale={locale}
+      />
 
       <TemplateSettings
         boardId={board.id}

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db-local";
 import { ActionError } from "@/lib/action-result";
+import { isStoredValueValid, toFieldDefs } from "@/lib/custom-fields";
 import { removeAttachmentFiles } from "@/server/attachment-storage";
 
 // Deleting a card, column or board stores its whole subtree as a JSON
@@ -66,6 +67,8 @@ interface CardSnapshot {
    * brings it back archived (to the board's archive, not onto the board).
    */
   archivedAt?: string | null;
+  /** Added in v1.6: custom field values. A value whose field is gone is not restored. */
+  fieldValues?: { fieldId: string; value: string }[];
 }
 
 interface ColumnSnapshot {
@@ -143,6 +146,15 @@ interface BoardSnapshot {
     createdById: string | null;
     createdAt: string;
   }[];
+  /** Added in v1.6. The cards' values are in their own snapshots. */
+  customFields?: {
+    id: string;
+    name: string;
+    type: string;
+    options: string;
+    position: number;
+    createdAt: string;
+  }[];
   /** Added in v1.4. The record of past rule runs is not part of it. */
   automations?: {
     id: string;
@@ -165,6 +177,7 @@ const cardInclude = {
   blockedBy: true,
   watchers: { select: { userId: true } },
   attachments: true,
+  fieldValues: { select: { fieldId: true, value: true } },
 } satisfies Prisma.TaskCardInclude;
 
 type CardWithRelations = Prisma.TaskCardGetPayload<{ include: typeof cardInclude }>;
@@ -226,6 +239,7 @@ function snapshotCard(card: CardWithRelations): CardSnapshot {
     blocks: [...blocks.values()],
     watcherIds: card.watchers.map((w) => w.userId),
     archivedAt: iso(card.archivedAt),
+    fieldValues: card.fieldValues.map((v) => ({ fieldId: v.fieldId, value: v.value })),
   };
 }
 
@@ -375,6 +389,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         webhooks: true,
         chatWebhooks: true,
         automationRules: true,
+        customFields: true,
         columns: {
           orderBy: { position: "asc" },
           include: { cards: { include: cardInclude, orderBy: { position: "asc" } } },
@@ -456,6 +471,14 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         createdById: c.createdById,
         createdAt: c.createdAt.toISOString(),
       })),
+      customFields: board.customFields.map((f) => ({
+        id: f.id,
+        name: f.name,
+        type: f.type,
+        options: f.options,
+        position: f.position,
+        createdAt: f.createdAt.toISOString(),
+      })),
       automations: board.automationRules.map((r) => ({
         id: r.id,
         name: r.name,
@@ -514,6 +537,19 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
     tx.boardTag.findMany({ where: { id: { in: ids } }, select: { id: true } })
   );
   const keepUser = (id: string | null) => (id && users.has(id) ? id : null);
+  // Values of fields deleted (or whose option was removed) since stay out.
+  const fieldIds = [...new Set(cards.flatMap((c) => (c.fieldValues ?? []).map((v) => v.fieldId)))];
+  const fields = new Map(
+    toFieldDefs(
+      fieldIds.length
+        ? await tx.boardCustomField.findMany({ where: { id: { in: fieldIds } }, select: { id: true, name: true, type: true, options: true } })
+        : []
+    ).map((f) => [f.id, f])
+  );
+  const keepValue = (v: { fieldId: string; value: string }) => {
+    const field = fields.get(v.fieldId);
+    return !!field && isStoredValueValid(field, v.value);
+  };
 
   for (const c of cards) {
     await tx.taskCard.create({
@@ -532,6 +568,9 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
         assignees: { create: c.assigneeIds.filter((id) => users.has(id)).map((userId) => ({ userId })) },
         tags: { create: c.tagIds.filter((id) => tags.has(id)).map((tagId) => ({ tagId })) },
         watchers: { create: (c.watcherIds ?? []).filter((id) => users.has(id)).map((userId) => ({ userId })) },
+        fieldValues: {
+          create: (c.fieldValues ?? []).filter(keepValue).map((v) => ({ fieldId: v.fieldId, value: v.value })),
+        },
         subtasks: {
           create: c.subtasks.map((s) => ({
             id: s.id,
@@ -798,6 +837,17 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
               color: t.color,
               position: t.position,
               createdAt: new Date(t.createdAt),
+            })),
+          },
+          // Before the cards, whose values point at them.
+          customFields: {
+            create: (b.customFields ?? []).map((f) => ({
+              id: f.id,
+              name: f.name,
+              type: f.type,
+              options: f.options,
+              position: f.position,
+              createdAt: new Date(f.createdAt),
             })),
           },
         },

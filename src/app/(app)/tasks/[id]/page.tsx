@@ -19,6 +19,7 @@ import { getFeedInfo } from "@/server/calendar-feeds";
 import BoardShareLink from "@/components/board/BoardShareLink";
 import { getShareLinkInfo } from "@/server/share-links";
 import { isShareExpired } from "@/lib/share-links";
+import { toFieldDefs } from "@/lib/custom-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export default async function BoardPage({
         include: { user: { select: { id: true, displayName: true, username: true, avatarUrl: true } } },
       },
       tags: { orderBy: { position: "asc" }, select: { id: true, name: true, color: true } },
+      customFields: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, type: true, options: true },
+      },
       watchers: { where: { userId: access.userId }, select: { userId: true } },
       // Only what the card face needs (see docs/PERFORMANCE.md).
       columns: {
@@ -73,6 +78,7 @@ export default async function BoardPage({
                 select: { user: { select: { id: true, displayName: true, username: true, avatarUrl: true } } },
               },
               tags: { select: { tagId: true } },
+              fieldValues: { select: { fieldId: true, value: true } },
               _count: { select: { subtasks: true, comments: true, blockedBy: true, attachments: true } },
             },
           },
@@ -155,6 +161,7 @@ export default async function BoardPage({
       blockedByCount: card._count.blockedBy,
       attachmentsCount: card._count.attachments,
       ...(stale.has(card.id) ? { staleDays: stale.get(card.id) } : {}),
+      ...(card.fieldValues.length ? { fields: Object.fromEntries(card.fieldValues.map((v) => [v.fieldId, v.value])) } : {}),
     })),
   }));
 
@@ -260,6 +267,7 @@ export default async function BoardPage({
         currentUserId={access.userId}
         members={board.members.map((m) => person(m.user))}
         boardTags={[...tagById.values()]}
+        customFields={toFieldDefs(board.customFields)}
         savedFilters={savedFilters}
         templates={templates}
         renderedAt={renderedAt}

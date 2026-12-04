@@ -10,6 +10,7 @@ import { formatDate, intlLocale, t, tn, type DictKey, type Locale } from "@/lib/
 import { priorityLabel } from "@/lib/labels";
 import { relativeDeadline } from "@/lib/deadline";
 import { sortRows, type ListRow, type SortDirection, type SortKey } from "@/lib/board-views";
+import { formatFieldValue, type FieldDef } from "@/lib/custom-fields";
 import type { ColumnDTO } from "./types";
 
 // Tags have no natural order, so that column is not sortable.
@@ -23,17 +24,22 @@ const HEADERS: [SortKey | null, DictKey, string][] = [
   ["subtasks", "cardSubtasks", "min-w-[6rem]"],
 ];
 
+const NO_FIELDS: FieldDef[] = [];
+
 // Every card on the board (after filters) as a sortable table. Clicking a
 // title opens the card in the side panel, like on the board.
 export default function ListView({
   boardId,
   columns,
+  fields = NO_FIELDS,
   locale,
   filtering,
 }: {
   boardId: string;
   /** Columns holding only the cards that pass the current filters. */
   columns: ColumnDTO[];
+  /** The board's custom fields: one column each, after the built-in ones. */
+  fields?: FieldDef[];
   locale: Locale;
   filtering: boolean;
 }) {
@@ -42,8 +48,12 @@ export default function ListView({
     const all: ListRow[] = columns.flatMap((col, columnIndex) =>
       col.cards.map((card) => ({ card, columnName: col.name, columnIndex }))
     );
-    return sortRows(all, sort.key, sort.direction, intlLocale(locale));
-  }, [columns, sort, locale]);
+    return sortRows(all, sort.key, sort.direction, intlLocale(locale), fields);
+  }, [columns, sort, locale, fields]);
+  // A field deleted while it was the sort key: fall back to board order.
+  if (sort.key.startsWith("field:") && !fields.some((f) => `field:${f.id}` === sort.key)) {
+    setSort({ key: "column", direction: "ascending" });
+  }
 
   function toggle(key: SortKey) {
     setSort((prev) =>
@@ -68,11 +78,14 @@ export default function ListView({
         <caption className="sr-only">{t("listCaption", locale)}</caption>
         <thead>
           <tr className="border-b border-line">
-            {HEADERS.map(([key, label, width]) => {
+            {[
+              ...HEADERS.map(([key, label, width]) => [key, t(label, locale), width] as const),
+              ...fields.map((f) => [`field:${f.id}` as SortKey, f.name, "min-w-[8rem]"] as const),
+            ].map(([key, label, width]) => {
               if (!key) {
                 return (
                   <th key={label} scope="col" className={cn("px-3.5 py-1.5 font-medium text-sm text-ink-muted whitespace-nowrap", width)}>
-                    {t(label, locale)}
+                    {label}
                   </th>
                 );
               }
@@ -93,7 +106,7 @@ export default function ListView({
                       active && "text-ink"
                     )}
                   >
-                    {t(label, locale)}
+                    {label}
                     <Icon size={14} aria-hidden className={active ? "" : "opacity-60"} />
                   </button>
                 </th>
@@ -182,6 +195,18 @@ export default function ListView({
                     </span>
                   )}
                 </td>
+                {fields.map((f) => (
+                  <td
+                    key={f.id}
+                    className={cn(
+                      "px-3.5 py-2 align-top text-sm",
+                      f.type === "text" ? "break-words max-w-[16rem]" : "whitespace-nowrap",
+                      f.type === "number" && "tabular-nums text-right"
+                    )}
+                  >
+                    {formatFieldValue(f, card.fields?.[f.id], locale)}
+                  </td>
+                ))}
               </tr>
             );
           })}

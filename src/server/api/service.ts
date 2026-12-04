@@ -29,8 +29,10 @@ import {
   columnJson,
   commentInclude,
   commentJson,
+  customFieldRowsJson,
   tagJson,
 } from "./serialize";
+import { applyFieldChanges, FieldValueError, loadBoardFields, planFieldChanges } from "@/server/custom-fields";
 
 type Tx = Prisma.TransactionClient;
 
@@ -125,6 +127,35 @@ export async function createTag(ctx: ApiContext, boardId: string, body: unknown)
     throw new ApiError(409, "tag_exists", `The board already has a tag named "${existing.name}".`, { tagId: existing.id });
   }
   return tagJson(await createBoardTag(boardId, data.name, data.color));
+}
+
+/** Custom field definitions of a board, in board order (managed in board settings). */
+export async function listCustomFields(ctx: ApiContext, boardId: string) {
+  await access(ctx, boardId, "view");
+  const rows = await prisma.boardCustomField.findMany({
+    where: { boardId },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+  });
+  return { data: customFieldRowsJson(rows) };
+}
+
+/**
+ * `customFields` of a card create or update: { fieldId: value | null }.
+ * Validated against the board's fields before anything is written; null
+ * (or "") clears a value, fields not named stay as they are.
+ */
+const customFieldsInput = z.record(z.string().min(1).max(64), z.unknown()).refine((o) => Object.keys(o).length <= 50, "Too many fields.");
+
+async function planCustomFields(boardId: string, current: Map<string, string>, input: Record<string, unknown> | undefined) {
+  if (!input || Object.keys(input).length === 0) return [];
+  try {
+    return planFieldChanges(await loadBoardFields(boardId), current, input);
+  } catch (err) {
+    if (err instanceof FieldValueError) {
+      throw new ApiError(422, "validation_failed", `customFields.${err.fieldId}: ${err.reason}`, { fieldId: err.fieldId });
+    }
+    throw err;
+  }
 }
 
 /** Automation rules of a board, oldest first (the order they run in). Written in api/automations.ts. */
@@ -315,6 +346,7 @@ const cardCreateSchema = z.object({
   position: z.number().int().min(0).optional(),
   assigneeIds: idList.optional(),
   tagIds: idList.optional(),
+  customFields: customFieldsInput.optional(),
 });
 
 export async function createCard(ctx: ApiContext, boardId: string, body: unknown) {
@@ -325,6 +357,7 @@ export async function createCard(ctx: ApiContext, boardId: string, body: unknown
     throw new ApiError(422, "validation_failed", "columnId is not a column of this board.");
   }
   const refs = await checkRefs(boardId, data.assigneeIds, data.tagIds);
+  const fieldChanges = await planCustomFields(boardId, new Map(), data.customFields);
   const userId = ctx.user.id;
 
   const runs: RuleRun[] = [];
@@ -349,6 +382,8 @@ export async function createCard(ctx: ApiContext, boardId: string, body: unknown
       data: { cardId: created.id, cardTitle: created.title, boardId, toColumnName: col.name, userId },
     });
     await logActivity({ cardId: created.id, boardId, actorId: userId, type: "created", data: { column: col.name, columnId: data.columnId } }, tx);
+    // Values set on creation are part of "created", not history entries of their own.
+    if (fieldChanges.length) await applyFieldChanges(tx, { cardId: created.id, boardId, actorId: userId }, fieldChanges);
     runs.push(...(await runEnterColumnRules(tx, { cardId: created.id, boardId, columnId: data.columnId, actorId: userId })));
     return created;
   });
@@ -375,6 +410,7 @@ const cardUpdateSchema = z.object({
   tagIds: idList.optional(),
   /** true archives the card, false restores it to its column. */
   archived: z.boolean().optional(),
+  customFields: customFieldsInput.optional(),
 });
 
 export async function updateCard(ctx: ApiContext, cardId: string, body: unknown) {
@@ -404,6 +440,11 @@ export async function updateCard(ctx: ApiContext, cardId: string, body: unknown)
     toColumn = col;
   }
   const refs = await checkRefs(boardId, data.assigneeIds, data.tagIds);
+  const fieldChanges = await planCustomFields(
+    boardId,
+    new Map(card.fieldValues.map((v) => [v.field.id, v.value])),
+    data.customFields
+  );
 
   const base = { cardId, boardId, actorId: userId };
   const activity: ActivityEntry[] = [];
@@ -453,6 +494,7 @@ export async function updateCard(ctx: ApiContext, cardId: string, body: unknown)
     }
     if (dropTags.length) await tx.taskCardTag.deleteMany({ where: { cardId, tagId: { in: dropTags } } });
     for (const id of addTags) await tx.taskCardTag.create({ data: { cardId, tagId: id } });
+    if (fieldChanges.length) activity.push(...(await applyFieldChanges(tx, base, fieldChanges)));
     if (moving) await placeCard(tx, cardId, toColumn?.id ?? card.columnId, data.position ?? (toColumn ? undefined : card.position));
     if (toColumn) {
       await tx.taskCardMoveEvent.create({

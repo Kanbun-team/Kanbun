@@ -15,6 +15,13 @@ const samePerson = (a: CardDTO["assignees"][number], b: CardDTO["assignees"][num
 const sameTag = (a: CardDTO["tags"][number], b: CardDTO["tags"][number]) =>
   a.id === b.id && a.name === b.name && a.color === b.color;
 
+function sameFields(a: CardDTO["fields"], b: CardDTO["fields"]): boolean {
+  if (a === b) return true;
+  const ka = a ? Object.keys(a) : [];
+  const kb = b ? Object.keys(b) : [];
+  return ka.length === kb.length && ka.every((k) => a![k] === b?.[k]);
+}
+
 export function sameCard(a: CardDTO, b: CardDTO): boolean {
   return (
     a.id === b.id &&
@@ -29,6 +36,7 @@ export function sameCard(a: CardDTO, b: CardDTO): boolean {
     a.blockedByCount === b.blockedByCount &&
     a.attachmentsCount === b.attachmentsCount &&
     a.staleDays === b.staleDays &&
+    sameFields(a.fields, b.fields) &&
     sameList(a.assignees, b.assignees, samePerson) &&
     sameList(a.tags, b.tags, sameTag)
   );

@@ -5,7 +5,8 @@ import { Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PRIORITIES, priorityLabel } from "@/lib/labels";
 import { t, type Locale } from "@/lib/i18n";
-import { EMPTY_FILTERS, type Filters } from "@/lib/board-filters";
+import { EMPTY_FILTERS, isFieldFiltering, type Filters } from "@/lib/board-filters";
+import { FIELD_FILTER_EMPTY, FIELD_FILTER_SET, type FieldDef } from "@/lib/custom-fields";
 import SavedFilters from "./SavedFilters";
 import type { SavedFilterDTO } from "./types";
 
@@ -16,6 +17,7 @@ export default function FilterBar({
   setFilters,
   assigneeOptions,
   tagOptions,
+  fieldOptions = [],
   filtering,
   visibleCount,
   locale,
@@ -29,6 +31,8 @@ export default function FilterBar({
   setFilters: (next: Filters) => void;
   assigneeOptions: { id: string; name: string }[];
   tagOptions: { id: string; name: string }[];
+  /** The board's custom fields. */
+  fieldOptions?: FieldDef[];
   filtering: boolean;
   visibleCount: number;
   locale: Locale;
@@ -55,7 +59,10 @@ export default function FilterBar({
     (filters.tagId ? 1 : 0) +
     (filters.priority ? 1 : 0) +
     (filters.deadline ? 1 : 0) +
-    (filters.mine ? 1 : 0);
+    (filters.mine ? 1 : 0) +
+    (isFieldFiltering(filters) ? 1 : 0);
+  const field = fieldOptions.find((f) => f.id === filters.fieldId);
+  const special = filters.fieldValue === FIELD_FILTER_SET || filters.fieldValue === FIELD_FILTER_EMPTY;
 
   const selectClass =
     "!py-1 !text-sm w-full rounded-control border border-line-strong bg-transparent";
@@ -151,6 +158,48 @@ export default function FilterBar({
               <option value="none">{t("cardNoDeadline", locale)}</option>
             </select>
           </div>
+          {fieldOptions.length > 0 && (
+            <div className="space-y-1.5">
+              <label className={fieldLabel} aria-hidden>{t("filterField", locale)}</label>
+              <select
+                aria-label={t("filterField", locale)}
+                value={field ? field.id : ""}
+                onChange={(e) => setFilters({ ...filters, fieldId: e.target.value, fieldValue: "" })}
+                className={selectClass}
+              >
+                <option value="">{t("filterAll", locale)}</option>
+                {fieldOptions.map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
+                ))}
+              </select>
+              {field && (
+                <select
+                  aria-label={t("filterFieldValue", locale).replace("{name}", field.name)}
+                  value={special || field.type === "dropdown" ? filters.fieldValue : ""}
+                  onChange={(e) => setFilters({ ...filters, fieldValue: e.target.value })}
+                  className={selectClass}
+                >
+                  <option value="">{t("filterAll", locale)}</option>
+                  <option value={FIELD_FILTER_SET}>{t("filterFieldHasValue", locale)}</option>
+                  <option value={FIELD_FILTER_EMPTY}>{t("filterFieldNoValue", locale)}</option>
+                  {field.options.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+              )}
+              {field && field.type !== "dropdown" && (
+                <input
+                  type={field.type === "date" ? "date" : field.type === "number" ? "number" : "search"}
+                  step={field.type === "number" ? "any" : undefined}
+                  value={special ? "" : filters.fieldValue}
+                  onChange={(e) => setFilters({ ...filters, fieldValue: e.target.value })}
+                  placeholder={t(field.type === "text" ? "filterFieldContains" : "filterFieldEquals", locale)}
+                  aria-label={t(field.type === "text" ? "filterFieldContains" : "filterFieldEquals", locale)}
+                  className="!py-1 !text-sm w-full"
+                />
+              )}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setFilters({ ...filters, mine: !filters.mine, assigneeId: "" })}

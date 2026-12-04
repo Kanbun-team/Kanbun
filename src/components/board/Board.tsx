@@ -71,7 +71,8 @@ import FilterBar from "./FilterBar";
 import ListView from "./ListView";
 import CalendarView from "./CalendarView";
 import { DatePickerPopover } from "@/components/ui/DatePicker";
-import { EMPTY_FILTERS, isFiltering, type Filters } from "@/lib/board-filters";
+import { EMPTY_FILTERS, isFieldFiltering, isFiltering, type Filters } from "@/lib/board-filters";
+import { matchesFieldFilter, type FieldDef } from "@/lib/custom-fields";
 import { deadlineKey, parseView, type BoardView } from "@/lib/board-views";
 import { MoveCardDialog, ShortcutsDialog } from "./dialogs";
 import type { CardMenuHandlers } from "./CardMenu";
@@ -101,6 +102,8 @@ export interface BoardProps {
   currentUserId: string;
   members: MemberOption[];
   boardTags: TagOption[];
+  /** The board's custom fields (docs/CUSTOM_FIELDS.md), in board order. */
+  customFields?: FieldDef[];
   savedFilters: SavedFilterDTO[];
   templates?: TemplateOption[];
   /** When the server rendered this data (ISO), to compare with the offline snapshot. */
@@ -114,6 +117,7 @@ const COLLAPSE_EVENT = "kanbun:collapsed";
 // Cards that do not match the filter stay in the page, hidden (see Column).
 const VISIBLE_CARD = "[data-card-id]:not([hidden])";
 const NO_TEMPLATES: TemplateOption[] = [];
+const NO_FIELDS: FieldDef[] = [];
 
 // Sensor options must keep their identity (Board creates them once): new
 // option objects would give every sortable card new listeners and defeat
@@ -290,6 +294,7 @@ export default function Board({
   currentUserId,
   members: membersProp,
   boardTags: boardTagsProp,
+  customFields: customFieldsProp = NO_FIELDS,
   savedFilters,
   templates: templatesProp = NO_TEMPLATES,
   renderedAt,
@@ -299,6 +304,7 @@ export default function Board({
   const [columns, setColumns] = useSyncedState(offline.columns, reconcileColumns);
   const members = useStableValue(membersProp);
   const boardTags = useStableValue(boardTagsProp);
+  const customFields = useStableValue(customFieldsProp);
   const templates = useStableValue(templatesProp);
   const searchParams = useSearchParams();
   // While the card panel is open the URL is the card's, without ?view= and
@@ -391,6 +397,8 @@ export default function Board({
   const matches = useMemo(() => {
     const q = filters.query.trim().toLowerCase();
     const today = new Date().toISOString().slice(0, 10);
+    // A saved filter may name a field deleted since: it then filters nothing.
+    const field = isFieldFiltering(filters) ? customFields.find((f) => f.id === filters.fieldId) : undefined;
     return (card: CardDTO) => {
       if (q && !card.title.toLowerCase().includes(q)) return false;
       if (filters.assigneeId && !card.assignees.some((u) => u.id === filters.assigneeId)) return false;
@@ -400,9 +408,10 @@ export default function Board({
       if (filters.deadline === "none" && card.deadline) return false;
       if (filters.deadline === "has" && !card.deadline) return false;
       if (filters.deadline === "overdue" && (!card.deadline || card.deadline.slice(0, 10) >= today)) return false;
+      if (field && !matchesFieldFilter(field, card.fields?.[field.id], filters.fieldValue)) return false;
       return true;
     };
-  }, [filters, currentUserId]);
+  }, [filters, currentUserId, customFields]);
 
   const assigneeOptions = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>();
@@ -1005,6 +1014,7 @@ export default function Board({
           setFilters={setFilters}
           assigneeOptions={assigneeOptions}
           tagOptions={tagOptions}
+          fieldOptions={customFields}
           filtering={filtering}
           visibleCount={visibleCount}
           locale={locale}
@@ -1021,7 +1031,9 @@ export default function Board({
         </button>
       </div>
 
-      {view === "list" && <ListView boardId={boardId} columns={visibleColumns} locale={locale} filtering={filtering} />}
+      {view === "list" && (
+        <ListView boardId={boardId} columns={visibleColumns} fields={customFields} locale={locale} filtering={filtering} />
+      )}
 
       {view === "calendar" && (
         <CalendarView

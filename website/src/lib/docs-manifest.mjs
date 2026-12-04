@@ -53,6 +53,7 @@ export const LISTED = [
   { source: "docs/CALENDAR.md", slug: "calendar", label: "Calendar feeds (iCal)", group: "Build on Kanbun" },
   { source: "docs/SHARING.md", slug: "sharing", label: "Read-only share links", group: "Build on Kanbun" },
   { source: "docs/CHAT_NOTIFICATIONS.md", slug: "chat-notifications", label: "Chat notifications", group: "Build on Kanbun" },
+  { source: "docs/CUSTOM_FIELDS.md", slug: "custom-fields", label: "Custom fields", group: "Build on Kanbun" },
   { source: "docs/DESIGN.md", slug: "design", label: "Design standards", group: "Build on Kanbun" },
   {
     source: "docs/ROADMAP.md",
