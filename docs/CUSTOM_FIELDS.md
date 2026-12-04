@@ -1,0 +1,57 @@
+# Custom fields
+
+A board can have a few fields of its own, for what its cards need to record and Kanbun has no name for: a client, an estimate, a go-live date, a size. Each field has a type, every card on the board can fill it in, and the values show on the card panel and in the list view, work as a filter, and are part of the REST API and of exports.
+
+Custom fields are board-scoped and typed on purpose. There are no instance-wide field schemes, no per-column or per-workflow rules and no computed fields. Tags, priority, deadline and cover stay as they are.
+
+## Types
+
+| Type | A value is | Stored as |
+| --- | --- | --- |
+| **Text** | Up to 500 characters, trimmed | The text |
+| **Number** | A decimal number, like `8`, `-3` or `7.5` | One canonical form (`007.50` becomes `7.5`) |
+| **Date** | A calendar date | `YYYY-MM-DD` |
+| **Dropdown** | One of the field's options | The option's id, so renaming an option keeps every card's value |
+
+A board has at most 20 fields; a dropdown has 1 to 50 options. Field names are unique per board, ignoring case. A field's type can not be changed once it exists (its values would not survive): add a new field instead.
+
+## Managing fields
+
+Board owners and admins manage the fields in **Board settings**, section **Custom fields**:
+
+- **Add field**: a name and a type, and for a dropdown its options, one per line.
+- **Edit**: rename the field; for a dropdown, rename options in place, add new ones, or clear an option's name to remove it. Cards that had a removed option lose that value.
+- The arrows move a field up or down. The order is the order on the card panel, in the list view and in exports.
+- **Delete** asks first and then deletes the field together with every card's value for it. This can not be undone (the field is not in the trash).
+
+Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`; a delete records how many values went with it).
+
+## On cards
+
+The card panel shows every field of the board at the top of the side column. Owners, members and admins set a value there: text and numbers are saved when the input loses focus or on Enter (Escape puts the old value back), dates and dropdowns as soon as they change, and **×** clears a value. Each change is in the card's history ("Marta set Size to Large", "Marta cleared Client") and sends a `card.updated` webhook with `customFields` in `changes`.
+
+Observers and guests who are observers see the values as text and can not change them; the server refuses the change too ([ROLES.md](ROLES.md)). Read-only [share links](SHARING.md) do not show custom fields.
+
+## List view and filter
+
+The list view has one column per field after the built-in ones, sortable like the others: numbers by value, dates by date, dropdowns in the order of their options, text alphabetically, and cards without a value last.
+
+The board filter has a **Custom field** picker. Pick a field and then:
+
+- **Has a value** or **No value**, for any type;
+- an option, for a dropdown;
+- or type a value: text matches when the card's value contains it (ignoring case), numbers and dates when they are equal.
+
+A filter on a custom field can be saved with the board's saved filters like any other. A saved filter whose field has been deleted filters nothing on that field.
+
+## REST API
+
+`GET /api/v1/boards/{boardId}/fields` lists the definitions; cards have `customFields`, an object of values by field id, and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take the same object to set or clear values. Definitions are managed in the app only. See [API.md](API.md#custom-fields).
+
+## Export and import
+
+The Kanbun JSON export has the board's `fields` (name, type and dropdown option names) and each card's `fields`, an object of values by field name, with dropdowns as the option name. Importing such a file creates the fields on the new board and sets the values; a value that does not fit its field (an unknown option, text in a number field) is skipped, not fatal. Older files without fields import as before. See [IMPORT-EXPORT.md](IMPORT-EXPORT.md).
+
+The CSV export has one column per field after the built-in columns, headed by the field's name. The CSV import does not read them back.
+
+Deleting a card, a column or a board keeps the fields and values in the trash, and restoring brings them back; a value whose field (or dropdown option) was deleted in the meantime is left out.

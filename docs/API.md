@@ -38,6 +38,7 @@ The API never reads the session cookie, so it is not exposed to cross-site reque
 | GET, DELETE | `/attachments/{attachmentId}` | An attachment's details; delete it |
 | GET | `/attachments/{attachmentId}/content` | Download the file (`?thumb=1` for the image thumbnail) |
 | GET, POST | `/boards/{boardId}/tags` | Tags of a board, create one (owners and admins) |
+| GET | `/boards/{boardId}/fields` | Custom fields of a board (read cards' values in `customFields`) |
 | GET | `/search?q=` | Search cards, like the command palette (paginated) |
 | GET, POST | `/boards/{boardId}/automations` | Automation rules of a board, add one (owners and admins) |
 | PATCH, DELETE | `/automations/{ruleId}` | Change, enable or disable, delete a rule (owners and admins) |
@@ -164,6 +165,15 @@ An unknown trigger or action, an action that does not fit the trigger, or a miss
 
 `GET /boards/{boardId}/tags` lists a board's tags in their order. `POST /boards/{boardId}/tags` creates one at the end, with `name` (1 to 40 characters) and `color` (`#rrggbb`, the `#` is optional): board owners and admins, like in board settings. Names are unique per board, ignoring case: a name that is already there answers `409 tag_exists` with the existing tag's id in `details.tagId`, so a script can reuse it. Put tags on cards with `PATCH /cards/{cardId}` and `tagIds`.
 
+### Custom fields
+
+A board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)) are managed by its owners in board settings; the API reads the definitions and reads and writes the values.
+
+- `GET /boards/{boardId}/fields` lists the fields in board order: `id`, `name`, `type` (`text`, `number`, `date` or `dropdown`), `position` and, for dropdowns, `options` (`[{ "id", "name" }]`).
+- Every card has `customFields`, an object of values by field id: text as a string, a number as a number, a date as `YYYY-MM-DD`, a dropdown as the option id. Fields without a value are left out.
+- `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take `customFields` in the same shape. A dropdown also takes an option name (ignoring case) and a number also a numeric string. `null` or `""` clears a value; fields you do not name keep theirs. An unknown field id or a value that does not fit the type answers `422 validation_failed` with the field id in `details.fieldId`, and nothing is changed.
+- Writes need edit rights on the board like any card change (observers get `403`). A change is in the card history, and `card.updated` lists `customFields` in `changes`.
+
 ### Examples
 
 List boards and read one with its columns:
@@ -280,7 +290,7 @@ List endpoints that can grow return a page:
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards?limit=100&cursor=bzo1MA"
 ```
 
-Columns, tags, checklist items, attachments and automation rules are returned in one piece as `{ "data": [ ... ] }`. `GET /search` is paginated.
+Columns, tags, custom fields, checklist items, attachments and automation rules are returned in one piece as `{ "data": [ ... ] }`. `GET /search` is paginated.
 
 ## Errors
 
@@ -336,7 +346,7 @@ Events:
 | Event | When |
 | --- | --- |
 | `card.created` | A card is created (in the board, from a template, from a checklist item, by a schedule or through the API) |
-| `card.updated` | Title, description, priority, deadline, assignees, tags or the position within its column change, a checklist item is added, changed, ticked, moved or deleted (also when an automation rule marks the checklist done), or a file is attached or removed; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `position`, `checklist`, `attachments`) |
+| `card.updated` | Title, description, priority, deadline, assignees, tags, custom field values or the position within its column change, a checklist item is added, changed, ticked, moved or deleted (also when an automation rule marks the checklist done), or a file is attached or removed; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `customFields`, `position`, `checklist`, `attachments`) |
 | `card.moved` | A card is moved to another column; `from` and `to` name the columns. Reordering within a column is a `card.updated` with `position` in `changes` |
 | `card.deleted` | A card is moved to the trash, on its own or with its column. When its column was deleted, the payload has `reason: "column.deleted"` and `column` (`columnId`, `columnName`); one event is sent per card |
 | `card.archived` | A card is archived, by someone (`actor`) or by the board's auto-archive (`actor` null, `reason: "autoArchive"` and `days`) |
