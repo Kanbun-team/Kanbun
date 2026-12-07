@@ -1130,7 +1130,7 @@
       },
       "CustomField": {
         "type": "object",
-        "required": ["id", "boardId", "name", "type", "position", "options", "createdAt", "updatedAt"],
+        "required": ["id", "boardId", "name", "type", "position", "options", "showOnCard", "createdAt", "updatedAt"],
         "properties": {
           "id": { "type": "string" },
           "boardId": { "type": "string" },
@@ -1146,6 +1146,7 @@
               "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
             }
           },
+          "showOnCard": { "type": "boolean", "description": "Shown as a pill on the card face and on share links. Set in board settings." },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }

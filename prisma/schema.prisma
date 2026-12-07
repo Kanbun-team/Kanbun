@@ -788,14 +788,16 @@ model BoardShareLink {
 // them). Board-scoped only: no instance-wide schemes. Deleting a field
 // deletes its values. Part of the board trash snapshot and the export.
 model BoardCustomField {
-  id        String   @id @default(cuid())
-  boardId   String
-  name      String
-  type      String
-  options   String   @default("[]")
-  position  Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  boardId    String
+  name       String
+  type       String
+  options    String   @default("[]")
+  position   Int      @default(0)
+  // Shown as a pill on the card face (board, share link, offline view).
+  showOnCard Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   board  Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
   values CardFieldValue[]

@@ -31,6 +31,7 @@ import {
 import { applyOutbox, referencesTempId, type OutboxOp, type RunResult } from "@/lib/outbox";
 import { isOnline, useOnline } from "@/lib/use-online";
 import { runOutboxOp } from "./offline-runner";
+import type { FieldDef } from "@/lib/custom-fields";
 import type { ColumnDTO } from "./types";
 
 export interface RunOutcome {
@@ -46,12 +47,15 @@ export function useOfflineBoard({
   boardId,
   userId,
   serverColumns,
+  serverFields,
   renderedAt,
   locale,
 }: {
   boardId: string;
   userId: string;
   serverColumns: ColumnDTO[];
+  /** The board's custom fields, kept with the snapshot so the card faces match its values. */
+  serverFields: FieldDef[];
   renderedAt?: string;
   locale: Locale;
 }) {
@@ -71,9 +75,9 @@ export function useOfflineBoard({
   useEffect(() => {
     if (!renderedAt) return;
     ensureUser(userId);
-    saveSnapshot(boardId, { columns: serverColumns, renderedAt });
+    saveSnapshot(boardId, { columns: serverColumns, fields: serverFields, renderedAt });
     clearApplied();
-  }, [userId, boardId, serverColumns, renderedAt]);
+  }, [userId, boardId, serverColumns, serverFields, renderedAt]);
 
   // Lightweight details of every card, for reading cards offline that were
   // never opened (throttled in prefetchBoardCards).
@@ -112,6 +116,8 @@ export function useOfflineBoard({
   const snapshot = state.snapshots[boardId];
   const useSnapshot = !!snapshot && (!renderedAt || snapshot.renderedAt > renderedAt);
   const base = useSnapshot ? snapshot.columns : serverColumns;
+  // Snapshots from before v1.7 have no fields: fall back to the page's.
+  const fields = useSnapshot && snapshot.fields ? snapshot.fields : serverFields;
   const dataTime = useSnapshot ? snapshot.renderedAt : renderedAt;
 
   const columns = useMemo(() => {
@@ -170,6 +176,8 @@ export function useOfflineBoard({
 
   return {
     columns,
+    /** The custom fields that go with `columns`. */
+    fields,
     run,
     guard,
     canOpenCard,

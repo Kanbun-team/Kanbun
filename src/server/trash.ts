@@ -169,6 +169,8 @@ interface BoardSnapshot {
     type: string;
     options: string;
     position: number;
+    /** Added in v1.7; older snapshots restore the field hidden. */
+    showOnCard?: boolean;
     createdAt: string;
   }[];
   /** Added in v1.4. The record of past rule runs is not part of it. */
@@ -508,6 +510,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         type: f.type,
         options: f.options,
         position: f.position,
+        showOnCard: f.showOnCard,
         createdAt: f.createdAt.toISOString(),
       })),
       automations: board.automationRules.map((r) => ({
@@ -902,6 +905,7 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
               type: f.type,
               options: f.options,
               position: f.position,
+              showOnCard: f.showOnCard === true,
               createdAt: new Date(f.createdAt),
             })),
           },

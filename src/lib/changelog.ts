@@ -25,6 +25,29 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // Unreleased (v1.7, Phase 9): the release commit sets the date.
+    date: "2026-12-07",
+    title: {
+      en: "Version 1.7", it: "Versione 1.7", pl: "Wersja 1.7", de: "Version 1.7", fr: "Version 1.7",
+      es: "Versión 1.7", pt: "Versão 1.7", nl: "Versie 1.7", cs: "Verze 1.7", uk: "Версія 1.7", vi: "Phiên bản 1.7",
+    },
+    items: [
+      {
+        en: "Custom fields on the card: board owners tick Show on card for a field in board settings, and its value appears as a small pill on every card that has one, also on share links and offline. Up to three per card, then +N.",
+        it: "Campi personalizzati sulla card: i proprietari della bacheca spuntano Mostra sulla card per un campo nelle impostazioni della bacheca e il suo valore compare come piccola etichetta su ogni card che lo ha, anche nei link di condivisione e offline. Fino a tre per card, poi +N.",
+        pl: "Pola niestandardowe na karcie: właściciele tablicy zaznaczają Pokaż na karcie przy polu w ustawieniach tablicy, a jego wartość pojawia się jako mała etykieta na każdej karcie, która ją ma, także w linkach do udostępniania i offline. Do trzech na kartę, potem +N.",
+        de: "Benutzerdefinierte Felder auf der Karte: Board-Eigentümer haken in den Board-Einstellungen Auf Karte zeigen für ein Feld an, und sein Wert erscheint als kleines Etikett auf jeder Karte, die einen hat, auch im Freigabelink und offline. Bis zu drei pro Karte, dann +N.",
+        fr: "Champs personnalisés sur la carte : les propriétaires d'un tableau cochent Afficher sur la carte pour un champ dans les paramètres du tableau, et sa valeur apparaît en petite pastille sur chaque carte qui en a une, aussi sur les liens de partage et hors ligne. Jusqu'à trois par carte, puis +N.",
+        es: "Campos personalizados en la tarjeta: los propietarios del tablero marcan Mostrar en la tarjeta para un campo en los ajustes del tablero, y su valor aparece como una pequeña etiqueta en cada tarjeta que lo tenga, también en los enlaces compartidos y sin conexión. Hasta tres por tarjeta, luego +N.",
+        pt: "Campos personalizados no cartão: os donos do quadro marcam Mostrar no cartão para um campo nas configurações do quadro, e o valor aparece como uma pequena etiqueta em cada cartão que o tenha, também nos links de partilha e offline. Até três por cartão, depois +N.",
+        nl: "Aangepaste velden op de kaart: bordeigenaren vinken Op kaart tonen aan voor een veld in de bordinstellingen, en de waarde verschijnt als klein label op elke kaart die er een heeft, ook via de deellink en offline. Tot drie per kaart, daarna +N.",
+        cs: "Vlastní pole na kartě: vlastníci nástěnky zaškrtnou u pole v nastavení nástěnky Zobrazit na kartě a jeho hodnota se ukáže jako malý štítek na každé kartě, která ji má, i v odkazu pro sdílení a offline. Nejvýš tři na kartu, pak +N.",
+        uk: "Власні поля на картці: власники дошки позначають Показувати на картці для поля в налаштуваннях дошки, і його значення з'являється маленькою міткою на кожній картці, де воно є, також за посиланням для поширення й офлайн. До трьох на картку, далі +N.",
+        vi: "Trường tùy chỉnh trên thẻ: chủ bảng đánh dấu Hiện trên thẻ cho một trường trong cài đặt bảng, và giá trị của nó hiện thành nhãn nhỏ trên mọi thẻ có giá trị, cả trên liên kết chia sẻ và khi ngoại tuyến. Tối đa ba nhãn mỗi thẻ, sau đó là +N.",
+      },
+    ],
+  },
+  {
     // v1.6.0 (Phase 8: Connect), released 7 December 2026.
     date: "2026-12-07",
     title: {

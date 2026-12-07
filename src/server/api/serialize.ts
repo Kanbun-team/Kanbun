@@ -80,12 +80,24 @@ export function customFieldJson(
     position: f.position,
     /** Dropdown options in order; empty for the other types. */
     options: f.options,
+    /** Shown as a pill on the card face and on share links. */
+    showOnCard: f.showOnCard === true,
     ...(extra ? { createdAt: extra.createdAt.toISOString(), updatedAt: extra.updatedAt.toISOString() } : {}),
   };
 }
 
 export function customFieldRowsJson(
-  rows: { id: string; boardId: string; name: string; type: string; options: string; position: number; createdAt: Date; updatedAt: Date }[]
+  rows: {
+    id: string;
+    boardId: string;
+    name: string;
+    type: string;
+    options: string;
+    position: number;
+    showOnCard: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+  }[]
 ) {
   const defs = new Map(toFieldDefs(rows).map((d) => [d.id, d]));
   return rows.flatMap((r) => {

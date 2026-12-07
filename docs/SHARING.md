@@ -21,7 +21,8 @@ The share view (`/share/ksh_…`) shows the board as it is right now, read only:
 
 - the board name, description and columns, with each column's card count (and WIP limit);
 - every card that is not archived, with its title, tags, cover color, priority, deadline, checklist progress, attachment count, a "Blocked" chip and the assignees' initials. Card faces look the same as on the board: neutral edges, with priority and cover color as pills in the tag row;
-- clicking a card opens its details, read only: column, priority, deadline, assignees, tags, the description, the checklist (with due dates), the names and sizes of its attachments, and the titles of the cards on the board that block it.
+- the values of the [custom fields](CUSTOM_FIELDS.md#on-the-card-face) a board owner marked **Show on card**, as pills in the tag row like on the board. Other custom fields, their names and their values are never part of the share view;
+- clicking a card opens its details, read only: column, priority, deadline, assignees, tags, the custom fields shown on cards, the description, the checklist (with due dates), the names and sizes of its attachments, and the titles of the cards on the board that block it.
 
 It never shows comments, card history, usernames, email addresses, avatar images, archived cards or anything outside the board. People appear by their display name only ("Team member" when they have none). Attachments can not be downloaded through the link.
 

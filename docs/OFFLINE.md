@@ -12,7 +12,7 @@ Installing: Chrome, Edge and Android offer "Install app" from the address bar or
 
 ## What works offline
 
-- **Reading boards opened before** (board, list and calendar view), the boards list and "My tasks" if they were opened before. Pages that were never opened show a "You are offline" page.
+- **Reading boards opened before** (board, list and calendar view, with the [custom field pills](CUSTOM_FIELDS.md#on-the-card-face) as they were when the board was stored), the boards list and "My tasks" if they were opened before. Pages that were never opened show a "You are offline" page.
 - A banner says "Offline: showing data from ..." when the browser is offline or the live connection has been down for more than 10 seconds.
 - **Queued edits** on a board: moving cards (drag and drop, keyboard, "Move to"), renaming cards, priority, deadline, cover color, assignees and tags from the card menu, and adding cards. They show up right away; "N changes waiting to sync" counts them. On reconnect they are sent in order through the normal server actions, then the board refreshes.
 - **Reading cards offline.** Every card you open while online (side panel or full page) is stored with its description, checklist, comments, history, attachment list, assignees, tags, deadline and dependencies. When you open a board, a lightweight copy of all its cards is fetched in the background as well (see below), so cards you never opened can be read too. Offline, clicking a card opens these stored details in the side panel, with "Offline: read-only, from <time>" at the top. A full card page reloaded offline shows the same view. Cards that were never stored show what the board knows (title, priority, deadline, assignees, tags) and say so.

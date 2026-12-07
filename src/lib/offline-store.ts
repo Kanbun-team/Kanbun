@@ -13,9 +13,12 @@ import { cardIdsOf, enqueue, newId, replay, type IdMap, type OutboxEntry, type O
 import { newerCard, type OfflineBoardCards, type StoredCard } from "./offline-card";
 import { isOnline } from "./use-online";
 import type { ColumnDTO } from "@/components/board/types";
+import type { FieldDef } from "./custom-fields";
 
 export interface BoardSnapshot {
   columns: ColumnDTO[];
+  /** The board's custom fields (card face pills, filter, list view); absent in older snapshots. */
+  fields?: FieldDef[];
   /** When the server rendered this data (ISO). */
   renderedAt: string;
 }

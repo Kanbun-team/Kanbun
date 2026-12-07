@@ -193,6 +193,31 @@ export async function moveCustomFieldAction(formData: FormData) {
   });
 }
 
+const showSchema = z.object({ fieldId: z.string().min(1), showOnCard: z.enum(["true", "false"]) });
+
+/**
+ * Shows or hides a field on the card face (the board, share links and the
+ * offline view). Board owners and admins only, like the other field
+ * settings: it also decides what a share link shows.
+ */
+export async function setCustomFieldShowOnCardAction(formData: FormData) {
+  return safeAction(async () => {
+    const user = await requireUser();
+    const data = showSchema.parse({ fieldId: formData.get("fieldId"), showOnCard: formData.get("showOnCard") });
+    const field = await manageField(data.fieldId);
+    const showOnCard = data.showOnCard === "true";
+    if (field.showOnCard === showOnCard) return;
+    await prisma.boardCustomField.update({ where: { id: field.id }, data: { showOnCard } });
+    await audit({
+      action: "customField.update",
+      actor: { id: user.id, name: user.username },
+      target: { type: "customField", id: field.id, name: field.name },
+      details: { boardId: field.boardId, showOnCard },
+    });
+    refresh(field.boardId);
+  });
+}
+
 export async function deleteCustomFieldAction(formData: FormData) {
   return safeAction(async () => {
     const user = await requireUser();

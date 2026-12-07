@@ -90,3 +90,115 @@ test("a board owner adds fields, sets them on a card, lists and filters by them"
   await page.goto(`${boardUrl}?view=list`);
   await expect(page.getByRole("columnheader", { name: size })).toHaveCount(0);
 });
+
+test("a field marked Show on card is a pill on the board and on the share link; others stay hidden", async ({ page, browser }) => {
+  const suffix = String(Date.now() % 100000);
+  const client = `Client ${suffix}`;
+  const budget = `Budget ${suffix}`;
+
+  await loginAs(page, "marta");
+  await openDemoBoard(page);
+  const boardUrl = page.url();
+
+  // Two text fields; only the first will be shown on cards.
+  await page.goto(`${boardUrl}/settings`);
+  const section = page.getByRole("region", { name: "Custom fields" });
+  const addForm = section.locator("form", { has: page.getByRole("button", { name: "Add field" }) });
+  for (const name of [client, budget]) {
+    await addForm.getByLabel("Field name").fill(name);
+    await addForm.getByLabel("Type").selectOption({ label: "Text" });
+    await addForm.getByRole("button", { name: "Add field" }).click();
+    await expect(section.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+  }
+  const showClient = section.getByRole("checkbox", { name: `Show on card: ${client}` });
+  await expect(showClient).not.toBeChecked();
+  await expect(section.getByRole("checkbox", { name: `Show on card: ${budget}` })).not.toBeChecked();
+
+  // Both values set on a card: nothing on its face yet.
+  await page.goto(boardUrl);
+  const face = card(page, "In progress", "Migrate blog to MDX");
+  await face.getByRole("link").click();
+  await page.waitForURL(/\/cards\//);
+  const panel = page.getByRole("dialog", { name: "Open card" });
+  const longClient = "ACME Corporation International Holdings";
+  for (const [name, value] of [
+    [client, longClient],
+    [budget, "Top secret 4711"],
+  ]) {
+    const input = panel.getByLabel(name, { exact: true });
+    await input.fill(value);
+    await input.press("Enter");
+    await expect(panel.getByRole("listitem").filter({ hasText: `set ${name} to` })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(face.locator("[data-field-pill]")).toHaveCount(0);
+
+  // The owner marks one field "Show on card".
+  await page.goto(`${boardUrl}/settings`);
+  await showClient.check();
+  await expect(toast(page)).toContainText("Changes saved");
+  await expect(showClient).toBeChecked();
+  expect(await axeViolations(page)).toEqual([]);
+
+  // On the board: a pill with the clipped value and the whole value in its tooltip.
+  await page.goto(boardUrl);
+  const pill = face.locator("[data-field-pill]");
+  await expect(pill).toHaveCount(1);
+  await expect(pill).toContainText(client);
+  await expect(pill).toContainText("ACME Corporation");
+  await expect(pill).toHaveAttribute("title", `${client}: ${longClient}`);
+  await expect(face).not.toContainText("Top secret 4711");
+  // No colored edges: the card keeps one neutral 1px border all around (DESIGN.md 4.1).
+  const edges = await face.locator("a").first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return [s.borderLeftColor, s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftWidth, s.borderTopWidth];
+  });
+  expect(new Set(edges.slice(0, 4)).size).toBe(1);
+  expect(edges.slice(4)).toEqual(["1px", "1px"]);
+  expect(await axeViolations(page)).toEqual([]);
+
+  // A share link shows the same pill, and nothing of the hidden field.
+  await page.getByRole("button", { name: "Share link" }).click();
+  const dialog = page.getByRole("dialog", { name: /Share link for/ });
+  if (await dialog.getByRole("button", { name: "Turn off" }).isVisible()) {
+    await dialog.getByRole("button", { name: "Turn off" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+  }
+  await dialog.getByRole("button", { name: "Turn on link" }).click();
+  const url = await dialog.getByRole("textbox", { name: "Share link (read only)" }).inputValue();
+  const context = await browser.newContext();
+  try {
+    const viewer = await context.newPage();
+    await viewer.goto(url);
+    const shared = viewer
+      .getByRole("region", { name: "In progress", exact: true })
+      .locator("[data-card-id]")
+      .filter({ hasText: "Migrate blog to MDX" });
+    const sharedPill = shared.locator("[data-field-pill]");
+    await expect(sharedPill).toHaveCount(1);
+    await expect(sharedPill).toHaveAttribute("title", `${client}: ${longClient}`);
+    const html = await viewer.content();
+    expect(html).not.toContain("Top secret 4711");
+    expect(html).not.toContain(budget);
+    expect(await axeViolations(viewer)).toEqual([]);
+    // The card's read-only details list the shown field only.
+    await shared.locator("a").click();
+    const detail = viewer.getByRole("dialog", { name: "Migrate blog to MDX" });
+    await expect(detail.getByText(longClient)).toBeVisible();
+    await expect(detail).not.toContainText("Top secret 4711");
+  } finally {
+    await context.close();
+  }
+
+  // Clean up: turn the link off and delete both fields.
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Turn off" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+  await expect(dialog.getByRole("button", { name: "Turn on link" })).toBeVisible();
+  await page.goto(`${boardUrl}/settings`);
+  for (const name of [client, budget]) {
+    await section.getByRole("button", { name: `Delete field ${name}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(section.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  }
+});
