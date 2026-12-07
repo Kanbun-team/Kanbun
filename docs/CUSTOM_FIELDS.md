@@ -73,6 +73,29 @@ A filter on a custom field can be saved with the board's saved filters like any 
 
 The Kanbun JSON export has the board's `fields` (name, type, dropdown option names and `showOnCard: true` for fields shown on cards) and each card's `fields`, an object of values by field name, with dropdowns as the option name. Importing such a file creates the fields on the new board and sets the values; a value that does not fit its field (an unknown option, text in a number field) is skipped, not fatal. Older files without fields import as before. See [IMPORT-EXPORT.md](IMPORT-EXPORT.md).
 
-The CSV export has one column per field after the built-in columns, headed by the field's name. The CSV import does not read them back.
+The CSV export has one column per field after the built-in columns, headed by the field's name, and the CSV import reads them back (below).
+
+### CSV import
+
+The CSV import ([IMPORT-EXPORT.md](IMPORT-EXPORT.md#importing-cards-from-csv)) shows the columns that are not card details under **Custom fields**, each with a choice:
+
+- **a field of this board**: picked for you when the header is the field's name, ignoring case;
+- **New field: Text**, **Number**, **Date** or **Dropdown**: a field named after the header is created when you import. A new dropdown gets the column's values as its options, in the order they first appear (at most 50). A new field with the name of an existing field of the same type fills that field instead;
+- **Not imported**, the default for any other column.
+
+In a file from Kanbun's own CSV export (its header starts with `title, description, column, …, archived`), every column after the built-in ones is a field: the ones without a matching field are set to new fields of the type their values suggest (number or date when every value is one, a dropdown when a few values repeat, text otherwise). So exporting a board as CSV and importing the file into the same board, or into a board with fields of the same names, gives the same values.
+
+Values are read per type:
+
+| Type | Accepted |
+| --- | --- |
+| Text | Up to 500 characters, trimmed |
+| Number | `8`, `-3.5`, a decimal comma (`7,5`), digits grouped with spaces or `'` (`1 234,5`), or with `,` and `.` together (`1,234.5`, `1.234,5`, the later mark is the decimal one). Several `,` in groups of three (`1,234,567`) are thousands; a single `,` is always a decimal comma, so `1,234` is 1.234 |
+| Date | `YYYY-MM-DD` (a time part is ignored), `DD.MM.YYYY` or `DD/MM/YYYY` |
+| Dropdown | An option's name, ignoring case (or its id). A value that is not an option of an existing field is left out with a warning; no option is added |
+
+An empty cell leaves the card without a value. A value that does not fit is left out with a warning for its line, and the card is imported with its other values. A column is not imported, with a note in the preview, when the board would have more than 20 fields, when another column already fills the same field, when a new field's header is empty or is the name of a field of another type, or when a new dropdown column has no values.
+
+Only board owners and admins can import CSV files, so only they can add fields this way, as in board settings. Each field the import creates is in the audit log as `customField.create` with `via: "csv"`, and `import.csv` counts them in `newFields`.
 
 Deleting a card, a column or a board keeps the fields and values in the trash, and restoring brings them back; a value whose field (or dropdown option) was deleted in the meantime is left out.

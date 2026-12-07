@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { asBoardRole } from "@/lib/permissions";
 import { prisma } from "@/lib/db-local";
 import { toCsv } from "@/lib/csv";
+import { KANBUN_CSV_HEADERS } from "@/lib/transfer/csv-import";
 import { APP_VERSION } from "@/lib/version";
 import { EXPORT_FORMAT, EXPORT_VERSION, type ExportBoard, type ExportCard, type KanbunExport } from "@/lib/transfer/format";
 import { automationToExport, parseActions } from "@/lib/automations";
@@ -226,12 +227,13 @@ export async function exportEverything(opts: { activity?: boolean } = {}): Promi
   };
 }
 
-export const CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created", "archived"];
+export const CSV_HEADERS = KANBUN_CSV_HEADERS;
 
 /**
  * Cards of a board as CSV, with the columns the CSV import reads back,
  * then one column per custom field, headed by its name (dropdowns as the
- * option name). The CSV import does not read those back.
+ * option name). The CSV import reads those back into the fields of the same
+ * name, or creates them.
  */
 export function boardCardsCsv(data: KanbunExport): string {
   const board = data.boards[0];
