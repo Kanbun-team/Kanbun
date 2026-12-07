@@ -144,7 +144,9 @@ Status as of v1.4.0 (19 November 2026), when this phase was planned: Phases 1 to
    - *Why now:* integrations (CI bots, forms, scripts) hit these gaps first, and everything needed already exists behind the server actions.
    - *Size:* M.
 
-## Phase 8: Connect (v1.6): planned
+## Phase 8: Connect (v1.6): done
+
+Shipped in v1.6.0 (7 December 2026). What landed: iCal subscription feeds, read-only share links, chat notifications for Slack, Discord and Mattermost, observer and guest roles, board-scoped custom fields, Jira import from XML and JSON exports, and email to card over IMAP.
 
 Phase 7 finished the product around the board: a website, a way in for contributors, the last palette actions, card archive, scheduled backups and full REST API coverage. A team that works inside Kanbun already has what it needs. What 2026 comparison guides still treat as table stakes, and what people in r/selfhosted name when they leave Trello, Jira or a tool that gates features in its self-hosted edition, is how the board meets the rest of their world: a calendar they can subscribe to, a link they can share without an account, a channel they already read, a guest who should only see one board, a field the board does not have a name for yet, and a way in from Jira. Phase 8 adds those, all in the community edition. There are still no Pro plugins; enterprise licensing and managed hosting stay the business model.
 

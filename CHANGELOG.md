@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-07
+
+Phase 8 of the [roadmap](docs/ROADMAP.md): Connect. Calendar feeds, read-only share links, chat notifications for Slack, Discord and Mattermost, observer and guest roles, custom fields, Jira import and email to card.
+
 ### Added
 
 - Calendar feeds (iCal), Phase 8 item 1 of the [roadmap](docs/ROADMAP.md). Read-only feeds that Apple Calendar, Google Calendar and Outlook can subscribe to ([docs/CALENDAR.md](docs/CALENDAR.md)):
@@ -38,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - The list view has a column per field, sortable (numbers by value, dropdowns in option order, empty values last). The board filter has a **Custom field** picker: has a value, no value, a dropdown option, text that contains a value, or an exact number or date; it can be part of a saved filter.
   - REST API: `GET /api/v1/boards/{boardId}/fields` lists the definitions; cards have `customFields` (values by field id), and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` set or clear values the same way, with `422 validation_failed` for an unknown field or a value that does not fit (nothing is changed then). Observers' tokens get `403`. `card.updated` webhooks list `customFields` in `changes`. Definitions are managed in the app only.
   - The Kanbun JSON export has the board's `fields` and each card's values by field name (still format version 1; older files import as before), and importing it recreates them, skipping values that do not fit. The CSV export adds one column per field. Deleting and restoring cards, columns and boards keeps fields and values.
+  - Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`). New tables `BoardCustomField` and `CardFieldValue`, with SQLite and PostgreSQL migrations. Tags, priority, deadline and cover are unchanged; there are no instance-wide field schemes, workflows or computed fields.
 - Jira import, Phase 8 item 6 of the [roadmap](docs/ROADMAP.md). Bring a Jira project into Kanbun from the XML export of the issue navigator or a REST API search saved as JSON (v2 or v3, or a plain array of issues), detected from the content ([docs/IMPORT_JIRA.md](docs/IMPORT_JIRA.md)):
   - **Import from Jira** on the import page (`/tasks/import`), and a link to it from a board's **Settings > Import and export**: choose the file and either a new board or one of your boards, **Preview** the board name, the counts of cards, new columns, checklist items, comments and tags, every column with its card count, and the people without a Kanbun account, then **Import**. Everything is written in one transaction.
   - Statuses become columns in the order they appear, grouped by status category (to do, in progress, then done statuses last, since Kanbun's last column is the done column); into an existing board, statuses fill columns of the same name and the rest are added at the end. Labels become tags, priorities map onto critical / high / normal / low (Highest and Blocker are critical, Lowest is low), due and created dates carry over, and descriptions and comments are converted to Markdown from wiki markup, Atlassian Document Format or the export's HTML.
@@ -45,7 +50,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - People are matched by email address only and never created: matching assignees are assigned (for a new board they join it, guests excepted; into an existing board only its owners and members), matching reporters and comment authors are shown as authors, and everyone else is named in the card or in an "Originally by" line on the comment.
   - The XML is read by a small built-in parser that refuses any `DOCTYPE`, so no DTD, entity declaration or external entity is ever processed (no XXE, no entity expansion); both formats are validated with zod. Same size limit as the other imports (`IMPORT_MAX_MB`, 20 MB), at most 10,000 issues, 30 previews or imports per user per 15 minutes (`429` with `Retry-After`). Importing into an existing board needs owner rights on it or an admin; guests can not create boards. Each import is in the audit log as `import.jira`.
   - A Jira JSON file uploaded to the Trello / Kanbun import now points to the Jira import instead of failing as "not a Trello export".
-  - Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`). New tables `BoardCustomField` and `CardFieldValue`, with SQLite and PostgreSQL migrations. Tags, priority, deadline and cover are unchanged; there are no instance-wide field schemes, workflows or computed fields.
 - Email to card, Phase 8 item 7 of the [roadmap](docs/ROADMAP.md). A board can read an IMAP mailbox and turn every unread message into a card ([docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md)):
   - Board settings, section **Email to card**, for board owners and admins: IMAP server, TLS or STARTTLS (no unencrypted option), port, username, password, folder (default `INBOX`) and the column new cards go to. One mailbox per board, off until turned on. **Test connection** signs in and reports how many unread messages wait, without changing anything; **Turn on** / **Turn off** and **Delete**. The settings show the last check, the last successful check and the last error.
   - The `email-to-card` background job checks each enabled mailbox every two minutes (up to 25 messages per check, oldest first). Subject becomes the title ("(no subject)" without one); the sender and the plain text part become the description, and HTML-only mail is converted to plain text first, so no markup from the mail reaches the card. Attachments are kept within `ATTACHMENT_MAX_MB` (up to 20 per message; larger ones are named in the description). The card history reads "Created in *column* from an email sent by *sender*", and column automation rules, board watchers, webhooks and chat notifications treat it as a new card.
@@ -433,7 +437,8 @@ Phase 1 of the [roadmap](docs/ROADMAP.md): foundations and trust.
 - Dual licensing: AGPL-3.0 with commercial option, CLA in place.
 - Resilient session handling: stale/invalid JWT cookies are cleared via `/api/auth/clear` instead of crashing.
 
-[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.2.0...v1.3.0
