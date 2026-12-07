@@ -82,11 +82,40 @@ export const storedAttachmentSelect = {
  */
 export async function storeCardAttachment(input: { cardId: string; boardId: string; userId: string; file: File }) {
   const { cardId, boardId, userId, file } = input;
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const stored = await writeCardAttachment({
+    cardId,
+    boardId,
+    uploaderId: userId,
+    fileName: file.name,
+    declaredType: file.type,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+  });
+  if ("error" in stored) return stored;
+  refresh(boardId, cardId);
+  emitBoardEvent(boardId, "card.updated", { cardId, actorId: userId, extra: { changes: ["attachments"] } });
+  return stored;
+}
+
+/**
+ * The storing part of storeCardAttachment, without refreshing pages or
+ * emitting events, for callers outside a request (cards made from email).
+ * `history: false` leaves out the card history entry, for files that come
+ * with a card as it is created.
+ */
+export async function writeCardAttachment(input: {
+  cardId: string;
+  boardId: string;
+  uploaderId: string | null;
+  fileName: string;
+  declaredType: string;
+  bytes: Uint8Array;
+  history?: boolean;
+}) {
+  const { cardId, boardId, uploaderId, bytes } = input;
   const sniffed = sniffImageType(bytes);
-  const mimeType = resolveMimeType(file.type, sniffed);
+  const mimeType = resolveMimeType(input.declaredType, sniffed);
   const dims = sniffed ? imageSize(bytes, sniffed) : null;
-  const fileName = sanitizeFileName(file.name);
+  const fileName = sanitizeFileName(input.fileName);
   const storageKey = newStorageKey();
 
   try {
@@ -104,7 +133,7 @@ export async function storeCardAttachment(input: { cardId: string; boardId: stri
       const row = await tx.cardAttachment.create({
         data: {
           cardId,
-          uploaderId: userId,
+          uploaderId,
           fileName,
           mimeType,
           size: bytes.byteLength,
@@ -114,7 +143,9 @@ export async function storeCardAttachment(input: { cardId: string; boardId: stri
         },
         select: storedAttachmentSelect,
       });
-      await logActivity({ cardId, boardId, actorId: userId, type: "attachmentAdded", data: { name: fileName } }, tx);
+      if (input.history !== false) {
+        await logActivity({ cardId, boardId, actorId: uploaderId, type: "attachmentAdded", data: { name: fileName } }, tx);
+      }
       return row;
     });
   } catch (err) {
@@ -123,8 +154,6 @@ export async function storeCardAttachment(input: { cardId: string; boardId: stri
     console.error("[attachments] upload", err);
     return { error: "notFound" as const };
   }
-  refresh(boardId, cardId);
-  emitBoardEvent(boardId, "card.updated", { cardId, actorId: userId, extra: { changes: ["attachments"] } });
   return { attachment };
 }
 

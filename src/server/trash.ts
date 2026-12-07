@@ -146,6 +146,22 @@ interface BoardSnapshot {
     createdById: string | null;
     createdAt: string;
   }[];
+  /**
+   * Added in v1.6. The password stays encrypted; the record of processed
+   * messages is not kept. Restored switched off.
+   */
+  mailbox?: {
+    id: string;
+    host: string;
+    port: number;
+    security: string;
+    username: string;
+    passwordEnc: string;
+    folder: string;
+    columnId: string | null;
+    createdById: string | null;
+    createdAt: string;
+  } | null;
   /** Added in v1.6. The cards' values are in their own snapshots. */
   customFields?: {
     id: string;
@@ -388,6 +404,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         cardRecurrences: true,
         webhooks: true,
         chatWebhooks: true,
+        mailbox: true,
         automationRules: true,
         customFields: true,
         columns: {
@@ -471,6 +488,20 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         createdById: c.createdById,
         createdAt: c.createdAt.toISOString(),
       })),
+      mailbox: board.mailbox
+        ? {
+            id: board.mailbox.id,
+            host: board.mailbox.host,
+            port: board.mailbox.port,
+            security: board.mailbox.security,
+            username: board.mailbox.username,
+            passwordEnc: board.mailbox.passwordEnc,
+            folder: board.mailbox.folder,
+            columnId: board.mailbox.columnId,
+            createdById: board.mailbox.createdById,
+            createdAt: board.mailbox.createdAt.toISOString(),
+          }
+        : null,
       customFields: board.customFields.map((f) => ({
         id: f.id,
         name: f.name,
@@ -714,6 +745,30 @@ async function restoreWebhooks(tx: Tx, b: BoardSnapshot) {
   }
 }
 
+/** Restored switched off: mail that arrived meanwhile becomes cards only once someone switches it on. */
+async function restoreMailbox(tx: Tx, b: BoardSnapshot) {
+  const m = b.mailbox;
+  if (!m) return;
+  const users = await existingIds([m.createdById], (ids) => tx.user.findMany({ where: { id: { in: ids } }, select: { id: true } }));
+  const column = m.columnId && b.columns.some((c) => c.id === m.columnId) ? m.columnId : null;
+  await tx.boardMailbox.create({
+    data: {
+      id: m.id,
+      boardId: b.id,
+      host: m.host,
+      port: m.port,
+      security: m.security,
+      username: m.username,
+      passwordEnc: m.passwordEnc,
+      folder: m.folder,
+      columnId: column,
+      enabled: false,
+      createdById: m.createdById && users.has(m.createdById) ? m.createdById : null,
+      createdAt: new Date(m.createdAt),
+    },
+  });
+}
+
 async function restoreChatWebhooks(tx: Tx, b: BoardSnapshot) {
   const targets = b.chatWebhooks ?? [];
   const users = await existingIds(
@@ -861,6 +916,7 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
       await restoreTemplates(tx, b);
       await restoreWebhooks(tx, b);
       await restoreChatWebhooks(tx, b);
+      await restoreMailbox(tx, b);
       await restoreAutomations(tx, b);
     }
     await tx.trashItem.delete({ where: { id: item.id } });
