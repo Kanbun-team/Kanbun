@@ -178,6 +178,38 @@ Phase 7 finished the product around the board: a website, a way in for contribut
    - *Why now:* Trello's email-to-board is how a lot of intake still arrives, and newer self-hosted tools advertise the same path. Kanbun can already send email; it cannot yet receive the work.
    - *Size:* M.
 
+## Phase 9: Settle (v1.7): planned
+
+Phase 8 connected Kanbun to the outside world: calendars, share links, chat channels, guests, custom fields, a way in from Jira and email to card. Each of those shipped as a first version with a follow-up named in its pull request. Phase 9 makes those connections part of daily work: custom fields you can see on the card and reach from the API and CSV, email that does not need a mailbox of your own, a Jira import that keeps more of the project, time spent on a card, and users that the identity provider keeps in step. Everything stays in the AGPL community edition; there are still no Pro plugins. Not in this phase: LDAP (use OIDC through Authentik or Keycloak), CalDAV (the iCal subscription feeds already exist), a Gantt or timeline view, a Microsoft Teams webhook and more custom field types.
+
+1. [ ] **Custom fields on the card face.** Today custom field values only show on the card panel and in the list view. Board owners choose which fields show on cards, as pills in the tag row like priority and cover color (no colored borders, [DESIGN.md](DESIGN.md) §4.1). The same values show on share links, in card templates and in the offline view.
+   - *Why now:* a field you have to open the card to see does not help when scanning a board; this is the follow-up of [#35](https://github.com/Kanbun-team/Kanbun/pull/35).
+   - *Size:* M.
+
+2. [ ] **Custom fields in CSV import and the REST API.** CSV import reads a column per field, matched by name. The REST API manages field definitions (create, rename, reorder, delete, dropdown options) and filters cards by field values on `GET /boards/{id}/cards`.
+   - *Why now:* [#35](https://github.com/Kanbun-team/Kanbun/pull/35) exports fields to CSV and reads and writes values through the API, but cannot import them or set up a board's fields from a script.
+   - *Size:* M, may be split into 2 PRs.
+
+3. [ ] **Inbound email address per board.** Send mail to a board without an IMAP mailbox of your own: an address per board, received by Kanbun itself or through a Postmark, Mailgun or Amazon SES inbound webhook. A message becomes the same card as with IMAP (subject, body, attachments). Out of scope: replies by email and a helpdesk.
+   - *Why now:* named as the follow-up in [#37](https://github.com/Kanbun-team/Kanbun/pull/37); many self-hosted instances cannot give each board an IMAP mailbox.
+   - *Size:* M.
+
+4. [ ] **OAuth2 for IMAP.** Gmail and Microsoft 365 mailboxes connect with OAuth instead of app passwords. Password sign-in stays for other IMAP servers.
+   - *Why now:* Microsoft 365 no longer accepts passwords for IMAP and Gmail only takes app passwords with two-step verification on, so [#37](https://github.com/Kanbun-team/Kanbun/pull/37) cannot reach the two most common mail providers without a workaround.
+   - *Size:* M.
+
+5. [ ] **Jira import: more of the project.** Issue types, components, versions, sprints, epics and story points come along, mapped to new or existing custom fields in the import preview. Out of scope: a separate sprint or epic layer, a live sync, attachments and fetching from the Jira API directly.
+   - *Why now:* [#36](https://github.com/Kanbun-team/Kanbun/pull/36) left these out until custom fields existed; now they have somewhere to go.
+   - *Size:* M.
+
+6. [ ] **Time tracking.** An estimate and the time spent per card, a simple timer, and totals in the card meta, the list view and the board summary. Out of scope: invoicing and billing.
+   - *Why now:* small teams that bill or plan by the hour keep a second tool open just for this.
+   - *Size:* M.
+
+7. [ ] **SCIM provisioning.** The identity provider (Okta, Entra ID, Authentik) creates, updates and deactivates users, guests included, and then groups and board membership.
+   - *Why now:* deferred in [#34](https://github.com/Kanbun-team/Kanbun/pull/34); with guests in place, an enterprise license needs people to come and go without an admin doing it by hand.
+   - *Size:* L, likely 2 PRs.
+
 ## Quality bar for every release
 
 - Lint, typecheck, unit tests, Playwright e2e with `axe`, and i18n completeness pass in CI.
