@@ -29,7 +29,7 @@ const MIN_STAY_MS = 60 * 1000;
 /** Upper bounds (in days) of the cycle time distribution buckets; the last bucket is open. */
 export const CYCLE_BUCKETS_DAYS = [1, 2, 5, 10, 20] as const;
 
-export const FLOW_ACTIVITY_TYPES = ["created", "createdFromTemplate", "createdBySchedule", "moved"] as const;
+export const FLOW_ACTIVITY_TYPES = ["created", "createdFromTemplate", "createdBySchedule", "createdByEmail", "moved"] as const;
 
 export type FlowColumn = { id: string; name: string };
 /**

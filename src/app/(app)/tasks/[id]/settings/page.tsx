@@ -12,6 +12,8 @@ import CustomFieldSettings from "@/components/board/CustomFieldSettings";
 import { MAX_FIELDS_PER_BOARD, toFieldDefs } from "@/lib/custom-fields";
 import WebhookSettings from "@/components/board/WebhookSettings";
 import ChatNotificationSettings from "@/components/board/ChatNotificationSettings";
+import EmailToCardSettings from "@/components/board/EmailToCardSettings";
+import { DEFAULT_PORT, EMAIL_FAILURE_LIMIT, isMailboxSecurity } from "@/lib/email-to-card";
 import { CHAT_EVENTS, CHAT_FAILURE_LIMIT, CHAT_HISTORY, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, parseChatEvents } from "@/lib/chat-notifications";
 import AutomationSettings from "@/components/board/AutomationSettings";
 import { isAutomationTrigger, parseActions } from "@/lib/automations";
@@ -127,6 +129,22 @@ export default async function BoardSettingsPage({
           active: true,
           failureCount: true,
           deliveries: { orderBy: { createdAt: "desc" }, take: CHAT_HISTORY * 2, select: deliverySelect },
+        },
+      },
+      // Never the password (`passwordEnc`): only whether polling works.
+      mailbox: {
+        select: {
+          host: true,
+          port: true,
+          security: true,
+          username: true,
+          folder: true,
+          columnId: true,
+          enabled: true,
+          lastCheckedAt: true,
+          lastSuccessAt: true,
+          lastError: true,
+          failureCount: true,
         },
       },
       webhooks: {
@@ -378,6 +396,24 @@ export default async function BoardSettingsPage({
           .filter((m) => !m.user.deactivatedAt)
           .map((m) => ({ id: m.userId, name: m.user.displayName ?? m.user.username }))}
         locale={locale}
+      />
+
+      <EmailToCardSettings
+        boardId={board.id}
+        columns={board.columns}
+        failureLimit={EMAIL_FAILURE_LIMIT}
+        defaultPorts={DEFAULT_PORT}
+        locale={locale}
+        mailbox={
+          board.mailbox
+            ? {
+                ...board.mailbox,
+                security: isMailboxSecurity(board.mailbox.security) ? board.mailbox.security : "tls",
+                lastCheckedAt: board.mailbox.lastCheckedAt?.toISOString() ?? null,
+                lastSuccessAt: board.mailbox.lastSuccessAt?.toISOString() ?? null,
+              }
+            : null
+        }
       />
 
       <ChatNotificationSettings

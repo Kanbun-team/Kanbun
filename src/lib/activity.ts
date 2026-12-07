@@ -11,6 +11,8 @@ export type ActivityData = {
   created: { column: string; columnId?: string };
   createdFromTemplate: { column: string; template: string; columnId?: string };
   createdBySchedule: { column: string; template: string; columnId?: string };
+  /** Made from an email by the board's mailbox (v1.6, no actor). `from` is the sender. */
+  createdByEmail: { column: string; columnId?: string; from?: string };
   moved: { from: string; to: string; fromId?: string; toId?: string };
   renamed: { from: string; to: string };
   priority: { from: string; to: string };
@@ -50,6 +52,7 @@ const TEMPLATES: Record<ActivityType, DictKey> = {
   created: "activityCreated",
   createdFromTemplate: "activityCreatedFromTemplate",
   createdBySchedule: "activityCreatedBySchedule",
+  createdByEmail: "activityCreatedByEmail",
   moved: "activityMoved",
   renamed: "activityRenamed",
   priority: "activityPriority",
@@ -133,6 +136,10 @@ export function describeActivity(
       case "createdBySchedule":
         values = { column: str(data, "column"), template: str(data, "template") };
         break;
+      case "createdByEmail":
+        values = { column: str(data, "column"), from: str(data, "from") };
+        if (!values.from) key = "activityCreatedByEmailNoSender";
+        break;
       case "moved":
       case "renamed":
         values = { from: str(data, "from"), to: str(data, "to") };
@@ -189,6 +196,14 @@ export function describeActivity(
   const at = template.indexOf("{actor}");
   if (at === -1) return ["", " " + fill(template, values)];
   return [fill(template.slice(0, at), values), fill(template.slice(at + "{actor}".length), values)];
+}
+
+/**
+ * Entries made by Kanbun itself rather than a person (the auto-archive job, a
+ * card made from an email): their text is a sentence of its own, no actor.
+ */
+export function isSystemActivity(type: string, data: Record<string, unknown>): boolean {
+  return isAutoArchive(type, data) || type === "createdByEmail";
 }
 
 /** Archived by the board's auto-archive job: the entry has no actor to show. */

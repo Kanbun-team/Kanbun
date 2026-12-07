@@ -25,6 +25,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Search everything with Cmd/Ctrl+K: boards, card titles, descriptions and comments (SQLite FTS5 or PostgreSQL full-text search), plus quick commands.
 - Board, list and calendar views, saved filters shared with the board, and a "My tasks" page grouped into overdue, today, upcoming and done this week.
 - Chat notifications: post new cards, moves, assignments, comments and approaching deadlines to a Slack, Discord or Mattermost channel through its incoming webhook, per board, with a test button and a delivery log. The webhook URL is stored encrypted. See [docs/CHAT_NOTIFICATIONS.md](docs/CHAT_NOTIFICATIONS.md).
+- Email to card: give a board an IMAP mailbox and every unread message becomes a card in a chosen column (subject as title, text as description, attachments kept), deduplicated by Message-ID, never replying to mail. The password is stored encrypted. See [docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md).
 - Observer and guest roles: observers open a board and comment without changing anything; guests are accounts for clients and freelancers that only ever see the boards they were invited to. Enforced on the server and in the REST API. See [docs/ROLES.md](docs/ROLES.md).
 - Custom fields: a board owner adds typed fields (text, number, date, dropdown) that every card on the board can fill in. They show on the card panel and as list view columns, work as a filter, and are in the REST API and in JSON and CSV exports. Board-scoped, no global schemes. See [docs/CUSTOM_FIELDS.md](docs/CUSTOM_FIELDS.md).
 - Read-only share links: show a board and its cards to a client, a stakeholder or a TV on the wall, without an account, behind a secret link you can replace, let expire or turn off. No edits, comments or email addresses. See [docs/SHARING.md](docs/SHARING.md).
@@ -197,7 +198,7 @@ You will be prompted for username, display name, and password. The script create
 - `TZ` - time zone for repeating card schedules, e.g. `Europe/Warsaw` (the server clock otherwise)
 - `API_RATE_LIMIT` - optional, REST API requests per token per minute, default `120`
 - `TRUSTED_PROXIES` - number of reverse proxies in front of Kanbun that append to `X-Forwarded-For`, default `1`. The client address for rate limits and the audit log is read that many entries from the right, so clients can not choose it. Set `2` behind a CDN plus nginx, for example. See [SECURITY.md](SECURITY.md)
-- `WEBHOOK_ALLOW_PRIVATE` - set to `1` to let webhooks and chat notifications post to private, loopback and link-local addresses (for receivers on your own network). Off by default, so a board owner can not make the server call internal services.
+- `WEBHOOK_ALLOW_PRIVATE` - set to `1` to let webhooks and chat notifications post to, and email to card read from, private, loopback and link-local addresses (for receivers and mail servers on your own network). Off by default, so a board owner can not make the server call internal services.
 - `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` - optional single sign-on with an OpenID Connect provider (Authentik, Keycloak, Google Workspace, ...). Further options: `OIDC_SCOPES`, `OIDC_ALLOW_SIGNUP`, `OIDC_ADMIN_GROUP`, `OIDC_MATCH_USERNAME`, `OIDC_MATCH_EMAIL`, `OIDC_DISABLE_PASSWORD`. See [docs/SSO.md](docs/SSO.md).
 
 ### Attachments in S3

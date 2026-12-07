@@ -42,8 +42,9 @@ const nextConfig = {
   },
   // Loaded by Node at runtime instead of bundled: the PostgreSQL Prisma client
   // (generated next to the default SQLite one, see src/lib/db-local.ts) and
-  // the Redis client, which only loads when REDIS_URL is set.
-  serverExternalPackages: [".prisma/client-postgres", "ioredis"],
+  // the Redis client, which only loads when REDIS_URL is set, and the IMAP
+  // client and mail parser used by email to card.
+  serverExternalPackages: [".prisma/client-postgres", "ioredis", "imapflow", "mailparser"],
   // The browser bundle gets an empty set of translations; the root layout
   // sends the user's language (see src/components/LocaleDictionary.tsx).
   turbopack: {

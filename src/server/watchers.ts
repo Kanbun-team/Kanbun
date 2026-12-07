@@ -71,7 +71,8 @@ export async function notifyMoved(event: NotifyEvent & { cardId: string; boardId
 export async function notifyNewCards(
   boardId: string,
   cards: { id: string; title: string }[],
-  actor: { id: string; name: string }
+  /** `id` is null for cards Kanbun made itself (from an email): `name` is then the sender. */
+  actor: { id: string | null; name: string }
 ) {
   if (cards.length === 0) return;
   const watchers = await boardWatcherIds(boardId);

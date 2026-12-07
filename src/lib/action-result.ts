@@ -25,6 +25,7 @@ export const ERROR_CODES = [
   "backupBusy",
   "guestRole",
   "fieldExists",
+  "mailboxHost",
   "unknown",
 ] as const;
 

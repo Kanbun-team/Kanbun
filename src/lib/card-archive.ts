@@ -43,7 +43,7 @@ export interface EntryEvent {
   toColumnId: string | null;
 }
 
-const ENTERS = new Set(["created", "createdFromTemplate", "createdBySchedule", "moved"]);
+const ENTERS = new Set(["created", "createdFromTemplate", "createdBySchedule", "createdByEmail", "moved"]);
 
 /**
  * When the card's stay in `columnId` started, for the auto-archive timer:

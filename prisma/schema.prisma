@@ -62,6 +62,7 @@ model User {
   apiTokens         ApiToken[]
   webhooks          Webhook[]            @relation("WebhookCreator")
   chatWebhooks      ChatWebhook[]        @relation("ChatWebhookCreator")
+  mailboxes         BoardMailbox[]       @relation("BoardMailboxCreator")
   identities        UserIdentity[]
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
@@ -128,6 +129,7 @@ model Board {
   cardRecurrences CardRecurrence[]
   webhooks Webhook[]
   chatWebhooks ChatWebhook[]
+  mailbox BoardMailbox?
   automationRules AutomationRule[]
   calendarFeeds CalendarFeed[]
   shareLink BoardShareLink?
@@ -167,6 +169,7 @@ model BoardColumn {
   board       Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
   cards       TaskCard[]
   recurrences CardRecurrence[]
+  mailboxes   BoardMailbox[]
 
   @@index([boardId, position])
 }
@@ -815,4 +818,55 @@ model CardFieldValue {
 
   @@id([cardId, fieldId])
   @@index([fieldId])
+}
+
+// Email to card (v1.6): one IMAP mailbox per board, polled by the
+// `email-to-card` background job (src/server/email-to-card.ts). Every unseen
+// message becomes a card in `columnId`. The password is a credential: stored
+// encrypted (secret-box, its own purpose key) and never sent to the browser.
+// Off by default; switched off after EMAIL_FAILURE_LIMIT failed polls in a row.
+model BoardMailbox {
+  id            String    @id @default(cuid())
+  boardId       String    @unique
+  host          String
+  port          Int       @default(993)
+  // tls (implicit TLS, usually port 993) | starttls (usually port 143). There
+  // is no cleartext mode: the password never crosses the wire unencrypted.
+  security      String    @default("tls")
+  username      String
+  passwordEnc   String
+  folder        String    @default("INBOX")
+  // Null when the column was deleted: polling stops until one is chosen.
+  columnId      String?
+  enabled       Boolean   @default(false)
+  createdById   String?
+  lastCheckedAt DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  failureCount  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  board     Board                 @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column    BoardColumn?          @relation(fields: [columnId], references: [id], onDelete: SetNull)
+  createdBy User?                 @relation("BoardMailboxCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  messages  BoardMailboxMessage[]
+
+  @@index([enabled])
+}
+
+// Messages a mailbox has turned into cards (or skipped), keyed by Message-ID,
+// so the same message never becomes two cards. `cardId` is null for a skipped
+// message and is not a relation: deleting the card keeps the record.
+model BoardMailboxMessage {
+  id        String   @id @default(cuid())
+  mailboxId String
+  messageId String
+  cardId    String?
+  createdAt DateTime @default(now())
+
+  mailbox BoardMailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  @@unique([mailboxId, messageId])
+  @@index([mailboxId, createdAt])
 }

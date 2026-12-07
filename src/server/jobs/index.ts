@@ -72,6 +72,17 @@ const JOBS: Job[] = [
       await runScheduledBackupJob();
     },
   },
+  {
+    // Email to card: each enabled board mailbox is checked every two minutes
+    // (later after failures, see nextCheckAt). The tick runs every minute;
+    // a mailbox is claimed before it is polled, so runs never overlap.
+    name: "email-to-card",
+    everyMs: 60_000,
+    run: async () => {
+      const { runEmailToCard } = await import("../email-to-card");
+      await runEmailToCard();
+    },
+  },
   // Recurring cards: due schedules create their card within a minute.
   { name: "recurring-cards", everyMs: 60_000, run: async () => void (await runRecurringCards()) },
   {
