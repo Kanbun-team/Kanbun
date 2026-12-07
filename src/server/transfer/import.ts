@@ -188,7 +188,14 @@ export async function writeBoard(
         : [];
     if (f.type === "dropdown" && options.length === 0) continue;
     const row = await tx.boardCustomField.create({
-      data: { boardId, name: clip(f.name.trim(), 40), type: f.type, options: JSON.stringify(options), position: fieldPosition++ },
+      data: {
+        boardId,
+        name: clip(f.name.trim(), 40),
+        type: f.type,
+        options: JSON.stringify(options),
+        position: fieldPosition++,
+        showOnCard: f.showOnCard === true,
+      },
       select: { id: true, name: true },
     });
     fieldRows += 1;

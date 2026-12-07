@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Custom fields on the card face, Phase 9 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/CUSTOM_FIELDS.md](docs/CUSTOM_FIELDS.md#on-the-card-face)):
+  - Board settings, section **Custom fields**: a **Show on card** checkbox per field, for board owners and admins (the server refuses everyone else). Off for every existing field and for new ones. Turning it on or off is in the audit log (`customField.update` with `showOnCard`).
+  - Cards on the board show the values of those fields as small neutral pills in the tag row, after the priority, cover color and tags, in the board's field order: the field name, then the value formatted like the card panel (numbers and dates in the viewer's language, the option name for a dropdown). Empty values show nothing. At most 3 pills per card, then a **+N** pill whose tooltip lists the rest; values longer than 24 characters are clipped with the whole value in the tooltip and for screen readers. Card edges stay neutral ([DESIGN.md](docs/DESIGN.md) §4.1).
+  - Share links show the same pills, and the card details on a share link list those fields. Fields that are not marked **Show on card** are never loaded for a share link, so their names and values do not reach it.
+  - The offline copy of a board keeps the field definitions with its cards, so the pills show offline as they did when the board was last loaded.
+  - `showOnCard` is part of the field definitions in the REST API (`GET /boards/{boardId}/fields`, read only) and of the Kanbun JSON export and import, and is kept by the trash. Older exports import with every field hidden.
+  - Database migration for SQLite and PostgreSQL: `BoardCustomField.showOnCard` (boolean, default false).
+
 ## [1.6.0] - 2026-12-07
 
 Phase 8 of the [roadmap](docs/ROADMAP.md): Connect. Calendar feeds, read-only share links, chat notifications for Slack, Discord and Mattermost, observer and guest roles, custom fields, Jira import and email to card.

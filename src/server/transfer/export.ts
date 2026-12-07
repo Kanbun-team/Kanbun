@@ -135,7 +135,12 @@ async function toExportBoard(
         { columns: new Map(board.columns.map((c) => [c.id, c.name])), tags: tagName, users: names }
       )
     ),
-    fields: fields.map((f) => ({ name: f.name, type: f.type, options: f.options.map((o) => o.name) })),
+    fields: fields.map((f) => ({
+      name: f.name,
+      type: f.type,
+      options: f.options.map((o) => o.name),
+      ...(f.showOnCard ? { showOnCard: true } : {}),
+    })),
     columns: board.columns.map((col) => ({
       name: col.name,
       wipLimit: col.wipLimit,

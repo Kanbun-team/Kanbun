@@ -52,7 +52,7 @@ export default async function BoardPage({
       tags: { orderBy: { position: "asc" }, select: { id: true, name: true, color: true } },
       customFields: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, type: true, options: true },
+        select: { id: true, name: true, type: true, options: true, showOnCard: true },
       },
       watchers: { where: { userId: access.userId }, select: { userId: true } },
       // Only what the card face needs (see docs/PERFORMANCE.md).

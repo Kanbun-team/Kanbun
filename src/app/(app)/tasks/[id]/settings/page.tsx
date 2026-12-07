@@ -108,7 +108,7 @@ export default async function BoardSettingsPage({
       tags: { orderBy: { position: "asc" } },
       customFields: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, type: true, options: true },
+        select: { id: true, name: true, type: true, options: true, showOnCard: true },
       },
       columns: { orderBy: { position: "asc" }, select: { id: true, name: true } },
       cardTemplates: { orderBy: { name: "asc" } },

@@ -4,6 +4,7 @@ import CardFace from "@/components/board/CardFace";
 import Logo from "@/components/Logo";
 import TagChip from "@/components/ui/TagChip";
 import { formatBytes } from "@/lib/attachments";
+import { formatFieldValue } from "@/lib/custom-fields";
 import { relativeDeadline } from "@/lib/deadline";
 import { formatDate, intlLocale, t, type Locale } from "@/lib/i18n";
 import { priorityBadgeClass, priorityLabel } from "@/lib/labels";
@@ -59,7 +60,7 @@ export function SharedBoardView({ board, basePath, locale }: { board: SharedBoar
                 {column.cards.map((card) => (
                   <li key={card.id} data-card-id={card.id}>
                     <Link href={`${basePath}?card=${encodeURIComponent(card.id)}`} scroll={false} prefetch={false} className={faceClass}>
-                      <CardFace card={card} locale={locale} />
+                      <CardFace card={card} locale={locale} fields={board.fields} />
                     </Link>
                   </li>
                 ))}
@@ -153,6 +154,14 @@ export function SharedCardBody({
             )}
           </dd>
         </div>
+        {card.fields?.map(({ field, value }) => {
+          const text = formatFieldValue(field, value, locale);
+          return text ? (
+            <Field key={field.id} label={field.name}>
+              <span className="break-words">{text}</span>
+            </Field>
+          ) : null;
+        })}
       </dl>
 
       {card.blockedBy.length > 0 && (

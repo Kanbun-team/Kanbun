@@ -32,6 +32,20 @@ export interface FieldDef {
   type: FieldType;
   /** Dropdown options in order; empty for the other types. */
   options: FieldOption[];
+  /**
+   * Shown as a pill on the card face (board, share link, offline view). Only
+   * set when true, so definitions built elsewhere (import, tests) stay short.
+   */
+  showOnCard?: boolean;
+}
+
+/** A stored field row: what toFieldDef needs. */
+export interface FieldRow {
+  id: string;
+  name: string;
+  type: string;
+  options: string;
+  showOnCard?: boolean;
 }
 
 export function isFieldType(value: unknown): value is FieldType {
@@ -60,13 +74,19 @@ export function parseFieldOptions(raw: string | null | undefined): FieldOption[]
 }
 
 /** A stored field row as a definition; null for an unknown type. */
-export function toFieldDef(row: { id: string; name: string; type: string; options: string }): FieldDef | null {
+export function toFieldDef(row: FieldRow): FieldDef | null {
   if (!isFieldType(row.type)) return null;
-  return { id: row.id, name: row.name, type: row.type, options: row.type === "dropdown" ? parseFieldOptions(row.options) : [] };
+  return {
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    options: row.type === "dropdown" ? parseFieldOptions(row.options) : [],
+    ...(row.showOnCard ? { showOnCard: true } : {}),
+  };
 }
 
 /** Field rows (already in board order) as definitions, unknown types left out. */
-export function toFieldDefs(rows: { id: string; name: string; type: string; options: string }[]): FieldDef[] {
+export function toFieldDefs(rows: FieldRow[]): FieldDef[] {
   return rows.map(toFieldDef).filter((f): f is FieldDef => f !== null);
 }
 
@@ -188,6 +208,57 @@ export function formatFieldValue(field: FieldDef, stored: string | null | undefi
     default:
       return fieldValueText(field, stored);
   }
+}
+
+// The card face (DESIGN.md 4.1, docs/CUSTOM_FIELDS.md "On the card face"):
+// the fields a board owner marked "Show on card" appear as small pills in the
+// tag row, in board order. Empty values are left out, at most
+// CARD_FACE_MAX_PILLS show and the rest collapse into a "+N" pill, and long
+// values are clipped (the full text is in the pill's tooltip).
+export const CARD_FACE_MAX_PILLS = 3;
+export const CARD_FACE_VALUE_MAX = 24;
+
+export interface CardFacePill {
+  fieldId: string;
+  name: string;
+  /** The value formatted for the viewer, clipped to CARD_FACE_VALUE_MAX. */
+  text: string;
+  /** The whole formatted value, for the tooltip and screen readers. */
+  full: string;
+}
+
+/** The fields shown on the card face, in board order. */
+export function cardFaceFields(fields: FieldDef[]): FieldDef[] {
+  return fields.filter((f) => f.showOnCard === true);
+}
+
+/** Clips text to `max` characters with an ellipsis (code points, so emoji stay whole). */
+export function clipText(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : chars.slice(0, Math.max(1, max - 1)).join("").trimEnd() + "\u2026";
+}
+
+/**
+ * The pills for one card: only fields marked "Show on card" with a value that
+ * still makes sense (a removed dropdown option shows nothing), formatted like
+ * the card panel. `shown` holds at most `max`; `hidden` the rest, for "+N".
+ */
+export function cardFacePills(
+  fields: FieldDef[],
+  values: Record<string, string> | undefined,
+  locale: Locale,
+  max: number = CARD_FACE_MAX_PILLS
+): { shown: CardFacePill[]; hidden: CardFacePill[] } {
+  const pills: CardFacePill[] = [];
+  if (values) {
+    for (const field of cardFaceFields(fields)) {
+      const full = formatFieldValue(field, values[field.id], locale);
+      if (!full) continue;
+      pills.push({ fieldId: field.id, name: field.name, text: clipText(full, CARD_FACE_VALUE_MAX), full });
+    }
+  }
+  const limit = Math.max(0, max);
+  return { shown: pills.slice(0, limit), hidden: pills.slice(limit) };
 }
 
 /** A value to sort by: numbers for number fields, option order for dropdowns, text otherwise; null when empty. */

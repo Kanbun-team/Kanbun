@@ -10,7 +10,7 @@ import type { ActivityEntry } from "@/server/activity";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export const fieldSelect = { id: true, name: true, type: true, options: true } as const;
+export const fieldSelect = { id: true, name: true, type: true, options: true, showOnCard: true } as const;
 
 /** A board's field definitions, in board order. */
 export async function loadBoardFields(boardId: string, db: Db = prisma): Promise<FieldDef[]> {

@@ -299,12 +299,19 @@ export default function Board({
   templates: templatesProp = NO_TEMPLATES,
   renderedAt,
 }: BoardProps) {
-  const offline = useOfflineBoard({ boardId, userId: currentUserId, serverColumns, renderedAt, locale });
+  const offline = useOfflineBoard({
+    boardId,
+    userId: currentUserId,
+    serverColumns,
+    serverFields: customFieldsProp,
+    renderedAt,
+    locale,
+  });
   // Unchanged cards keep their object across refreshes (see reconcile.ts).
   const [columns, setColumns] = useSyncedState(offline.columns, reconcileColumns);
   const members = useStableValue(membersProp);
   const boardTags = useStableValue(boardTagsProp);
-  const customFields = useStableValue(customFieldsProp);
+  const customFields = useStableValue(offline.fields);
   const templates = useStableValue(templatesProp);
   const searchParams = useSearchParams();
   // While the card panel is open the URL is the card's, without ?view= and
@@ -947,12 +954,13 @@ export default function Board({
       readOnly,
       members,
       boardTags,
+      customFields,
       templates,
       currentUserId,
       cardHandlers,
       columnHandlers,
     }),
-    [boardId, locale, canManage, readOnly, members, boardTags, templates, currentUserId, cardHandlers, columnHandlers]
+    [boardId, locale, canManage, readOnly, members, boardTags, customFields, templates, currentUserId, cardHandlers, columnHandlers]
   );
 
   // With swimlanes every cell has its own "Add card".
@@ -1109,7 +1117,7 @@ export default function Board({
                 collapsedLanes={collapsedLanes}
                 handlers={laneHandlers}
               >
-                <DragPreview columns={columns} locale={locale} />
+                <DragPreview columns={columns} fields={customFields} locale={locale} />
               </Swimlanes>
             </div>
           ) : (
@@ -1151,7 +1159,7 @@ export default function Board({
               </SortableContext>
               {!filtering && canManage && <AddColumnForm boardId={boardId} locale={locale} guard={offline.guard} />}
             </div>
-            <DragPreview columns={columns} locale={locale} />
+            <DragPreview columns={columns} fields={customFields} locale={locale} />
           </DndContext>
           )}
         </>
@@ -1233,7 +1241,7 @@ function offlineFallback(
 
 // The card or column under the pointer while dragging. It reads the active
 // item from dnd-kit, so only this small component re-renders on pick up.
-function DragPreview({ columns, locale }: { columns: ColumnDTO[]; locale: Locale }) {
+function DragPreview({ columns, fields, locale }: { columns: ColumnDTO[]; fields: FieldDef[]; locale: Locale }) {
   const { active } = useDndContext();
   const id = active ? String(active.id) : null;
   const activeColumn = id && isColumnKey(id) ? columns.find((c) => columnKey(c.id) === id) : null;
@@ -1246,7 +1254,7 @@ function DragPreview({ columns, locale }: { columns: ColumnDTO[]; locale: Locale
       <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeCard ? (
           <div className="relative overflow-hidden rounded-card bg-raised border border-line-strong shadow-float px-3 pt-2.5 pb-2.5 rotate-[1.5deg] cursor-grabbing w-[85vw] sm:w-[16.5rem]">
-            <CardFace card={activeCard} locale={locale} />
+            <CardFace card={activeCard} locale={locale} fields={fields} />
           </div>
         ) : activeColumn ? (
           <div className="w-72 rounded-panel bg-surface border border-line-strong shadow-float px-3 py-2 font-semibold cursor-grabbing">

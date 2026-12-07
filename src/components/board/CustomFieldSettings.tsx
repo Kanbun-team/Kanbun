@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useUi } from "@/components/ui/UiProvider";
+import { blockedOffline, sendOrWarn } from "@/components/ui/offline";
+import { useSyncedState } from "@/lib/use-synced-state";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import { buttonClass, iconButtonClass } from "@/components/ui/button";
@@ -11,6 +15,7 @@ import {
   createCustomFieldAction,
   deleteCustomFieldAction,
   moveCustomFieldAction,
+  setCustomFieldShowOnCardAction,
   updateCustomFieldAction,
 } from "@/server/custom-field-actions";
 
@@ -41,6 +46,12 @@ export default function CustomFieldSettings({
         {t("customFieldsTitle", locale)}
       </h2>
       <p className="text-sm text-ink-muted max-w-prose">{t("customFieldsHelp", locale)}</p>
+      {fields.length > 0 && (
+        <p className="text-sm text-ink-muted max-w-prose">
+          <strong className="font-medium text-ink">{t("customFieldShowOnCard", locale)}</strong>:{" "}
+          {t("customFieldShowOnCardHint", locale)}
+        </p>
+      )}
 
       {fields.length === 0 ? (
         <p className="text-ink-muted">{t("customFieldsEmpty", locale)}</p>
@@ -59,6 +70,7 @@ export default function CustomFieldSettings({
                   </span>
                 )}
                 <span className="flex-1" />
+                <ShowOnCardToggle field={field} locale={locale} label={fill("customFieldShowOnCardA11y", { name: field.name })} />
                 <ActionForm action={moveCustomFieldAction}>
                   <input type="hidden" name="fieldId" value={field.id} />
                   <input type="hidden" name="direction" value="up" />
@@ -183,5 +195,41 @@ export default function CustomFieldSettings({
         <p className="text-sm text-ink-muted">{fill("customFieldsLimit", { max })}</p>
       )}
     </section>
+  );
+}
+
+/**
+ * "Show on card" for one field, saved as soon as it changes. Shows the new
+ * state right away and goes back to the saved one if the server refuses.
+ */
+function ShowOnCardToggle({ field, locale, label }: { field: FieldDef; locale: Locale; label: string }) {
+  const ui = useUi();
+  const router = useRouter();
+  const [checked, setChecked] = useSyncedState(field.showOnCard === true);
+  const [pending, startTransition] = useTransition();
+
+  function change(next: boolean) {
+    if (blockedOffline(ui)) return;
+    setChecked(next);
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("fieldId", field.id);
+      fd.set("showOnCard", String(next));
+      const raw = await sendOrWarn(ui, () => setCustomFieldShowOnCardAction(fd));
+      const result = raw ? ui.report(raw) : null;
+      if (!result?.ok) {
+        setChecked(!next);
+        return;
+      }
+      ui.toast({ message: t("savedToast", locale) });
+      router.refresh();
+    });
+  }
+
+  return (
+    <label className="inline-flex items-center gap-1.5 min-h-8 px-1 cursor-pointer text-sm" aria-busy={pending || undefined}>
+      <input type="checkbox" checked={checked} disabled={pending} aria-label={label} onChange={(e) => change(e.target.checked)} />
+      <span aria-hidden>{t("customFieldShowOnCard", locale)}</span>
+    </label>
   );
 }

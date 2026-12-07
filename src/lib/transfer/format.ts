@@ -113,6 +113,8 @@ export const exportFieldSchema = z.object({
   type: z.enum(["text", "number", "date", "dropdown"]),
   /** Option names, for dropdowns. */
   options: z.array(z.string().min(1).max(60)).max(50).default([]),
+  /** Shown on the card face (v1.7, optional: older files show nothing). */
+  showOnCard: z.boolean().optional(),
 });
 
 export const exportBoardSchema = z.object({

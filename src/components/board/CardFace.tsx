@@ -7,22 +7,43 @@ import { cn } from "@/lib/utils";
 import { formatDate, t, tn, type Locale } from "@/lib/i18n";
 import { priorityBadgeClass, priorityLabel } from "@/lib/labels";
 import { relativeDeadline } from "@/lib/deadline";
+import { cardFacePills, type FieldDef } from "@/lib/custom-fields";
 import type { CardDTO } from "./types";
+
+const NO_FIELDS: FieldDef[] = [];
+
+// A custom field pill: neutral, like the tag row's other quiet chips. The
+// name is muted so the value reads first; long values are clipped and the
+// whole value is in the tooltip.
+const fieldPillClass =
+  "inline-flex items-center gap-1 min-w-0 max-w-full rounded-control px-1.5 py-px text-xs bg-ink/5 text-ink";
 
 // The card face (DESIGN.md 4.1). Quiet by default: no colored edges; priority
 // shows only for High and Critical (a pill beside the tags), the cover color
 // is a small swatch pill, and deadlines are relative and turn amber when due
-// within a day and vermilion when late.
-export default function CardFace({ card, locale }: { card: CardDTO; locale: Locale }) {
+// within a day and vermilion when late. Custom fields marked "Show on card"
+// are neutral pills after the tags (at most 3, then "+N").
+export default function CardFace({
+  card,
+  locale,
+  fields = NO_FIELDS,
+}: {
+  card: CardDTO;
+  locale: Locale;
+  /** The board's custom fields; only those with showOnCard are shown. */
+  fields?: FieldDef[];
+}) {
   const deadline = card.deadline ? relativeDeadline(card.deadline, locale) : null;
   const priority = priorityBadgeClass(card.priority);
   const extra = card.assignees.length - 3;
   const stale = card.staleDays !== undefined ? tn("cardStaleA11y", card.staleDays, locale) : null;
+  const pills = cardFacePills(fields, card.fields, locale);
+  const hasPills = pills.shown.length > 0;
 
   return (
     <>
       <span className="block text-base font-medium leading-snug line-clamp-3 break-words pr-6">{card.title}</span>
-      {(priority || card.coverColor || card.tags.length > 0) && (
+      {(priority || card.coverColor || card.tags.length > 0 || hasPills) && (
         <span className="flex flex-wrap items-center gap-1 mt-2">
           {card.coverColor && (
             // Decoration the owner picked, like the old top band: no meaning to
@@ -47,6 +68,26 @@ export default function CardFace({ card, locale }: { card: CardDTO; locale: Loca
           {card.tags.map((tag) => (
             <TagChip key={tag.id} name={tag.name} color={tag.color} />
           ))}
+          {pills.shown.map((pill) => (
+            <span key={pill.fieldId} data-field-pill={pill.fieldId} title={`${pill.name}: ${pill.full}`} className={fieldPillClass}>
+              <span className="text-ink-muted truncate max-w-[6rem]">{pill.name}</span>
+              <span className="sr-only">: </span>
+              <span className="font-medium truncate" aria-hidden={pill.text !== pill.full || undefined}>
+                {pill.text}
+              </span>
+              {pill.text !== pill.full && <span className="sr-only">{pill.full}</span>}
+            </span>
+          ))}
+          {pills.hidden.length > 0 && (
+            <span
+              data-field-more
+              title={pills.hidden.map((p) => `${p.name}: ${p.full}`).join("\n")}
+              className={cn(fieldPillClass, "font-medium text-ink-muted")}
+            >
+              <span aria-hidden>+{pills.hidden.length}</span>
+              <span className="sr-only">{tn("cardMoreFieldsA11y", pills.hidden.length, locale)}</span>
+            </span>
+          )}
         </span>
       )}
       {(deadline || stale || card.subtasksTotal > 0 || card.commentsCount > 0 || card.attachmentsCount > 0 || card.blockedByCount > 0 || card.assignees.length > 0) && (

@@ -1,6 +1,6 @@
 # Custom fields
 
-A board can have a few fields of its own, for what its cards need to record and Kanbun has no name for: a client, an estimate, a go-live date, a size. Each field has a type, every card on the board can fill it in, and the values show on the card panel and in the list view, work as a filter, and are part of the REST API and of exports.
+A board can have a few fields of its own, for what its cards need to record and Kanbun has no name for: a client, an estimate, a go-live date, a size. Each field has a type, every card on the board can fill it in, and the values show on the card panel and in the list view (and, for the fields a board owner picks, on the card face), work as a filter, and are part of the REST API and of exports.
 
 Custom fields are board-scoped and typed on purpose. There are no instance-wide field schemes, no per-column or per-workflow rules and no computed fields. Tags, priority, deadline and cover stay as they are.
 
@@ -21,16 +21,37 @@ Board owners and admins manage the fields in **Board settings**, section **Custo
 
 - **Add field**: a name and a type, and for a dropdown its options, one per line.
 - **Edit**: rename the field; for a dropdown, rename options in place, add new ones, or clear an option's name to remove it. Cards that had a removed option lose that value.
-- The arrows move a field up or down. The order is the order on the card panel, in the list view and in exports.
+- **Show on card** puts the field's value on the card face of every card that has one (see [On the card face](#on-the-card-face)). It is off for new fields and for fields made before v1.7, and is saved as soon as you tick or clear it.
+- The arrows move a field up or down. The order is the order on the card panel, on the card face, in the list view and in exports.
 - **Delete** asks first and then deletes the field together with every card's value for it. This can not be undone (the field is not in the trash).
 
-Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`; a delete records how many values went with it).
+Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`; a delete records how many values went with it, and showing or hiding a field on cards records `showOnCard`).
 
 ## On cards
 
 The card panel shows every field of the board at the top of the side column. Owners, members and admins set a value there: text and numbers are saved when the input loses focus or on Enter (Escape puts the old value back), dates and dropdowns as soon as they change, and **×** clears a value. Each change is in the card's history ("Marta set Size to Large", "Marta cleared Client") and sends a `card.updated` webhook with `customFields` in `changes`.
 
-Observers and guests who are observers see the values as text and can not change them; the server refuses the change too ([ROLES.md](ROLES.md)). Read-only [share links](SHARING.md) do not show custom fields.
+Observers and guests who are observers see the values as text and can not change them; the server refuses the change too ([ROLES.md](ROLES.md)).
+
+## On the card face
+
+The fields marked **Show on card** appear on the board's card faces as small pills in the tag row, after the priority, the cover color and the tags ([DESIGN.md](DESIGN.md) §4.1):
+
+- Each pill has the field's name in muted text and then the value, formatted as on the card panel: numbers and dates in the viewer's language (`1,234.5` and `31 Dec 2026` in English, `1.234,5` in German), a dropdown as its option's name, text as written.
+- A card without a value for a field shows no pill for it. A dropdown value whose option was removed shows nothing either.
+- At most 3 pills per card, in the board's field order; the rest collapse into a **+N** pill whose tooltip lists them.
+- A value longer than 24 characters is clipped with "…"; the pill's tooltip has the field name and the whole value, and screen readers read the whole value.
+- The pills are neutral, like the other chips in the tag row: no field has a color of its own, and the card's edges stay neutral (no colored left or top border).
+
+Only board owners and admins can show or hide a field, because it also decides what a share link shows. Board members, observers and guests see the same pills on the board.
+
+The same pills show:
+
+- on [share links](SHARING.md), and the card details opened from a share link list the same fields with their values. Fields that are not marked **Show on card** are left out when a share link loads the board, so neither their names nor their values reach it;
+- in the [offline](OFFLINE.md) copy of a board: the field definitions are stored with the board's cards, so the pills show offline as they did when the board was last loaded;
+- on cards created from a card template, once their fields have values. Templates do not store custom field values themselves.
+
+The "My tasks" page and the calendar view do not show custom fields.
 
 ## List view and filter
 
@@ -46,11 +67,11 @@ A filter on a custom field can be saved with the board's saved filters like any 
 
 ## REST API
 
-`GET /api/v1/boards/{boardId}/fields` lists the definitions; cards have `customFields`, an object of values by field id, and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take the same object to set or clear values. Definitions are managed in the app only. See [API.md](API.md#custom-fields).
+`GET /api/v1/boards/{boardId}/fields` lists the definitions (with `showOnCard`); cards have `customFields`, an object of values by field id, and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take the same object to set or clear values. Definitions are managed in the app only. See [API.md](API.md#custom-fields).
 
 ## Export and import
 
-The Kanbun JSON export has the board's `fields` (name, type and dropdown option names) and each card's `fields`, an object of values by field name, with dropdowns as the option name. Importing such a file creates the fields on the new board and sets the values; a value that does not fit its field (an unknown option, text in a number field) is skipped, not fatal. Older files without fields import as before. See [IMPORT-EXPORT.md](IMPORT-EXPORT.md).
+The Kanbun JSON export has the board's `fields` (name, type, dropdown option names and `showOnCard: true` for fields shown on cards) and each card's `fields`, an object of values by field name, with dropdowns as the option name. Importing such a file creates the fields on the new board and sets the values; a value that does not fit its field (an unknown option, text in a number field) is skipped, not fatal. Older files without fields import as before. See [IMPORT-EXPORT.md](IMPORT-EXPORT.md).
 
 The CSV export has one column per field after the built-in columns, headed by the field's name. The CSV import does not read them back.
 

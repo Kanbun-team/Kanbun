@@ -10,6 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t, type Locale } from "@/lib/i18n";
 import CardFace from "./CardFace";
+import type { FieldDef } from "@/lib/custom-fields";
 import { CardFaceViewers } from "@/components/presence/Presence";
 import CardMenu, { type CardMenuHandlers } from "./CardMenu";
 import { columnKey, type CardDTO, type ColumnDTO, type MemberOption, type TagOption, type TemplateOption } from "./types";
@@ -38,6 +39,8 @@ export interface Shared {
   readOnly: boolean;
   members: MemberOption[];
   boardTags: TagOption[];
+  /** The board's custom fields: those marked "Show on card" are pills on the face. */
+  customFields: FieldDef[];
   templates: TemplateOption[];
   currentUserId: string;
   cardHandlers: CardMenuHandlers;
@@ -460,7 +463,7 @@ const CardBody = memo(function CardBody({
           }}
           className={cn(faceClass, "touch-manipulation")}
         >
-          <CardFace card={card} locale={locale} />
+          <CardFace card={card} locale={locale} fields={shared.customFields} />
         </Link>
       )}
       <CardFaceViewers boardId={boardId} cardId={card.id} currentUserId={shared.currentUserId} locale={locale} />

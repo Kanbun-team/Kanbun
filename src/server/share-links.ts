@@ -17,6 +17,7 @@
 import type { CardDTO, ColumnDTO, MemberOption, TagOption } from "@/components/board/types";
 import { ActionError } from "@/lib/action-result";
 import { LIVE_CARD } from "@/lib/card-archive";
+import { toFieldDefs, type FieldDef } from "@/lib/custom-fields";
 import { prisma } from "@/lib/db-local";
 import { counterStore } from "@/lib/rate-limit-store";
 import {
@@ -185,6 +186,26 @@ export interface SharedBoard {
   color: string;
   archived: boolean;
   columns: ColumnDTO[];
+  /**
+   * Only the custom fields marked "Show on card": cards carry values for
+   * these and no others, so hidden fields never reach the share view.
+   */
+  fields: FieldDef[];
+}
+
+// A share link shows a custom field only when a board owner marked it "Show
+// on card" (docs/CUSTOM_FIELDS.md). The filter is in the query, so values of
+// other fields are never loaded.
+const SHOWN_FIELD = { showOnCard: true } as const;
+const shownFieldSelect = {
+  where: SHOWN_FIELD,
+  orderBy: [{ position: "asc" as const }, { createdAt: "asc" as const }],
+  select: { id: true, name: true, type: true, options: true, showOnCard: true },
+};
+
+/** Stored values by field id, or nothing when the card has none. */
+function valuesOf(rows: { fieldId: string; value: string }[]): Record<string, string> | undefined {
+  return rows.length ? Object.fromEntries(rows.map((v) => [v.fieldId, v.value])) : undefined;
 }
 
 /** The board as the share view shows it (live cards only). */
@@ -198,6 +219,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
       color: true,
       archived: true,
       tags: { orderBy: { position: "asc" }, select: { id: true, name: true, color: true } },
+      customFields: shownFieldSelect,
       columns: {
         orderBy: { position: "asc" },
         select: {
@@ -217,6 +239,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
               position: true,
               assignees: { select: { user: { select: { id: true, displayName: true } } } },
               tags: { select: { tagId: true } },
+              fieldValues: { where: { field: SHOWN_FIELD }, select: { fieldId: true, value: true } },
               _count: { select: { subtasks: true, blockedBy: true, attachments: true } },
             },
           },
@@ -241,6 +264,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
     description: board.description,
     color: board.color,
     archived: board.archived,
+    fields: toFieldDefs(board.customFields),
     columns: board.columns.map((c) => ({
       id: c.id,
       name: c.name,
@@ -262,6 +286,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
           commentsCount: 0,
           blockedByCount: card._count.blockedBy,
           attachmentsCount: card._count.attachments,
+          ...(card.fieldValues.length ? { fields: valuesOf(card.fieldValues) } : {}),
         }),
       ),
     })),
@@ -281,6 +306,8 @@ export interface SharedCard {
   checklist: { id: string; title: string; done: boolean; dueDate: string | null }[];
   attachments: { id: string; fileName: string; mimeType: string; size: number }[];
   blockedBy: string[];
+  /** Custom fields to show with their stored values (share links: only those marked "Show on card"). */
+  fields?: { field: FieldDef; value: string }[];
 }
 
 /** One live card of the shared board, read only; null when it is not on that board. */
@@ -308,10 +335,15 @@ export async function loadSharedCard(boardId: string, cardId: string, fallbackNa
         where: { blocker: { ...LIVE_CARD, column: { boardId } } },
         select: { blocker: { select: { title: true } } },
       },
+      fieldValues: { where: { field: SHOWN_FIELD }, select: { fieldId: true, value: true } },
     },
   });
   if (!card) return null;
   const people = new Map<string, MemberOption>();
+  const values = valuesOf(card.fieldValues) ?? {};
+  const fields = card.fieldValues.length
+    ? toFieldDefs(await prisma.boardCustomField.findMany({ ...shownFieldSelect, where: { boardId, ...SHOWN_FIELD } }))
+    : [];
   return {
     id: card.id,
     title: card.title,
@@ -333,5 +365,6 @@ export async function loadSharedCard(boardId: string, cardId: string, fallbackNa
     })),
     attachments: card.attachments,
     blockedBy: card.blockedBy.map((b) => b.blocker.title),
+    fields: fields.flatMap((field) => (values[field.id] ? [{ field, value: values[field.id] }] : [])),
   };
 }

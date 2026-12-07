@@ -167,7 +167,7 @@ An unknown trigger or action, an action that does not fit the trigger, or a miss
 
 ### Custom fields
 
-A board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)) are managed by its owners in board settings; the API reads the definitions and reads and writes the values.
+A board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)) are managed by its owners in board settings; the API reads the definitions and reads and writes the values. Each definition has `showOnCard`, whether its values show on the card face and on share links (set in board settings, read only here).
 
 - `GET /boards/{boardId}/fields` lists the fields in board order: `id`, `name`, `type` (`text`, `number`, `date` or `dropdown`), `position` and, for dropdowns, `options` (`[{ "id", "name" }]`).
 - Every card has `customFields`, an object of values by field id: text as a string, a number as a number, a date as `YYYY-MM-DD`, a dropdown as the option id. Fields without a value are left out.

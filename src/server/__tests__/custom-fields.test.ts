@@ -56,6 +56,7 @@ const { importBoards } = await import("@/server/transfer/import");
 const { kanbunExportSchema } = await import("@/lib/transfer/format");
 const { trashBoard, trashCard, restoreTrashItem } = await import("@/server/trash");
 const { parseFieldOptions } = await import("@/lib/custom-fields");
+const { loadSharedBoard, loadSharedCard } = await import("@/server/share-links");
 
 let db: PrismaClient;
 let cleanup: () => Promise<void>;
@@ -229,6 +230,95 @@ describe("managing fields", () => {
     expect(options[1].id).toBe(medium.id);
     expect(await values()).toEqual({ Size: medium.id });
     expect(await values(other)).toEqual({});
+  });
+});
+
+describe("showing fields on the card face", () => {
+  const show = (fieldId: string, on: boolean) => actions.setCustomFieldShowOnCardAction(fd({ fieldId, showOnCard: String(on) }));
+
+  it("starts hidden; only owners and admins can show or hide a field", async () => {
+    const client = await addField("Client", "text");
+    expect(client.showOnCard).toBe(false);
+    for (const who of ["member", "observer", "guest", "guestObserver", "outsider"] as Who[]) {
+      as(who);
+      expect([who, await show(client.id, true)]).toEqual([who, { ok: false, error: "forbidden" }]);
+    }
+    expect((await db.boardCustomField.findUniqueOrThrow({ where: { id: client.id } })).showOnCard).toBe(false);
+
+    as("owner");
+    expect(await show(client.id, true)).toMatchObject({ ok: true });
+    expect((await db.boardCustomField.findUniqueOrThrow({ where: { id: client.id } })).showOnCard).toBe(true);
+    as("admin");
+    expect(await show(client.id, false)).toMatchObject({ ok: true });
+    expect((await db.boardCustomField.findUniqueOrThrow({ where: { id: client.id } })).showOnCard).toBe(false);
+    // No change, no audit entry.
+    expect(await show(client.id, false)).toMatchObject({ ok: true });
+    as("owner");
+    expect(await actions.setCustomFieldShowOnCardAction(fd({ fieldId: client.id, showOnCard: "yes" }))).toMatchObject({ ok: false });
+
+    const entries = await db.auditLog.findMany({ where: { action: "customField.update" }, orderBy: { createdAt: "asc" } });
+    expect(entries.map((e) => JSON.parse(e.details).showOnCard)).toEqual([true, false]);
+  });
+
+  it("is in the REST API, the export and the trash", async () => {
+    const client = await addField("Client", "text");
+    await addField("Budget", "number");
+    as("owner");
+    await show(client.id, true);
+    const res = await call(fieldsRoute.GET, "GET", `/boards/${boardId}/fields`, { boardId }, tokens.member);
+    const { data } = (await res.json()) as { data: { name: string; showOnCard: boolean }[] };
+    expect(data.map((f) => [f.name, f.showOnCard])).toEqual([
+      ["Client", true],
+      ["Budget", false],
+    ]);
+
+    const exported = await exportBoard(boardId);
+    expect(exported!.boards[0].fields).toEqual([
+      { name: "Client", type: "text", options: [], showOnCard: true },
+      { name: "Budget", type: "number", options: [] },
+    ]);
+    const parsed = kanbunExportSchema.parse(JSON.parse(JSON.stringify(exported)));
+    const [result] = await importBoards(parsed.boards, { id: users.admin.id, username: "admin" }, (n) => n);
+    const imported = await db.boardCustomField.findMany({ where: { boardId: result.boardId }, orderBy: { position: "asc" } });
+    expect(imported.map((f) => [f.name, f.showOnCard])).toEqual([
+      ["Client", true],
+      ["Budget", false],
+    ]);
+
+    const trashed = await trashBoard(boardId, users.owner.id);
+    await restoreTrashItem(await db.trashItem.findUniqueOrThrow({ where: { id: trashed } }));
+    const restored = await db.boardCustomField.findMany({ where: { boardId }, orderBy: { position: "asc" } });
+    expect(restored.map((f) => [f.name, f.showOnCard])).toEqual([
+      ["Client", true],
+      ["Budget", false],
+    ]);
+  });
+
+  it("share links get only the fields marked to show, and only their values", async () => {
+    const client = await addField("Client", "text");
+    const budget = await addField("Secret budget", "number");
+    as("member");
+    await actions.setCardFieldValueAction(fd({ cardId, fieldId: client.id, value: "ACME" }));
+    await actions.setCardFieldValueAction(fd({ cardId, fieldId: budget.id, value: "987654" }));
+
+    // Nothing is marked: no fields and no values at all.
+    let board = await loadSharedBoard(boardId, "Team member");
+    expect(board!.fields).toEqual([]);
+    expect(board!.columns[0].cards[0].fields).toBeUndefined();
+    expect((await loadSharedCard(boardId, cardId, "Team member"))!.fields).toEqual([]);
+
+    as("owner");
+    await show(client.id, true);
+    board = await loadSharedBoard(boardId, "Team member");
+    expect(board!.fields.map((f) => f.name)).toEqual(["Client"]);
+    expect(board!.columns[0].cards[0].fields).toEqual({ [client.id]: "ACME" });
+    const shared = await loadSharedCard(boardId, cardId, "Team member");
+    expect(shared!.fields!.map((f) => [f.field.name, f.value])).toEqual([["Client", "ACME"]]);
+    for (const json of [JSON.stringify(board), JSON.stringify(shared)]) {
+      expect(json).not.toContain("987654");
+      expect(json).not.toContain("Secret budget");
+      expect(json).not.toContain(budget.id);
+    }
   });
 });
 

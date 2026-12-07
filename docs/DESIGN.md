@@ -129,7 +129,8 @@ The card is the one place where the design spends its boldness. Everything else 
 ```
  |                                        |
  |  Responsive navigation                 |   title: text-base, 500, up to 3 lines
- |  (==) [flag High]  Frontend  Design    |   cover swatch, priority pill, tag chips
+ |  (==) [flag High]  Frontend  Design    |   cover swatch, priority pill, tag chips,
+ |  [Client ACME]  [Size Large]  [+1]     |   then custom field pills (neutral)
  |  [clock] in 2 days   [list] 3/4  [chat] 2       (MN)(TW) |
  |                                        |
 ```
@@ -141,6 +142,7 @@ The card is the one place where the design spends its boldness. Everything else 
 - **Meta** uses icons with numbers (subtasks 3/4, comments 2), never abbreviations like "2c".
 - **Assignees** are an avatar stack with a 2px ring in the surface color so overlapping avatars stay distinct; more than three collapses to "+2".
 - **Cover color** is a small swatch pill (24 x 8px, fully rounded) at the start of the tag row, with a faint inset ring so light colors still show on the card in both themes. It is decoration the card's owner picked, not a status, so it has no text and is hidden from screen readers.
+- **Custom fields** a board owner marked "Show on card" are neutral pills after the tags: the field name muted, then the value. At most three, then a "+N" pill; long values are clipped with the whole value in the tooltip. They never get a color of their own and never color the card's edges ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md#on-the-card-face)).
 
 ## 5. Components
 
