@@ -49,6 +49,7 @@ vi.mock("@/server/webhooks", async (importOriginal) => ({
 const actions = await import("@/server/custom-field-actions");
 const { generateToken, hashToken, tokenPrefix } = await import("@/lib/api-tokens");
 const fieldsRoute = await import("@/app/api/v1/boards/[boardId]/fields/route");
+const fieldRoute = await import("@/app/api/v1/fields/[fieldId]/route");
 const boardCardsRoute = await import("@/app/api/v1/boards/[boardId]/cards/route");
 const cardRoute = await import("@/app/api/v1/cards/[cardId]/route");
 const { exportBoard, boardCardsCsv } = await import("@/server/transfer/export");
@@ -181,7 +182,9 @@ describe("managing fields", () => {
     expect(order.map((f) => f.name)).toEqual(["Estimate", "Customer"]);
 
     const audit = await db.auditLog.findMany({ orderBy: { createdAt: "asc" } });
-    expect(audit.map((a) => a.action)).toEqual(["customField.create", "customField.create", "customField.update"]);
+    // Renaming and reordering are both definition changes.
+    expect(audit.map((a) => a.action)).toEqual(["customField.create", "customField.create", "customField.update", "customField.update"]);
+    expect(JSON.parse(audit[3].details)).toEqual({ boardId, position: 1 });
   });
 
   it("rejects duplicate names, bad types, empty dropdowns and more than the limit", async () => {
@@ -443,6 +446,214 @@ describe("REST API", () => {
       expect([who, write.status]).toEqual([who, 403]);
     }
     expect(await values()).toEqual({ Client: "ACME" });
+  });
+});
+
+describe("REST API: field definitions", () => {
+  const create = (who: Who, json: unknown) => call(fieldsRoute.POST, "POST", `/boards/${boardId}/fields`, { boardId }, tokens[who], json);
+  const patch = (who: Who, fieldId: string, json: unknown) =>
+    call(fieldRoute.PATCH, "PATCH", `/fields/${fieldId}`, { fieldId }, tokens[who], json);
+  const remove = (who: Who, fieldId: string) => call(fieldRoute.DELETE, "DELETE", `/fields/${fieldId}`, { fieldId }, tokens[who]);
+  const get = (who: Who, fieldId: string) => call(fieldRoute.GET, "GET", `/fields/${fieldId}`, { fieldId }, tokens[who]);
+  const code = async (res: Response) => (await res.json()).error.code;
+
+  it("creates, reads, renames, reorders, shows and deletes fields, with audit entries", async () => {
+    const res = await create("owner", { name: "  Size ", type: "dropdown", options: ["Small", { name: "Large" }], showOnCard: true });
+    expect(res.status).toBe(201);
+    const size = await res.json();
+    expect(size).toMatchObject({ boardId, name: "Size", type: "dropdown", position: 0, showOnCard: true });
+    expect(size.options.map((o: { name: string }) => o.name)).toEqual(["Small", "Large"]);
+    const estimate = await (await create("admin", { name: "Estimate", type: "number" })).json();
+    expect(estimate).toMatchObject({ position: 1, showOnCard: false, options: [] });
+
+    expect(await (await get("observer", size.id)).json()).toEqual(size);
+
+    const renamed = await patch("owner", estimate.id, { name: "Points", position: 0, showOnCard: true });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ name: "Points", position: 0, showOnCard: true });
+    const list = (await (await call(fieldsRoute.GET, "GET", `/boards/${boardId}/fields`, { boardId }, tokens.member)).json()).data;
+    expect(list.map((f: { name: string }) => f.name)).toEqual(["Points", "Size"]);
+    // Nothing changes, nothing is written.
+    expect((await patch("owner", estimate.id, { name: "Points" })).status).toBe(200);
+
+    as("member");
+    await actions.setCardFieldValueAction(fd({ cardId, fieldId: estimate.id, value: "8" }));
+    const deleted = await remove("owner", estimate.id);
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toEqual({ id: estimate.id, deletedValues: 1 });
+    expect(await values()).toEqual({});
+    expect((await get("owner", estimate.id)).status).toBe(404);
+
+    const audit = await db.auditLog.findMany({ orderBy: { createdAt: "asc" } });
+    expect(audit.map((a) => [a.action, a.targetName])).toEqual([
+      ["customField.create", "Size"],
+      ["customField.create", "Estimate"],
+      ["customField.update", "Points"],
+      ["customField.delete", "Points"],
+    ]);
+    const tokenId = (await db.apiToken.findFirstOrThrow({ where: { userId: users.owner.id } })).id;
+    expect(JSON.parse(audit[0].details)).toEqual({ boardId, type: "dropdown", showOnCard: true, via: "api", tokenId });
+    expect(JSON.parse(audit[2].details)).toMatchObject({ boardId, from: "Estimate", showOnCard: true, position: 0, via: "api" });
+    expect(JSON.parse(audit[3].details)).toMatchObject({ boardId, type: "number", values: 1, via: "api" });
+  });
+
+  it("replaces dropdown options: renames keep values, removed options drop theirs", async () => {
+    const size = await (await create("owner", { name: "Size", type: "dropdown", options: ["Small", "Medium", "Large"] })).json();
+    const [small, medium, large] = size.options as { id: string; name: string }[];
+    as("member");
+    await actions.setCardFieldValueAction(fd({ cardId, fieldId: size.id, value: medium.id }));
+    const other = (await db.taskCard.create({ data: { columnId: todo, title: "Other", position: 1 } })).id;
+    await actions.setCardFieldValueAction(fd({ cardId: other, fieldId: size.id, value: large.id }));
+
+    const res = await patch("owner", size.id, {
+      options: [{ id: large.id, name: "L" }, { id: small.id, name: "Small" }, { name: "XL" }],
+    });
+    expect(res.status).toBe(200);
+    const after = await res.json();
+    expect(after.options.map((o: { name: string }) => o.name)).toEqual(["L", "Small", "XL"]);
+    expect(after.options[0].id).toBe(large.id);
+    expect(await values(cardId)).toEqual({});
+    expect(await values(other)).toEqual({ Size: large.id });
+    const entry = await db.auditLog.findFirstOrThrow({ where: { action: "customField.update" } });
+    expect(JSON.parse(entry.details)).toMatchObject({ removedOptions: 1, addedOptions: 1 });
+
+    for (const options of [
+      [],
+      [{ name: "A" }, { name: "a" }],
+      [{ id: "not-an-option", name: "A" }],
+      [{ id: large.id, name: "A" }, { id: large.id, name: "B" }],
+    ]) {
+      const bad = await patch("owner", size.id, { options });
+      expect([options, bad.status, await code(bad)]).toEqual([options, 422, "validation_failed"]);
+    }
+  });
+
+  it("validates input: types, names, limits, unknown keys", async () => {
+    const client = await (await create("owner", { name: "Client", type: "text" })).json();
+    const dup = await create("owner", { name: "CLIENT", type: "number" });
+    expect(dup.status).toBe(409);
+    expect((await dup.json()).error).toMatchObject({ code: "field_exists", details: { fieldId: client.id } });
+    expect((await patch("owner", client.id, { type: "number" })).status).toBe(422);
+    expect((await patch("owner", client.id, { type: "text", name: "Customer" })).status).toBe(200);
+    expect((await patch("owner", client.id, { options: [{ name: "A" }] })).status).toBe(422);
+    expect((await patch("owner", client.id, { color: "red" })).status).toBe(422);
+    expect((await create("owner", { name: "Size", type: "dropdown" })).status).toBe(422);
+    expect((await create("owner", { name: "Size", type: "dropdown", options: ["A", "a"] })).status).toBe(422);
+    expect((await create("owner", { name: "Points", type: "number", options: ["1"] })).status).toBe(422);
+    expect((await create("owner", { name: "", type: "text" })).status).toBe(422);
+    expect((await create("owner", { name: "Formula", type: "formula" })).status).toBe(422);
+    for (let i = 1; i < 20; i++) expect((await create("owner", { name: `F${i}`, type: "text" })).status).toBe(201);
+    const full = await create("owner", { name: "One more", type: "text" });
+    expect([full.status, await code(full)]).toEqual([409, "limit_reached"]);
+  });
+
+  it("is for board owners and admins with a write token: never members, observers, guests or share links", async () => {
+    const field = await (await create("owner", { name: "Client", type: "text" })).json();
+    for (const who of ["member", "observer", "guest", "guestObserver", "outsider"] as Who[]) {
+      const tries = [
+        await create(who, { name: `By ${who}`, type: "text" }),
+        await patch(who, field.id, { name: `By ${who}` }),
+        await patch(who, field.id, { showOnCard: true }),
+        await remove(who, field.id),
+      ];
+      expect([who, tries.map((r) => r.status)]).toEqual([who, [403, 403, 403, 403]]);
+    }
+    // A guest stays a guest even if a membership row says owner.
+    await db.boardMember.update({ where: { boardId_userId: { boardId, userId: users.guest.id } }, data: { role: "owner" } });
+    expect((await patch("guest", field.id, { name: "Guest" })).status).toBe(403);
+    expect((await create("guest", { name: "Guest", type: "text" })).status).toBe(403);
+
+    // A read-only token of the owner can read but not write.
+    const raw = generateToken();
+    await db.apiToken.create({ data: { userId: users.owner.id, name: "r", tokenHash: hashToken(raw), prefix: tokenPrefix(raw), scopes: "read" } });
+    const read = await call(fieldRoute.GET, "GET", `/fields/${field.id}`, { fieldId: field.id }, raw);
+    expect(read.status).toBe(200);
+    const write = await call(fieldRoute.PATCH, "PATCH", `/fields/${field.id}`, { fieldId: field.id }, raw, { name: "Nope" });
+    expect([write.status, await code(write)]).toEqual([403, "insufficient_scope"]);
+    // Share links have no API access at all: their token is not an API token.
+    const share = await call(fieldRoute.GET, "GET", `/fields/${field.id}`, { fieldId: field.id }, `ksh_${"a".repeat(43)}`);
+    expect(share.status).toBe(401);
+
+    expect((await get("outsider", field.id)).status).toBe(403);
+    const row = await db.boardCustomField.findUniqueOrThrow({ where: { id: field.id } });
+    expect([row.name, row.showOnCard]).toEqual(["Client", false]);
+    expect(await db.auditLog.count({ where: { action: { in: ["customField.update", "customField.delete"] } } })).toBe(0);
+  });
+});
+
+describe("REST API: filtering cards by field values", () => {
+  let client: string;
+  let points: string;
+  let golive: string;
+  let size: { id: string; options: { id: string; name: string }[] };
+  const titles = async (query: string, who: Who = "observer") => {
+    const res = await call(boardCardsRoute.GET, "GET", `/boards/${boardId}/cards?${query}`, { boardId }, tokens[who]);
+    const body = await res.json();
+    if (res.status !== 200) return [res.status, body.error.code];
+    return body.data.map((c: { title: string }) => c.title).sort();
+  };
+
+  beforeEach(async () => {
+    client = (await addField("Client", "text")).id;
+    points = (await addField("Points", "number")).id;
+    golive = (await addField("Go-live", "date")).id;
+    const row = await addField("Size", "dropdown", "Small\nLarge");
+    size = { id: row.id, options: parseFieldOptions(row.options) };
+    const cards: [string, Record<string, string>][] = [
+      ["A", { [client]: "Acme", [points]: "2", [golive]: "2026-12-01", [size.id]: size.options[0].id }],
+      ["B", { [client]: "acme", [points]: "10", [golive]: "2027-01-15", [size.id]: size.options[1].id }],
+      ["C", { [points]: "-1.5", [golive]: "2026-11-30" }],
+      ["D", {}],
+    ];
+    for (const [i, [title, vals]] of cards.entries()) {
+      await db.taskCard.create({
+        data: {
+          columnId: todo,
+          title,
+          position: i + 1,
+          fieldValues: { create: Object.entries(vals).map(([fieldId, value]) => ({ fieldId, value })) },
+        },
+      });
+    }
+  });
+
+  it("matches equal values for every type, by field id or name", async () => {
+    expect(await titles(`field[${client}]=Acme`)).toEqual(["A"]);
+    expect(await titles(`field[client]=acme`)).toEqual(["B"]);
+    expect(await titles(`field[Points]=10.0`)).toEqual(["B"]);
+    expect(await titles(`field[${golive}]=2026-11-30`)).toEqual(["C"]);
+    expect(await titles(`field[Size]=large`)).toEqual(["B"]);
+    expect(await titles(`field[Size]=${size.options[0].id}`)).toEqual(["A"]);
+    expect(await titles(`field[Client]=Nobody`)).toEqual([]);
+  });
+
+  it("matches ranges on number and date fields, combined with other filters", async () => {
+    expect(await titles(`field[Points][gte]=2`)).toEqual(["A", "B"]);
+    expect(await titles(`field[Points][lte]=2`)).toEqual(["A", "C"]);
+    expect(await titles(`field[Points][gte]=-2&field[Points][lte]=5`)).toEqual(["A", "C"]);
+    // Numerically, not as text: "10" is more than "9".
+    expect(await titles(`field[Points][gte]=9`)).toEqual(["B"]);
+    expect(await titles(`field[Go-live][gte]=2026-12-01`)).toEqual(["A", "B"]);
+    expect(await titles(`field[Go-live][gte]=2026-12-01&field[Go-live][lte]=2026-12-31`)).toEqual(["A"]);
+    expect(await titles(`field[Go-live][lte]=2026-12-31&field[Size]=Small`)).toEqual(["A"]);
+    expect(await titles(`field[Points][gte]=0&limit=1`)).toHaveLength(1);
+  });
+
+  it("refuses unknown fields, bad values and ranges on text or dropdowns", async () => {
+    for (const q of [
+      "field[Nope]=1",
+      "field[Points]=many",
+      "field[Go-live]=31.12.2026",
+      "field[Client][gte]=A",
+      "field[Size][lte]=Large",
+      "field[Size]=Huge",
+      "field[Points][between]=1",
+      "field[Points]=",
+    ]) {
+      expect([q, await titles(q)]).toEqual([q, [422, "validation_failed"]]);
+    }
+    // Someone who can not open the board learns nothing about its fields.
+    expect(await titles("field[Nope]=1", "outsider")).toEqual([403, "forbidden"]);
   });
 });
 

@@ -16,7 +16,7 @@ export TOKEN=kbn_...
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/me"
 ```
 
-A token acts as its user, with the same permissions ([ROLES.md](ROLES.md)): it sees the boards the user is on (every board for admins; a guest's token never sees more than the guest's boards), board-owner actions (reordering or deleting columns, creating tags, writing automation rules) need a board owner or an admin, and a board **observer**'s token can read the board and add comments but gets `403 forbidden` for every other write, even with the write scope. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
+A token acts as its user, with the same permissions ([ROLES.md](ROLES.md)): it sees the boards the user is on (every board for admins; a guest's token never sees more than the guest's boards), board-owner actions (reordering or deleting columns, creating tags, managing custom fields, writing automation rules) need a board owner or an admin, and a board **observer**'s token can read the board and add comments but gets `403 forbidden` for every other write, even with the write scope. It stops working when it is revoked, when it expires, when the user is deactivated, or when an admin resets the user's password (which revokes all of their tokens). Mutations (`POST`, `PATCH`, `DELETE`) need a **Read and write** token; a read-only token gets `403 insufficient_scope`.
 
 The API never reads the session cookie, so it is not exposed to cross-site request forgery, and it sends no CORS headers: call it from servers and scripts, not from web pages on other origins. Creating and revoking tokens is recorded in the audit log (`token.create`, `token.revoke`).
 
@@ -38,12 +38,13 @@ The API never reads the session cookie, so it is not exposed to cross-site reque
 | GET, DELETE | `/attachments/{attachmentId}` | An attachment's details; delete it |
 | GET | `/attachments/{attachmentId}/content` | Download the file (`?thumb=1` for the image thumbnail) |
 | GET, POST | `/boards/{boardId}/tags` | Tags of a board, create one (owners and admins) |
-| GET | `/boards/{boardId}/fields` | Custom fields of a board (read cards' values in `customFields`) |
+| GET, POST | `/boards/{boardId}/fields` | Custom fields of a board, add one (owners and admins) |
+| GET, PATCH, DELETE | `/fields/{fieldId}` | A custom field; rename, reorder, show on cards, change options, delete (owners and admins) |
 | GET | `/search?q=` | Search cards, like the command palette (paginated) |
 | GET, POST | `/boards/{boardId}/automations` | Automation rules of a board, add one (owners and admins) |
 | PATCH, DELETE | `/automations/{ruleId}` | Change, enable or disable, delete a rule (owners and admins) |
 
-Card filters on `GET /boards/{boardId}/cards`: `column` (column id), `assignee` (user id or username), `tag` (tag id or exact name), `updatedSince` (ISO 8601 date-time), `archived` (see below).
+Card filters on `GET /boards/{boardId}/cards`: `column` (column id), `assignee` (user id or username), `tag` (tag id or exact name), `updatedSince` (ISO 8601 date-time), `archived` (see below), and custom field values: `field[<field>]=<value>`, `field[<field>][gte]=` and `field[<field>][lte]=` ([below](#custom-fields)).
 
 ### Archived cards
 
@@ -167,12 +168,20 @@ An unknown trigger or action, an action that does not fit the trigger, or a miss
 
 ### Custom fields
 
-A board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)) are managed by its owners in board settings; the API reads the definitions and reads and writes the values. Each definition has `showOnCard`, whether its values show on the card face and on share links (set in board settings, read only here).
+A board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)): anyone on the board reads the definitions and the values; board owners and admins manage the definitions, here or in board settings, and anyone who can edit cards writes the values.
 
-- `GET /boards/{boardId}/fields` lists the fields in board order: `id`, `name`, `type` (`text`, `number`, `date` or `dropdown`), `position` and, for dropdowns, `options` (`[{ "id", "name" }]`).
+- `GET /boards/{boardId}/fields` lists the fields in board order: `id`, `name`, `type` (`text`, `number`, `date` or `dropdown`), `position`, `showOnCard` (shown on the card face and on share links) and, for dropdowns, `options` (`[{ "id", "name" }]`). `GET /fields/{fieldId}` reads one.
+- `POST /boards/{boardId}/fields` adds a field at the end: `name` (1 to 40 characters, unique on the board ignoring case), `type`, for a dropdown `options` (1 to 50 names, unique ignoring case), and optionally `showOnCard`. A name that is taken answers `409 field_exists` with the existing field's id in `details.fieldId`; a board with 20 fields answers `409 limit_reached`.
+- `PATCH /fields/{fieldId}` changes any of `name`, `showOnCard`, `position` (its place among the board's fields, from 0) and, for a dropdown, `options`. `options` is the whole list after the change, in order: `{ "id": "o…", "name": "Large" }` renames an existing option in place (cards keep it), `{ "name": "XL" }` adds one, and options left out are removed together with the cards' values for them. The `type` can not change: a different `type` answers `422`.
+- `DELETE /fields/{fieldId}` deletes the field and every card's value for it (not into the trash) and answers `{ "id", "deletedValues" }`.
+- Managing fields needs the write scope and a board owner or an admin: members, observers and guests get `403 forbidden` (a guest is never an owner, see [ROLES.md](ROLES.md)), and share links can not use the API at all. Every change is in the audit log (`customField.create`, `customField.update` with what changed, `customField.delete` with the number of values) with `via: "api"` and the token's id.
 - Every card has `customFields`, an object of values by field id: text as a string, a number as a number, a date as `YYYY-MM-DD`, a dropdown as the option id. Fields without a value are left out.
 - `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take `customFields` in the same shape. A dropdown also takes an option name (ignoring case) and a number also a numeric string. `null` or `""` clears a value; fields you do not name keep theirs. An unknown field id or a value that does not fit the type answers `422 validation_failed` with the field id in `details.fieldId`, and nothing is changed.
-- Writes need edit rights on the board like any card change (observers get `403`). A change is in the card history, and `card.updated` lists `customFields` in `changes`.
+- Writing values needs edit rights on the board like any card change (observers get `403`). A change is in the card history, and `card.updated` lists `customFields` in `changes`.
+- `GET /boards/{boardId}/cards` filters by values. Name the field by id or by name (ignoring case):
+  - `field[Size]=Large` matches equal values, for every type: text exactly, a number by value (`7.50` finds 7.5), a date as `YYYY-MM-DD`, a dropdown by option name or id;
+  - `field[Estimate][gte]=3` and `field[Estimate][lte]=8` match at least and at most, for number and date fields;
+  - several filters (up to 20) must all match, together with the other filters. An unknown field, a value that does not fit the field, or a range on a text or dropdown field answers `422 validation_failed`.
 
 ### Examples
 
@@ -257,6 +266,18 @@ curl -G -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards"
   --data-urlencode "tag=Bug" --data-urlencode "updatedSince=2026-11-18T09:00:00Z"
 ```
 
+Set up a dropdown field and list the cards with a large size and an estimate of at least 3:
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  "$KANBUN/api/v1/boards/BOARD_ID/fields" \
+  -d '{"name":"Size","type":"dropdown","options":["Small","Medium","Large"],"showOnCard":true}'
+# 201 with the field, or 409 {"error":{"code":"field_exists","details":{"fieldId":"cm..."}}}
+
+curl -G -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards" \
+  --data-urlencode "field[Size]=Large" --data-urlencode "field[Estimate][gte]=3"
+```
+
 Comment on a card (`@username` mentions notify people):
 
 ```sh
@@ -307,11 +328,12 @@ Every error has the same shape and a matching HTTP status:
 | 401 | `unauthorized` | Missing, malformed, unknown, expired or revoked token, or a deactivated user |
 | 403 | `forbidden` | No access to the board, an owner-only action, or a write by a board observer |
 | 403 | `insufficient_scope` | A read-only token tried to change something |
-| 404 | `not_found` | No such board, column, card, checklist item, attachment, rule or endpoint |
+| 404 | `not_found` | No such board, column, card, checklist item, attachment, custom field, rule or endpoint |
 | 409 | `card_archived` | Moving an archived card without restoring it |
 | 409 | `idempotency_key_conflict` | Another user already used this `Idempotency-Key` on this card |
 | 409 | `tag_exists` | The board already has a tag with this name; `details.tagId` is its id |
-| 409 | `limit_reached` | The board already has 50 automation rules |
+| 409 | `field_exists` | The board already has a custom field with this name; `details.fieldId` is its id |
+| 409 | `limit_reached` | The board already has 50 automation rules, or 20 custom fields |
 | 413 | `payload_too_large` | JSON body over 1 MB, or an uploaded file over `ATTACHMENT_MAX_MB` |
 | 415 | `unsupported_media_type` | Body not sent as `application/json` (or `multipart/form-data` for uploads) |
 | 422 | `validation_failed` | Invalid input; `details` lists the fields |

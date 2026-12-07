@@ -186,7 +186,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* a field you have to open the card to see does not help when scanning a board; this is the follow-up of [#35](https://github.com/Kanbun-team/Kanbun/pull/35).
    - *Size:* M.
 
-2. [ ] **Custom fields in CSV import and the REST API.** CSV import reads a column per field, matched by name. The REST API manages field definitions (create, rename, reorder, delete, dropdown options) and filters cards by field values on `GET /boards/{id}/cards`.
+2. [x] **Custom fields in CSV import and the REST API.** CSV import reads a column per field, matched by name. The REST API manages field definitions (create, rename, reorder, delete, dropdown options) and filters cards by field values on `GET /boards/{id}/cards`.
    - *Why now:* [#35](https://github.com/Kanbun-team/Kanbun/pull/35) exports fields to CSV and reads and writes values through the API, but cannot import them or set up a board's fields from a script.
    - *Size:* M, may be split into 2 PRs.
 
