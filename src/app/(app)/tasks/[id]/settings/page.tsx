@@ -477,6 +477,7 @@ export default async function BoardSettingsPage({
             columns={board.columns.map((c) => c.name)}
             tags={board.tags.map((tg) => tg.name)}
             members={board.members.filter((m) => !m.user.deactivatedAt).map((m) => m.user.username)}
+            fields={toFieldDefs(board.customFields)}
             maxBytes={maxImportBytes()}
             locale={locale}
           />

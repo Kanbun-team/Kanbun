@@ -8,7 +8,7 @@ import fixture from "@/lib/__tests__/fixtures/trello-board.json";
 import { mapTrelloBoard } from "@/lib/transfer/trello";
 import { exportBoardSchema, kanbunExportSchema } from "@/lib/transfer/format";
 import { parseCsv } from "@/lib/csv";
-import { guessMapping, planCsvImport } from "@/lib/transfer/csv-import";
+import { guessFieldColumns, guessMapping, planCsvImport } from "@/lib/transfer/csv-import";
 import { createTestDb } from "./test-db";
 
 const holder = vi.hoisted(() => ({ db: null as unknown as PrismaClient }));
@@ -168,7 +168,7 @@ describe("board import and export", () => {
     const rows = parseCsv("title,column,tags\nOne,To do,x\nTwo,Later,\"x, y\"\n");
     const plan = planCsvImport(rows.slice(1), guessMapping(rows[0]), { columns: ["To do"], tags: [], members: [] });
     const result = await writeCsvPlan(board.id, plan, admin);
-    expect(result).toEqual({ cards: 2, newColumns: 1, newTags: 2 });
+    expect(result).toEqual({ cards: 2, newColumns: 1, newTags: 2, newFields: 0, createdFields: [] });
     const columns = await db.boardColumn.findMany({
       where: { boardId: board.id },
       orderBy: { position: "asc" },
@@ -179,6 +179,121 @@ describe("board import and export", () => {
       ["Later", ["Two"]],
     ]);
     expect(columns[1].cards[0].tags.map((t) => t.tag.name).sort()).toEqual(["x", "y"]);
+  });
+});
+
+describe("CSV import of custom fields", () => {
+  it("round-trips field values: export as CSV, import into the same board and into a new one", async () => {
+    const db = holder.db;
+    const source = await db.board.create({
+      data: {
+        name: "Fields source",
+        columns: { create: [{ name: "To do", position: 0 }] },
+        members: { create: [{ userId: admin.id, role: "owner" }] },
+        customFields: {
+          create: [
+            { name: "Size", type: "dropdown", options: JSON.stringify([{ id: "o1", name: "Small" }, { id: "o2", name: "Large" }]), position: 0 },
+            { name: "Estimate", type: "number", position: 1 },
+            { name: "Go-live", type: "date", position: 2 },
+            { name: "Client", type: "text", position: 3 },
+          ],
+        },
+      },
+      include: { columns: true, customFields: { orderBy: { position: "asc" } } },
+    });
+    const [sizeF, estF, liveF, clientF] = source.customFields;
+    const values = { [sizeF.id]: "o2", [estF.id]: "7.5", [liveF.id]: "2026-12-31", [clientF.id]: "=Acme, Inc." };
+    await db.taskCard.create({
+      data: {
+        columnId: source.columns[0].id,
+        title: "With values",
+        position: 0,
+        fieldValues: { create: Object.entries(values).map(([fieldId, value]) => ({ fieldId, value })) },
+      },
+    });
+    await db.taskCard.create({ data: { columnId: source.columns[0].id, title: "Without", position: 1 } });
+
+    const csv = boardCardsCsv((await exportBoard(source.id))!);
+    const [headers, ...rows] = parseCsv(csv);
+    const storedValues = async (boardId: string) => {
+      const cards = await db.taskCard.findMany({
+        where: { column: { boardId } },
+        orderBy: { position: "asc" },
+        include: { fieldValues: { include: { field: true } } },
+      });
+      return cards.map((c) => [c.title, Object.fromEntries(c.fieldValues.map((v) => [v.field.name, v.value]))]);
+    };
+
+    // Into the same board: every column maps to its field by name.
+    const sourceFields = await (await import("@/server/custom-fields")).loadBoardFields(source.id);
+    const mapping = guessMapping(headers);
+    const fieldColumns = guessFieldColumns(headers, rows, mapping, sourceFields);
+    expect(fieldColumns.every((fc) => fc.fieldId)).toBe(true);
+    const plan = planCsvImport(rows, mapping, { columns: ["To do"], tags: [], members: [], fields: sourceFields }, { headers, columns: fieldColumns });
+    expect(plan.warnings).toEqual([]);
+    const same = await writeCsvPlan(source.id, plan, admin);
+    expect(same).toMatchObject({ cards: 2, newFields: 0 });
+    const after = await storedValues(source.id);
+    expect(after.slice(2)).toEqual(after.slice(0, 2));
+    expect(after[0][1]).toEqual({ Size: "o2", Estimate: "7.5", "Go-live": "2026-12-31", Client: "=Acme, Inc." });
+
+    // Into a board without fields: new fields of the inferred types, same values.
+    const target = await db.board.create({
+      data: { name: "Fields target", columns: { create: [{ name: "To do", position: 0 }] }, members: { create: [{ userId: admin.id, role: "owner" }] } },
+    });
+    const newColumns = guessFieldColumns(headers, rows, mapping, []);
+    // One card is not enough to tell a dropdown from text: pick the type like a person would.
+    const columns = newColumns.map((fc) => (headers[fc.column] === "Size" ? { ...fc, type: "dropdown" as const } : fc));
+    const plan2 = planCsvImport(rows, mapping, { columns: ["To do"], tags: [], members: [], fields: [] }, { headers, columns });
+    expect(plan2.newFields).toEqual(["Size", "Estimate", "Go-live", "Client"]);
+    const result = await writeCsvPlan(target.id, plan2, admin);
+    expect(result.newFields).toBe(4);
+    expect(result.createdFields.map((f) => [f.name, f.type])).toEqual([
+      ["Size", "dropdown"],
+      ["Estimate", "number"],
+      ["Go-live", "date"],
+      ["Client", "text"],
+    ]);
+    const created = await db.boardCustomField.findMany({ where: { boardId: target.id }, orderBy: { position: "asc" } });
+    expect(created.map((f) => f.position)).toEqual([0, 1, 2, 3]);
+    expect(JSON.parse(created[0].options).map((o: { name: string }) => o.name)).toEqual(["Large"]);
+    const imported = await storedValues(target.id);
+    const sizeOption = JSON.parse(created[0].options)[0].id;
+    expect(imported).toEqual([
+      ["With values", { Size: sizeOption, Estimate: "7.5", "Go-live": "2026-12-31", Client: "=Acme, Inc." }],
+      ["Without", {}],
+    ]);
+    // Exporting the new board gives the same CSV rows.
+    const again = parseCsv(boardCardsCsv((await exportBoard(target.id))!));
+    expect(again.map((r) => r.filter((_, i) => i !== 8))).toEqual(parseCsv(csv).map((r) => r.filter((_, i) => i !== 8)));
+  });
+
+  it("checks the plan against the board again when writing", async () => {
+    const db = holder.db;
+    const board = await db.board.create({
+      data: {
+        name: "Fields race",
+        columns: { create: [{ name: "To do", position: 0 }] },
+        customFields: { create: [{ name: "Client", type: "text", position: 0 }] },
+      },
+      include: { customFields: true },
+    });
+    const [headers, ...rows] = parseCsv("title,Client,Points\nA,Acme,3\n");
+    const fields = [{ id: board.customFields[0].id, name: "Client", type: "text" as const, options: [] }];
+    const plan = planCsvImport(rows, guessMapping(headers), { columns: ["To do"], tags: [], members: [], fields }, {
+      headers,
+      columns: [
+        { column: 1, fieldId: board.customFields[0].id, type: null },
+        { column: 2, fieldId: null, type: "number" },
+      ],
+    });
+    // Between preview and import: the field is deleted and "Points" is added as text.
+    await db.boardCustomField.delete({ where: { id: board.customFields[0].id } });
+    await db.boardCustomField.create({ data: { boardId: board.id, name: "points", type: "text" } });
+    const result = await writeCsvPlan(board.id, plan, admin);
+    expect(result).toMatchObject({ cards: 1, newFields: 0 });
+    const card = await db.taskCard.findFirstOrThrow({ where: { column: { boardId: board.id } }, include: { fieldValues: true } });
+    expect(card.fieldValues).toEqual([]);
   });
 });
 

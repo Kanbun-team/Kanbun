@@ -6,13 +6,17 @@ import { Upload } from "lucide-react";
 import { t, tn, type DictKey, type Locale } from "@/lib/i18n";
 import { priorityLabel } from "@/lib/labels";
 import { detectDelimiter, parseCsv, type Delimiter } from "@/lib/csv";
+import { FIELD_TYPES, MAX_FIELDS_PER_BOARD, type FieldDef, type FieldType } from "@/lib/custom-fields";
 import {
   CSV_FIELDS,
+  guessFieldColumns,
   guessMapping,
   planCsvImport,
   type CsvField,
+  type CsvFieldColumn,
   type CsvIssue,
   type CsvMapping,
+  type SkippedFieldColumn,
 } from "@/lib/transfer/csv-import";
 import { buttonClass } from "@/components/ui/button";
 import { useUi } from "@/components/ui/UiProvider";
@@ -23,6 +27,8 @@ interface Props {
   columns: string[];
   tags: string[];
   members: string[];
+  /** The board's custom fields, in board order. */
+  fields: FieldDef[];
   maxBytes: number;
   locale: Locale;
 }
@@ -32,6 +38,29 @@ interface Loaded {
   text: string;
   delimiter: Delimiter;
   mapping: CsvMapping;
+  /** CSV columns read into custom fields. */
+  fieldColumns: CsvFieldColumn[];
+}
+
+const TYPE_KEYS: Record<FieldType, DictKey> = {
+  text: "customFieldTypeText",
+  number: "customFieldTypeNumber",
+  date: "customFieldTypeDate",
+  dropdown: "customFieldTypeDropdown",
+};
+
+const SKIP_KEYS: Record<SkippedFieldColumn["reason"], DictKey> = {
+  limit: "csvFieldSkippedLimit",
+  duplicate: "csvFieldSkippedDuplicate",
+  noName: "csvFieldSkippedNoName",
+  nameTaken: "csvFieldSkippedNameTaken",
+  noOptions: "csvFieldSkippedNoOptions",
+};
+
+/** A field column as the value of its select: "", "field:<id>" or "new:<type>". */
+function fieldChoice(fc: CsvFieldColumn | undefined): string {
+  if (!fc) return "";
+  return fc.fieldId ? `field:${fc.fieldId}` : fc.type ? `new:${fc.type}` : "";
 }
 
 const FIELD_KEYS: Record<CsvField, DictKey> = {
@@ -55,13 +84,19 @@ function issueText(issue: CsvIssue, locale: Locale): string {
     badPriority: "csvIssueBadPriority",
     badDeadline: "csvIssueBadDeadline",
     unknownUser: "csvIssueUnknownUser",
+    badFieldValue: "csvIssueBadFieldValue",
+    unknownOption: "csvIssueUnknownOption",
   } as const)[issue.kind];
-  return fill(t(key, locale), { line: issue.line, value: "value" in issue ? issue.value : "" });
+  return fill(t(key, locale), {
+    line: issue.line,
+    value: "value" in issue ? issue.value : "",
+    field: "field" in issue ? issue.field : "",
+  });
 }
 
 // CSV import with a preview: pick a file, check how its headers map onto card
 // fields, see the first rows and every problem, then import.
-export default function CsvImport({ boardId, columns, tags, members, maxBytes, locale }: Props) {
+export default function CsvImport({ boardId, columns, tags, members, fields, maxBytes, locale }: Props) {
   const ui = useUi();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -86,13 +121,34 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
       setError({ ok: false, error: "empty" });
       return;
     }
-    setLoaded({ name: file.name, text, delimiter, mapping: guessMapping(headers) });
+    setLoaded({ name: file.name, text, delimiter, ...guess(text, delimiter) });
+  }
+
+  /** The guessed card and custom field mapping for a file read with `delimiter`. */
+  function guess(text: string, delimiter: Delimiter) {
+    const [h = [], ...data] = parseCsv(text, delimiter);
+    const mapping = guessMapping(h);
+    return { mapping, fieldColumns: guessFieldColumns(h, data, mapping, fields) };
   }
 
   const rows = loaded ? parseCsv(loaded.text, loaded.delimiter) : [];
   const headers = rows[0] ?? [];
   const dataRows = rows.slice(1);
-  const plan = loaded ? planCsvImport(dataRows, loaded.mapping, { columns, tags, members }) : null;
+  const plan = loaded
+    ? planCsvImport(dataRows, loaded.mapping, { columns, tags, members, fields }, { headers, columns: loaded.fieldColumns })
+    : null;
+  const mappedColumns = new Set(Object.values(loaded?.mapping ?? {}).filter((i): i is number => i !== null));
+  /** CSV columns that are not card details: each can fill a custom field. */
+  const otherColumns = headers.map((_, i) => i).filter((i) => !mappedColumns.has(i));
+
+  function setFieldColumn(column: number, choice: string) {
+    if (!loaded) return;
+    const rest = loaded.fieldColumns.filter((fc) => fc.column !== column);
+    let next: CsvFieldColumn | null = null;
+    if (choice.startsWith("field:")) next = { column, fieldId: choice.slice(6), type: null };
+    else if (choice.startsWith("new:")) next = { column, fieldId: null, type: choice.slice(4) as FieldType };
+    setLoaded({ ...loaded, fieldColumns: next ? [...rest, next].sort((a, b) => a.column - b.column) : rest });
+  }
   const problems = plan ? [...plan.errors, ...plan.warnings].sort((a, b) => a.line - b.line) : [];
 
   function reset() {
@@ -106,7 +162,13 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
     startTransition(async () => {
       const res = await postImport<{ ok: true; cards: number }>(
         `/api/import/csv?boardId=${encodeURIComponent(boardId)}`,
-        JSON.stringify({ csv: loaded.text, delimiter: loaded.delimiter, mapping: loaded.mapping }),
+        JSON.stringify({
+          csv: loaded.text,
+          delimiter: loaded.delimiter,
+          mapping: loaded.mapping,
+          // Columns now used for card details are not read into fields too.
+          fields: loaded.fieldColumns.filter((fc) => !mappedColumns.has(fc.column)),
+        }),
         "application/json"
       );
       if (!res.ok) {
@@ -156,8 +218,7 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
                   value={loaded.delimiter}
                   onChange={(e) => {
                     const delimiter = e.target.value as Delimiter;
-                    const [h = []] = parseCsv(loaded.text, delimiter);
-                    setLoaded({ ...loaded, delimiter, mapping: guessMapping(h) });
+                    setLoaded({ ...loaded, delimiter, ...guess(loaded.text, delimiter) });
                   }}
                 >
                   <option value=",">{t("csvDelimiterComma", locale)}</option>
@@ -192,6 +253,40 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
             </div>
           </fieldset>
 
+          {otherColumns.length > 0 && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">{t("csvCustomFields", locale)}</legend>
+              <p className="text-xs text-ink-muted">{t("csvCustomFieldsHint", locale)}</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {otherColumns.map((i) => (
+                  <label key={i} className="block">
+                    <span className="text-sm text-ink-muted">{headers[i] || fill(t("csvColumnN", locale), { n: i + 1 })}</span>
+                    <select
+                      value={fieldChoice(loaded.fieldColumns.find((fc) => fc.column === i))}
+                      onChange={(e) => setFieldColumn(i, e.target.value)}
+                    >
+                      <option value="">{t("csvNotImported", locale)}</option>
+                      {fields.length > 0 && (
+                        <optgroup label={t("csvExistingFields", locale)}>
+                          {fields.map((f) => (
+                            <option key={f.id} value={`field:${f.id}`}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {FIELD_TYPES.map((type) => (
+                        <option key={type} value={`new:${type}`}>
+                          {fill(t("csvNewFieldOfType", locale), { type: t(TYPE_KEYS[type], locale) })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
           <section aria-labelledby={`${fileId}-preview`} className="space-y-2">
             <h3 id={`${fileId}-preview`} className="text-sm font-semibold">
               {t("csvPreview", locale)}
@@ -204,11 +299,21 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
               })}
             </p>
             {plan.tooManyRows && <p className="text-sm text-danger">{importErrorMessage({ error: "tooManyRows", max: 5000 }, locale)}</p>}
-            {(plan.newColumns.length > 0 || plan.newTags.length > 0) && (
+            {(plan.newColumns.length > 0 || plan.newTags.length > 0 || plan.newFields.length > 0) && (
               <p className="text-sm text-ink-muted">
                 {plan.newColumns.length > 0 && fill(t("csvNewColumns", locale), { names: plan.newColumns.join(", ") })}{" "}
-                {plan.newTags.length > 0 && fill(t("csvNewTags", locale), { names: plan.newTags.join(", ") })}
+                {plan.newTags.length > 0 && fill(t("csvNewTags", locale), { names: plan.newTags.join(", ") })}{" "}
+                {plan.newFields.length > 0 && fill(t("csvNewFields", locale), { names: plan.newFields.join(", ") })}
               </p>
+            )}
+            {plan.skippedFields.length > 0 && (
+              <ul className="text-sm text-ink-muted list-disc pl-5 space-y-0.5">
+                {plan.skippedFields.map((f) => (
+                  <li key={f.column}>
+                    {fill(t(SKIP_KEYS[f.reason], locale), { name: f.name, n: f.column + 1, max: MAX_FIELDS_PER_BOARD })}
+                  </li>
+                ))}
+              </ul>
             )}
             {plan.cards.length > 0 && (
               <div className="overflow-x-auto border border-line rounded-card">
@@ -223,6 +328,11 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
                       <th scope="col" className={th}>{t("csvFieldDeadline", locale)}</th>
                       <th scope="col" className={th}>{t("csvFieldTags", locale)}</th>
                       <th scope="col" className={th}>{t("csvFieldAssignees", locale)}</th>
+                      {plan.fields.map((f) => (
+                        <th key={f.key} scope="col" className={th}>
+                          {f.name}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -235,6 +345,11 @@ export default function CsvImport({ boardId, columns, tags, members, maxBytes, l
                         <td className={`${td} tabular-nums whitespace-nowrap`}>{c.deadline ?? ""}</td>
                         <td className={td}>{c.tags.join(", ")}</td>
                         <td className={td}>{c.assignees.join(", ")}</td>
+                        {plan.fields.map((f) => (
+                          <td key={f.key} className={td}>
+                            {c.fields[f.key] ?? ""}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>

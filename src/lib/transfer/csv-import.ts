@@ -1,5 +1,16 @@
 import { unguardField } from "@/lib/csv";
 import { PRIORITIES, type Priority } from "@/lib/labels";
+import {
+  cleanOptionNames,
+  FIELD_NAME_MAX,
+  FIELD_OPTION_MAX,
+  FIELD_TYPES,
+  MAX_FIELD_OPTIONS,
+  MAX_FIELDS_PER_BOARD,
+  normalizeFieldValue,
+  type FieldDef,
+  type FieldType,
+} from "@/lib/custom-fields";
 
 // CSV import into an existing board: header mapping, row validation and the
 // preview. Pure and client-safe, so the preview in the browser and the import
@@ -11,6 +22,24 @@ export type CsvField = (typeof CSV_FIELDS)[number];
 export type CsvMapping = Record<CsvField, number | null>;
 
 export const MAX_CSV_ROWS = 5000;
+
+/**
+ * The header row of Kanbun's own CSV export (src/server/transfer/export.ts),
+ * before one column per custom field. "checklist" and "created" are written
+ * for people reading the file and are not read back.
+ */
+export const KANBUN_CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created", "archived"];
+
+/**
+ * A CSV column read into a custom field (docs/CUSTOM_FIELDS.md): an existing
+ * field of the board (`fieldId`), or a new field of `type` named after the
+ * column's header.
+ */
+export interface CsvFieldColumn {
+  column: number;
+  fieldId: string | null;
+  type: FieldType | null;
+}
 
 // Header names recognized automatically (lowercase, compared without spaces,
 // dashes and underscores). Includes the headers of Kanbun's own CSV export and
@@ -49,6 +78,8 @@ export interface CsvBoardContext {
   tags: string[];
   /** Usernames that can be assigned on this board (its members). */
   members: string[];
+  /** The board's custom fields, in board order. */
+  fields?: FieldDef[];
 }
 
 export interface PlannedCard {
@@ -65,13 +96,40 @@ export interface PlannedCard {
   archived: boolean;
   /** The day it was archived, when the cell held a date (YYYY-MM-DD). */
   archivedOn: string | null;
+  /**
+   * Custom field values by PlannedField.key, already checked: the stored
+   * form for text, numbers and dates, the option's name for dropdowns.
+   */
+  fields: Record<string, string>;
+}
+
+/** A custom field the import writes values to. */
+export interface PlannedField {
+  /** The existing field's id, or "new:" and the lowercase name. */
+  key: string;
+  column: number;
+  /** Null for a field the import creates. */
+  fieldId: string | null;
+  name: string;
+  type: FieldType;
+  /** Options a new dropdown field is created with, in order of first use. */
+  newOptions: string[];
+}
+
+/** A field column that is not imported, and why. */
+export interface SkippedFieldColumn {
+  column: number;
+  name: string;
+  reason: "limit" | "duplicate" | "noName" | "nameTaken" | "noOptions";
 }
 
 export type CsvIssue =
   | { line: number; kind: "missingTitle" }
   | { line: number; kind: "badPriority"; value: string }
   | { line: number; kind: "badDeadline"; value: string }
-  | { line: number; kind: "unknownUser"; value: string };
+  | { line: number; kind: "unknownUser"; value: string }
+  | { line: number; kind: "badFieldValue"; field: string; value: string }
+  | { line: number; kind: "unknownOption"; field: string; value: string };
 
 export interface CsvPlan {
   cards: PlannedCard[];
@@ -81,6 +139,11 @@ export interface CsvPlan {
   warnings: CsvIssue[];
   newColumns: string[];
   newTags: string[];
+  /** Custom fields that get values, existing and new, in file order. */
+  fields: PlannedField[];
+  /** Names of the fields the import creates. */
+  newFields: string[];
+  skippedFields: SkippedFieldColumn[];
   tooManyRows: boolean;
 }
 
@@ -135,18 +198,232 @@ export function splitList(value: string): string[] {
 
 const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);
 
+// ---------------------------------------------------------------------------
+// Custom fields
+// ---------------------------------------------------------------------------
+
+const NUMBER_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+
+/**
+ * A number cell in the form normalizeFieldValue reads ("1234.5"), or null.
+ * Spaces and apostrophes group digits ("1 234", "1'234"). With both "." and
+ * "," the later one is the decimal mark ("1.234,5", "1,234.5"); a lone ","
+ * is a decimal comma ("7,5"), several in groups of three are thousands
+ * ("1,234,567"), and so are several "." ("1.234.567").
+ */
+export function parseCsvNumber(value: string): string | null {
+  let v = value.trim().replace(/[\s\u00a0\u202f']/g, "");
+  if (!v) return null;
+  const dots = (v.match(/\./g) ?? []).length;
+  const commas = (v.match(/,/g) ?? []).length;
+  if (dots && commas) {
+    v = v.lastIndexOf(",") > v.lastIndexOf(".") ? v.replace(/\./g, "").replace(",", ".") : v.replace(/,/g, "");
+  } else if (commas === 1) {
+    v = v.replace(",", ".");
+  } else if (commas > 1) {
+    if (!/^[+-]?\d{1,3}(,\d{3})+$/.test(v)) return null;
+    v = v.replace(/,/g, "");
+  } else if (dots > 1) {
+    if (!/^[+-]?\d{1,3}(\.\d{3})+$/.test(v)) return null;
+    v = v.replace(/\./g, "");
+  }
+  return NUMBER_RE.test(v) ? v : null;
+}
+
+/**
+ * The type a new field gets for a column's values: number or date when every
+ * value is one, a dropdown when a few values repeat, text otherwise.
+ */
+export function inferFieldType(values: string[]): FieldType {
+  const filled = values.map((v) => unguardField(v.trim())).filter(Boolean);
+  if (filled.length === 0) return "text";
+  if (filled.every((v) => parseCsvNumber(v) !== null)) return "number";
+  if (filled.every((v) => parseCsvDate(v) !== null)) return "date";
+  const distinct = new Set(filled.map((v) => v.toLowerCase()));
+  if (distinct.size <= Math.min(MAX_FIELD_OPTIONS, 20) && filled.length >= distinct.size * 2 && filled.every((v) => v.length <= FIELD_OPTION_MAX)) {
+    return "dropdown";
+  }
+  return "text";
+}
+
+const fieldKey = (name: string) => name.normalize("NFC").trim().toLowerCase();
+
+/** The name a new field gets from a CSV header. */
+export function csvFieldName(header: string | undefined): string {
+  return clip(unguardField((header ?? "").replace(/\s+/g, " ").trim()), FIELD_NAME_MAX).trim();
+}
+
+/** Whether the header row is the one of Kanbun's own CSV export. */
+export function isKanbunCsv(headers: string[]): boolean {
+  return KANBUN_CSV_HEADERS.every((h, i) => norm(headers[i] ?? "") === h);
+}
+
+/**
+ * Guesses which CSV columns feed custom fields: a column whose header is the
+ * name of one of the board's fields (ignoring case) is read into it. In a file
+ * from Kanbun's own export, every column after the built-in ones is a field,
+ * so the others become new fields with the type their values suggest.
+ */
+export function guessFieldColumns(
+  headers: string[],
+  rows: string[][],
+  mapping: CsvMapping,
+  fields: FieldDef[]
+): CsvFieldColumn[] {
+  const used = new Set(Object.values(mapping).filter((i): i is number => i !== null));
+  const kanbun = isKanbunCsv(headers);
+  const out: CsvFieldColumn[] = [];
+  const taken = new Set<string>();
+  headers.forEach((header, column) => {
+    if (used.has(column) || (kanbun && column < KANBUN_CSV_HEADERS.length)) return;
+    const name = csvFieldName(header);
+    const key = fieldKey(name);
+    if (!key || taken.has(key)) return;
+    const existing = fields.find((f) => fieldKey(f.name) === key);
+    if (existing) {
+      taken.add(key);
+      out.push({ column, fieldId: existing.id, type: null });
+    } else if (kanbun) {
+      taken.add(key);
+      out.push({ column, fieldId: null, type: inferFieldType(rows.map((r) => r[column] ?? "")) });
+    }
+  });
+  return out;
+}
+
+/**
+ * Resolves the field columns against the board: existing fields by id, new
+ * ones by name (a new field named like an existing field of the same type is
+ * that field). Columns that can not be imported are reported, not fatal.
+ */
+function planFields(
+  headers: string[],
+  rows: string[][],
+  fieldColumns: CsvFieldColumn[],
+  boardFields: FieldDef[]
+): { fields: PlannedField[]; skipped: SkippedFieldColumn[] } {
+  const fields: PlannedField[] = [];
+  const skipped: SkippedFieldColumn[] = [];
+  const seenKeys = new Set<string>();
+  const seenColumns = new Set<number>();
+  let room = Math.max(0, MAX_FIELDS_PER_BOARD - boardFields.length);
+  for (const fc of fieldColumns) {
+    if (!Number.isInteger(fc.column) || fc.column < 0 || seenColumns.has(fc.column)) continue;
+    seenColumns.add(fc.column);
+    const header = csvFieldName(headers[fc.column]);
+    let def = fc.fieldId ? boardFields.find((f) => f.id === fc.fieldId) : undefined;
+    // A field deleted since the preview: the column is left out.
+    if (fc.fieldId && !def) continue;
+    if (!def) {
+      if (!fc.type || !(FIELD_TYPES as readonly string[]).includes(fc.type)) continue;
+      if (!header) {
+        skipped.push({ column: fc.column, name: "", reason: "noName" });
+        continue;
+      }
+      const sameName = boardFields.find((f) => fieldKey(f.name) === fieldKey(header));
+      if (sameName && sameName.type !== fc.type) {
+        skipped.push({ column: fc.column, name: header, reason: "nameTaken" });
+        continue;
+      }
+      def = sameName;
+    }
+    const name = def?.name ?? header;
+    const key = def ? def.id : `new:${fieldKey(name)}`;
+    if (seenKeys.has(key)) {
+      skipped.push({ column: fc.column, name, reason: "duplicate" });
+      continue;
+    }
+    if (def) {
+      seenKeys.add(key);
+      fields.push({ key, column: fc.column, fieldId: def.id, name: def.name, type: def.type, newOptions: [] });
+      continue;
+    }
+    const type = fc.type as FieldType;
+    let newOptions: string[] = [];
+    if (type === "dropdown") {
+      newOptions = cleanOptionNames(rows.map((r) => unguardField((r[fc.column] ?? "").trim()))).slice(0, MAX_FIELD_OPTIONS);
+      if (newOptions.length === 0) {
+        skipped.push({ column: fc.column, name, reason: "noOptions" });
+        continue;
+      }
+    }
+    if (room <= 0) {
+      skipped.push({ column: fc.column, name, reason: "limit" });
+      continue;
+    }
+    room -= 1;
+    seenKeys.add(key);
+    fields.push({ key, column: fc.column, fieldId: null, name, type, newOptions });
+  }
+  return { fields, skipped };
+}
+
+/**
+ * One cell for a planned field: its stored form (the option's name for a
+ * dropdown), null for an empty cell, or the issue that drops it.
+ */
+function fieldCell(
+  field: PlannedField,
+  def: FieldDef | undefined,
+  raw: string
+): { value: string | null } | { issue: "badFieldValue" | "unknownOption" } {
+  if (!raw) return { value: null };
+  switch (field.type) {
+    case "number": {
+      const n = parseCsvNumber(raw);
+      const result = n === null ? null : normalizeFieldValue({ id: field.key, name: field.name, type: "number", options: [] }, n);
+      return result?.ok ? { value: result.value } : { issue: "badFieldValue" };
+    }
+    case "date": {
+      const d = parseCsvDate(raw);
+      return d ? { value: d } : { issue: "badFieldValue" };
+    }
+    case "text": {
+      const result = normalizeFieldValue({ id: field.key, name: field.name, type: "text", options: [] }, raw);
+      return result.ok ? { value: result.value } : { issue: "badFieldValue" };
+    }
+    case "dropdown": {
+      const key = clip(raw, FIELD_OPTION_MAX).trim().toLowerCase();
+      const name = def
+        ? (def.options.find((o) => o.id === raw) ?? def.options.find((o) => o.name.toLowerCase() === key))?.name
+        : field.newOptions.find((o) => o.toLowerCase() === key);
+      return name ? { value: name } : { issue: "unknownOption" };
+    }
+  }
+}
+
 /**
  * Validates the data rows (header row excluded) against the mapping. Values
  * matching existing columns and tags ignore case; anything new is created.
  */
-export function planCsvImport(rows: string[][], mapping: CsvMapping, ctx: CsvBoardContext): CsvPlan {
+export function planCsvImport(
+  rows: string[][],
+  mapping: CsvMapping,
+  ctx: CsvBoardContext,
+  custom?: { headers: string[]; columns: CsvFieldColumn[] }
+): CsvPlan {
   const columnByKey = new Map(ctx.columns.map((c) => [c.toLowerCase(), c]));
   const tagByKey = new Map(ctx.tags.map((t) => [t.toLowerCase(), t]));
   const members = new Set(ctx.members.map((m) => m.toLowerCase()));
   const newColumns: string[] = [];
   const newTags: string[] = [];
   const defaultColumn = ctx.columns[0] ?? "To do";
-  const plan: CsvPlan = { cards: [], errors: [], warnings: [], newColumns, newTags, tooManyRows: rows.length > MAX_CSV_ROWS };
+  const boardFields = ctx.fields ?? [];
+  const { fields, skipped } = custom
+    ? planFields(custom.headers, rows.slice(0, MAX_CSV_ROWS), custom.columns, boardFields)
+    : { fields: [], skipped: [] };
+  const defs = new Map(boardFields.map((f) => [f.id, f]));
+  const plan: CsvPlan = {
+    cards: [],
+    errors: [],
+    warnings: [],
+    newColumns,
+    newTags,
+    fields,
+    newFields: fields.filter((f) => f.fieldId === null).map((f) => f.name),
+    skippedFields: skipped,
+    tooManyRows: rows.length > MAX_CSV_ROWS,
+  };
 
   const cell = (row: string[], field: CsvField) => {
     const index = mapping[field];
@@ -199,6 +476,15 @@ export function planCsvImport(rows: string[][], mapping: CsvMapping, ctx: CsvBoa
       else plan.warnings.push({ line, kind: "unknownUser", value: name });
     }
 
+    // Custom fields: a value that does not fit is dropped with a warning.
+    const values: Record<string, string> = {};
+    for (const field of fields) {
+      const raw = unguardField((row[field.column] ?? "").trim());
+      const result = fieldCell(field, field.fieldId ? defs.get(field.fieldId) : undefined, raw);
+      if ("issue" in result) plan.warnings.push({ line, kind: result.issue, field: field.name, value: raw });
+      else if (result.value !== null) values[field.key] = result.value;
+    }
+
     const description = cell(row, "description");
     const archived = parseArchived(cell(row, "archived"));
     plan.cards.push({
@@ -212,6 +498,7 @@ export function planCsvImport(rows: string[][], mapping: CsvMapping, ctx: CsvBoa
       assignees,
       archived: archived.archived,
       archivedOn: archived.on,
+      fields: values,
     });
   });
   return plan;

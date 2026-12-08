@@ -422,9 +422,65 @@ export interface CsvImportResult {
   cards: number;
   newColumns: number;
   newTags: number;
+  newFields: number;
+  /** The fields the import created, for the audit log. */
+  createdFields: { id: string; name: string; type: string }[];
 }
 
-/** Adds planned CSV rows to the end of their columns, creating missing columns and tags. */
+/**
+ * Creates the new custom fields of a CSV plan and returns every planned
+ * field as a definition, by PlannedField.key. Checked again against the
+ * board as it is now: a field deleted since the preview, a name taken in the
+ * meantime by a field of another type, or the field limit leave the column out.
+ */
+async function csvPlanFields(tx: Tx, boardId: string, plan: CsvPlan) {
+  const rows = await tx.boardCustomField.findMany({ where: { boardId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+  const existing = rows.map(toFieldDef).filter((f): f is FieldDef => f !== null);
+  let count = rows.length;
+  let position = rows.reduce((max, r) => Math.max(max, r.position + 1), 0);
+  const defs = new Map<string, FieldDef>();
+  const created: { id: string; name: string; type: string }[] = [];
+  for (const planned of plan.fields) {
+    if (planned.fieldId) {
+      const def = existing.find((f) => f.id === planned.fieldId);
+      if (def) defs.set(planned.key, def);
+      continue;
+    }
+    const sameName = existing.find((f) => f.name.trim().toLowerCase() === planned.name.trim().toLowerCase());
+    if (sameName) {
+      if (sameName.type === planned.type) defs.set(planned.key, sameName);
+      continue;
+    }
+    if (count >= MAX_FIELDS_PER_BOARD) continue;
+    const ids: string[] = [];
+    const options =
+      planned.type === "dropdown"
+        ? cleanOptionNames(planned.newOptions)
+            .slice(0, MAX_FIELD_OPTIONS)
+            .map((name) => {
+              const id = newOptionId(ids);
+              ids.push(id);
+              return { id, name };
+            })
+        : [];
+    if (planned.type === "dropdown" && options.length === 0) continue;
+    const row = await tx.boardCustomField.create({
+      data: { boardId, name: planned.name, type: planned.type, options: JSON.stringify(options), position: position++ },
+      select: { id: true, name: true },
+    });
+    count += 1;
+    const def: FieldDef = { id: row.id, name: row.name, type: planned.type, options };
+    existing.push(def);
+    defs.set(planned.key, def);
+    created.push({ id: row.id, name: row.name, type: planned.type });
+  }
+  return { defs, created };
+}
+
+/**
+ * Adds planned CSV rows to the end of their columns, creating missing
+ * columns, tags and custom fields, and sets the cards' field values.
+ */
 export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Importer): Promise<CsvImportResult> {
   return prisma.$transaction(async (tx) => {
     const columns = await tx.boardColumn.findMany({ where: { boardId }, orderBy: { position: "asc" } });
@@ -466,6 +522,19 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
     });
     const memberIds = new Map(members.map((m) => [m.user.username.toLowerCase(), m.userId]));
 
+    const { defs: fieldDefs, created: createdFields } = await csvPlanFields(tx, boardId, plan);
+    /** A card's planned values as rows, checked once more against the field. */
+    const fieldValues = (values: Record<string, string>) => {
+      const out: { fieldId: string; value: string }[] = [];
+      for (const [key, raw] of Object.entries(values ?? {})) {
+        const field = fieldDefs.get(key);
+        if (!field) continue;
+        const result = normalizeFieldValue(field, raw);
+        if (result.ok && result.value !== null) out.push({ fieldId: field.id, value: result.value });
+      }
+      return out;
+    };
+
     const nextPos = new Map<string, number>();
     const activity: Prisma.CardActivityCreateManyInput[] = [];
     for (const card of plan.cards) {
@@ -499,6 +568,7 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
               .filter((id): id is string => !!id)
               .map((userId) => ({ userId })),
           },
+          fieldValues: { create: fieldValues(card.fields) },
         },
         select: { id: true },
       });
@@ -513,6 +583,6 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
     for (let i = 0; i < activity.length; i += 500) {
       await tx.cardActivity.createMany({ data: activity.slice(i, i + 500) });
     }
-    return { cards: plan.cards.length, newColumns, newTags };
+    return { cards: plan.cards.length, newColumns, newTags, newFields: createdFields.length, createdFields };
   }, IMPORT_TX);
 }

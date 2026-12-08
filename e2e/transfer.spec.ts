@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
-import { axeViolations, column, loginAs } from "./helpers";
+import { axeViolations, column, loginAs, toast } from "./helpers";
 
 // Import, export and backup. The tests build on each other (one shared
 // database, run in order): the Trello import creates the board the others use.
@@ -87,6 +87,45 @@ test("imports cards from CSV after a preview", async ({ page }) => {
   await expect(column(page, "Later").getByText("Write the docs")).toBeVisible();
 });
 
+test("imports custom field columns from CSV: new fields, then the same fields by name", async ({ page }) => {
+  await loginAs(page, "admin");
+  await openImportedBoardSettings(page);
+  const csv = ["title,Team,Points", "Field card one,Web,3", "Field card two,Ops,lots"].join("\r\n");
+  await page.getByLabel("CSV file").setInputFiles({ name: "fields.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+
+  // Columns that are not card details can become custom fields.
+  const fields = page.getByRole("group", { name: "Custom fields" });
+  await expect(fields.getByRole("combobox", { name: /^Team/ })).toHaveValue("");
+  await fields.getByRole("combobox", { name: /^Team/ }).selectOption({ label: "New field: Dropdown" });
+  await fields.getByRole("combobox", { name: /^Points/ }).selectOption({ label: "New field: Number" });
+  await expect(page.getByText("New fields: Team, Points.")).toBeVisible();
+  await expect(page.getByText("2 cards will be imported. Rows skipped: 0. Warnings: 1.")).toBeVisible();
+  await expect(page.getByText('Line 3: "lots" does not fit Points, the value is left out.')).toBeVisible();
+  const preview = page.getByRole("table", { name: "Preview" });
+  await expect(preview.getByRole("columnheader", { name: "Team" })).toBeVisible();
+  await expect(preview.getByRole("cell", { name: "Ops" })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Import 2 cards" }).click();
+  await expect(toast(page)).toContainText("2 cards imported");
+  const section = page.getByRole("region", { name: "Custom fields" });
+  await expect(section.getByRole("listitem").filter({ hasText: "Team" })).toContainText("Web, Ops");
+  await expect(section.getByRole("listitem").filter({ hasText: "Points" })).toBeVisible();
+
+  // A second file maps the same headers to those fields; an unknown option is reported.
+  const again = ["title,team,points", 'Field card three,ops,"4,5"', "Field card four,Mobile,"].join("\r\n");
+  await page.getByLabel("CSV file").setInputFiles({ name: "again.csv", mimeType: "text/csv", buffer: Buffer.from(again) });
+  await expect(fields.getByRole("combobox", { name: /^team/ })).toHaveValue(/^field:/);
+  await expect(fields.getByRole("combobox", { name: /^points/ })).toHaveValue(/^field:/);
+  await expect(page.getByText(/New fields:/)).toHaveCount(0);
+  await expect(page.getByText('Line 3: "Mobile" is not an option of Team, the value is left out.')).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 cards" }).click();
+  await expect(page.getByRole("table", { name: "Preview" })).toHaveCount(0);
+  // No field and no option was added for the unknown value.
+  await expect(section.getByRole("listitem").filter({ hasText: "Team" })).toContainText("Web, Ops");
+  await expect(section.getByRole("listitem").filter({ hasText: "Team" })).not.toContainText("Mobile");
+});
+
 test("exports a board as JSON and CSV, and the JSON imports as a new board", async ({ page }) => {
   await loginAs(page, "admin");
   await openImportedBoardSettings(page);
@@ -108,10 +147,11 @@ test("exports a board as JSON and CSV, and the JSON imports as a new board", asy
   ]);
   expect(csvDownload.suggestedFilename()).toMatch(/\.csv$/);
   const csv = readFileSync(await csvDownload.path(), "utf8");
-  expect(csv.replace(/^﻿/, "").split("\r\n")[0]).toBe(
-    "title,description,column,priority,deadline,tags,assignees,checklist,created,archived"
-  );
+  const lines = csv.replace(/^﻿/, "").split("\r\n");
+  // The custom fields the CSV import created come after the built-in columns.
+  expect(lines[0]).toBe("title,description,column,priority,deadline,tags,assignees,checklist,created,archived,Team,Points");
   expect(csv).toContain('"Plan, the launch"');
+  expect(lines.find((l) => l.startsWith("Field card three,"))).toMatch(/,Ops,4\.5$/);
 
   data.boards[0].name = "Re-imported plan";
   await page.goto("/tasks/import");
