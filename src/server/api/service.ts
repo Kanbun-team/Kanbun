@@ -33,6 +33,7 @@ import {
   tagJson,
 } from "./serialize";
 import { applyFieldChanges, FieldValueError, loadBoardFields, planFieldChanges } from "@/server/custom-fields";
+import { normalizeFieldValue, type FieldDef } from "@/lib/custom-fields";
 
 type Tx = Prisma.TransactionClient;
 
@@ -129,7 +130,7 @@ export async function createTag(ctx: ApiContext, boardId: string, body: unknown)
   return tagJson(await createBoardTag(boardId, data.name, data.color));
 }
 
-/** Custom field definitions of a board, in board order (managed in board settings). */
+/** Custom field definitions of a board, in board order. Written in api/custom-fields.ts. */
 export async function listCustomFields(ctx: ApiContext, boardId: string) {
   await access(ctx, boardId, "view");
   const rows = await prisma.boardCustomField.findMany({
@@ -276,6 +277,8 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
   }
   if (q.tag) where.tags = { some: { tag: { boardId, OR: [{ id: q.tag }, { name: q.tag }] } } };
   if (q.updatedSince) where.updatedAt = { gte: q.updatedSince };
+  const fieldConditions = await fieldFilterConditions(boardId, query);
+  if (fieldConditions.length) where.AND = fieldConditions;
   const rows = await prisma.taskCard.findMany({
     where,
     include: cardInclude,
@@ -284,6 +287,62 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
     take: page.take + 1,
   });
   return rows.map(cardJson);
+}
+
+// Filtering cards by custom field values (docs/API.md#custom-fields):
+//   field[<id or name>]=<value>        equal to the value (every type; a
+//                                      dropdown by option id or name)
+//   field[<id or name>][gte]=<value>   at least, and [lte] at most (number
+//                                      and date fields)
+// Several filters must all match. Values are read like values written to a
+// card, so "7.50" finds 7.5 and a date is YYYY-MM-DD.
+const FIELD_PARAM = /^field\[([^\]]+)\](?:\[(gte|lte)\])?$/;
+const MAX_FIELD_FILTERS = 20;
+
+async function fieldFilterConditions(boardId: string, query: URLSearchParams): Promise<Prisma.TaskCardWhereInput[]> {
+  const params = [...query.entries()].filter(([k]) => k.startsWith("field["));
+  if (params.length === 0) return [];
+  if (params.length > MAX_FIELD_FILTERS) {
+    throw new ApiError(422, "validation_failed", `At most ${MAX_FIELD_FILTERS} field filters.`);
+  }
+  const fields = await loadBoardFields(boardId);
+  const byField = new Map<string, { field: FieldDef; eq?: string; gte?: string; lte?: string }>();
+  for (const [key, raw] of params) {
+    const m = FIELD_PARAM.exec(key);
+    if (!m) throw new ApiError(422, "validation_failed", `${key}: use field[<id or name>], field[<id or name>][gte] or [lte].`);
+    const ref = m[1];
+    const op = (m[2] ?? "eq") as "eq" | "gte" | "lte";
+    const field = fields.find((f) => f.id === ref) ?? fields.find((f) => f.name.toLowerCase() === ref.trim().toLowerCase());
+    if (!field) throw new ApiError(422, "validation_failed", `${key}: no such custom field on this board.`, { field: ref });
+    if (op !== "eq" && field.type !== "number" && field.type !== "date") {
+      throw new ApiError(422, "validation_failed", `${key}: ranges work on number and date fields only.`);
+    }
+    const value = normalizeFieldValue(field, raw);
+    if (!value.ok || value.value === null) {
+      throw new ApiError(422, "validation_failed", `${key}: ${value.ok ? "a value is required." : value.error}`);
+    }
+    const entry = byField.get(field.id) ?? { field };
+    entry[op] = value.value;
+    byField.set(field.id, entry);
+  }
+
+  const conditions: Prisma.TaskCardWhereInput[] = [];
+  for (const { field, eq, gte, lte } of byField.values()) {
+    if (eq !== undefined) conditions.push({ fieldValues: { some: { fieldId: field.id, value: eq } } });
+    if (gte === undefined && lte === undefined) continue;
+    if (field.type === "date") {
+      // YYYY-MM-DD sorts as text.
+      conditions.push({ fieldValues: { some: { fieldId: field.id, value: { gte, lte } } } });
+    } else {
+      // Numbers are stored as text: compare them as numbers here.
+      const lo = gte === undefined ? -Infinity : Number(gte);
+      const hi = lte === undefined ? Infinity : Number(lte);
+      const rows = await prisma.cardFieldValue.findMany({ where: { fieldId: field.id }, select: { cardId: true, value: true } });
+      const ids = rows.filter((r) => Number(r.value) >= lo && Number(r.value) <= hi).map((r) => r.cardId);
+      conditions.push({ id: { in: ids } });
+    }
+  }
+  return conditions;
 }
 
 export async function loadCard(ctx: ApiContext, cardId: string, need: AccessNeed = "edit") {

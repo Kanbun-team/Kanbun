@@ -156,6 +156,79 @@ test("tokens: create in settings, use the API, read-only and revoked tokens", as
   expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
 });
 
+test("custom fields: manage definitions, write values and filter cards by them", async ({ page, request }) => {
+  const stamp = String(Date.now() % 100000);
+  await loginAs(page, "marta");
+  const owner = await createToken(page, `Fields ${stamp}`, "Read and write");
+  await page.context().clearCookies();
+  await loginAs(page, "tomek");
+  const member = await createToken(page, `Member fields ${stamp}`, "Read and write");
+
+  const boards = await (await request.get("/api/v1/boards?limit=100", { headers: auth(owner) })).json();
+  const board = boards.data.find((b: { name: string }) => b.name === "Website relaunch");
+  const detail = await (await request.get(`/api/v1/boards/${board.id}`, { headers: auth(owner) })).json();
+  const todo = detail.columns.find((c: { name: string }) => c.name === "To do");
+
+  // Board owners create fields; a member's token gets 403.
+  const sizeName = `Size ${stamp}`;
+  const created = await request.post(`/api/v1/boards/${board.id}/fields`, {
+    headers: auth(owner),
+    data: { name: sizeName, type: "dropdown", options: ["Small", "Large"] },
+  });
+  expect(created.status()).toBe(201);
+  const size = await created.json();
+  const points = await (
+    await request.post(`/api/v1/boards/${board.id}/fields`, { headers: auth(owner), data: { name: `Points ${stamp}`, type: "number" } })
+  ).json();
+  const denied = await request.post(`/api/v1/boards/${board.id}/fields`, {
+    headers: auth(member),
+    data: { name: `Nope ${stamp}`, type: "text" },
+  });
+  expect(denied.status()).toBe(403);
+  expect((await request.patch(`/api/v1/fields/${size.id}`, { headers: auth(member), data: { name: "Nope" } })).status()).toBe(403);
+  const dup = await request.post(`/api/v1/boards/${board.id}/fields`, { headers: auth(owner), data: { name: sizeName.toUpperCase(), type: "text" } });
+  expect(dup.status()).toBe(409);
+  expect((await dup.json()).error).toMatchObject({ code: "field_exists", details: { fieldId: size.id } });
+
+  // Members write values on cards.
+  const make = async (title: string, customFields: Record<string, unknown>) => {
+    const res = await request.post(`/api/v1/boards/${board.id}/cards`, {
+      headers: auth(member),
+      data: { columnId: todo.id, title: `${title} ${stamp}`, customFields },
+    });
+    expect(res.status()).toBe(201);
+    return res.json();
+  };
+  await make("Big", { [size.id]: "Large", [points.id]: 10 });
+  await make("Small", { [size.id]: "small", [points.id]: "2" });
+  await make("Plain", {});
+
+  const titles = async (query: string) => {
+    const res = await request.get(`/api/v1/boards/${board.id}/cards?limit=100&${query}`, { headers: auth(member) });
+    expect(res.status(), await res.text()).toBe(200);
+    return (await res.json()).data.map((c: { title: string }) => c.title).sort();
+  };
+  const q = (key: string, value: string) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+  expect(await titles(q(`field[${sizeName}]`, "large"))).toEqual([`Big ${stamp}`]);
+  expect(await titles(q(`field[${points.id}][gte]`, "3"))).toEqual([`Big ${stamp}`]);
+  expect(await titles(`${q(`field[${points.id}][gte]`, "1")}&${q(`field[${points.id}][lte]`, "9.5")}`)).toEqual([`Small ${stamp}`]);
+  const bad = await request.get(`/api/v1/boards/${board.id}/cards?${q(`field[${sizeName}][gte]`, "Small")}`, { headers: auth(member) });
+  expect(bad.status()).toBe(422);
+
+  // Rename an option in place, show the field on cards, then delete it with its values.
+  const [small, large] = size.options;
+  const patched = await request.patch(`/api/v1/fields/${size.id}`, {
+    headers: auth(owner),
+    data: { options: [{ id: small.id, name: "S" }, { id: large.id, name: "L" }], showOnCard: true, position: 0 },
+  });
+  expect(patched.status()).toBe(200);
+  expect(await patched.json()).toMatchObject({ showOnCard: true, options: [{ id: small.id, name: "S" }, { id: large.id, name: "L" }] });
+  expect(await titles(q(`field[${size.id}]`, "L"))).toEqual([`Big ${stamp}`]);
+  const removed = await request.delete(`/api/v1/fields/${size.id}`, { headers: auth(owner) });
+  expect(await removed.json()).toEqual({ id: size.id, deletedValues: 2 });
+  expect((await request.delete(`/api/v1/fields/${points.id}`, { headers: auth(owner) })).status()).toBe(200);
+});
+
 test("unknown API paths answer JSON and the OpenAPI spec is public", async ({ request }) => {
   const res = await request.get("/api/v1/nope");
   expect(res.status()).toBe(404);

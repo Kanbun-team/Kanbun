@@ -3,7 +3,7 @@
   "info": {
     "title": "Kanbun REST API",
     "version": "1.0.0",
-    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags and automation rules, and search cards, with a personal access token. A token has its user's permissions: board observers can read and comment but get 403 for every other write, and guests only see the boards they are on (docs/ROLES.md). See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
+    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags, custom fields and automation rules, and search cards, with a personal access token. A token has its user's permissions: board observers can read and comment but get 403 for every other write, and guests only see the boards they are on (docs/ROLES.md). See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
     "license": { "name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/api/v1" }],
@@ -176,6 +176,23 @@
           { "name": "assignee", "in": "query", "description": "Only cards assigned to this user (id or username).", "schema": { "type": "string" } },
           { "name": "tag", "in": "query", "description": "Only cards with this tag (id or exact name).", "schema": { "type": "string" } },
           { "name": "updatedSince", "in": "query", "description": "Only cards changed at or after this time (ISO 8601).", "schema": { "type": "string", "format": "date-time" } },
+          {
+            "name": "field",
+            "in": "query",
+            "style": "deepObject",
+            "explode": true,
+            "description": "Only cards whose custom field matches, by field id or name (ignoring case): `field[Size]=Large` is equal to the value (every type; a dropdown by option id or name, text exactly), `field[Estimate][gte]=3` and `field[Go-live][lte]=2026-12-31` are at least and at most (number and date fields only). Values are read like card values, so `7.50` finds 7.5. Up to 20 filters, all must match. An unknown field, a value that does not fit or a range on text or a dropdown is a 422.",
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "object", "properties": { "gte": { "type": "string" }, "lte": { "type": "string" } }, "additionalProperties": false }
+                ]
+              }
+            },
+            "examples": { "dropdown": { "value": { "Size": "Large" } }, "range": { "value": { "Estimate": { "gte": "3", "lte": "8" } } } }
+          },
           { "$ref": "#/components/parameters/Limit" },
           { "$ref": "#/components/parameters/Cursor" }
         ],
@@ -358,7 +375,7 @@
         "tags": ["Custom fields"],
         "operationId": "listCustomFields",
         "summary": "Custom fields of a board",
-        "description": "The board's custom field definitions in board order. Board owners manage them in board settings; cards carry their values in `customFields` and take new ones in create and update requests.",
+        "description": "The board's custom field definitions in board order. Board owners and admins manage them in board settings or with the endpoints below; cards carry their values in `customFields` and take new ones in create and update requests.",
         "responses": {
           "200": {
             "description": "All custom fields.",
@@ -368,6 +385,85 @@
                   "type": "object",
                   "required": ["data"],
                   "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/CustomField" } } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Custom fields"],
+        "operationId": "createCustomField",
+        "summary": "Add a custom field",
+        "description": "Needs the write scope and a board owner or an admin (never a guest). The field is added after the others. A dropdown needs 1 to 50 options. Recorded in the audit log (`customField.create` with `via: \"api\"`).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomFieldCreate" } } } },
+        "responses": {
+          "201": { "description": "The new field.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomField" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "A field with this name, ignoring case, is already on the board (`field_exists`, `details.fieldId` is its id), or the board has 20 fields (`limit_reached`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/fields/{fieldId}": {
+      "parameters": [{ "$ref": "#/components/parameters/FieldId" }],
+      "get": {
+        "tags": ["Custom fields"],
+        "operationId": "getCustomField",
+        "summary": "A custom field",
+        "responses": {
+          "200": { "description": "The field.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomField" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "tags": ["Custom fields"],
+        "operationId": "updateCustomField",
+        "summary": "Rename, reorder or show a custom field, or change its options",
+        "description": "Needs the write scope and a board owner or an admin (never a guest). Send only what changes. The type can not change (a different `type` is a 422). `options` replaces a dropdown's whole list: an entry with the `id` of an existing option renames it in place and cards keep it, an entry without `id` adds an option, and options left out are removed together with the cards' values for them. `position` moves the field to that place among the board's fields (from 0). Recorded in the audit log (`customField.update` with what changed and `via: \"api\"`); a request that changes nothing records nothing.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomFieldUpdate" } } } },
+        "responses": {
+          "200": { "description": "The field after the change.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomField" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Another field on the board has this name, ignoring case (`field_exists`).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "tags": ["Custom fields"],
+        "operationId": "deleteCustomField",
+        "summary": "Delete a custom field",
+        "description": "Needs the write scope and a board owner or an admin (never a guest). Deletes the field and every card's value for it; this can not be undone (the field does not go to the trash). Recorded in the audit log (`customField.delete` with the number of values).",
+        "responses": {
+          "200": {
+            "description": "Deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "deletedValues"],
+                  "properties": { "id": { "type": "string" }, "deletedValues": { "type": "integer", "minimum": 0 } }
                 }
               }
             }
@@ -820,6 +916,7 @@
         "schema": { "type": "string" }
       },
       "AttachmentId": { "name": "attachmentId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "FieldId": { "name": "fieldId", "in": "path", "required": true, "description": "A custom field id.", "schema": { "type": "string" } },
       "RuleId": {
         "name": "ruleId",
         "in": "path",
@@ -1146,9 +1243,51 @@
               "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
             }
           },
-          "showOnCard": { "type": "boolean", "description": "Shown as a pill on the card face and on share links. Set in board settings." },
+          "showOnCard": { "type": "boolean", "description": "Shown as a pill on the card face and on share links." },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CustomFieldCreate": {
+        "type": "object",
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Unique on the board, ignoring case." },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"] },
+          "options": {
+            "type": "array",
+            "description": "Dropdowns only, and required for them: 1 to 50 option names, unique ignoring case.",
+            "maxItems": 50,
+            "items": {
+              "oneOf": [
+                { "type": "string", "minLength": 1, "maxLength": 60 },
+                { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 60 } } }
+              ]
+            }
+          },
+          "showOnCard": { "type": "boolean", "default": false }
+        },
+        "examples": [{ "name": "Size", "type": "dropdown", "options": ["Small", "Medium", "Large"], "showOnCard": true }]
+      },
+      "CustomFieldUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"], "description": "Only accepted when it is the field's own type." },
+          "options": {
+            "type": "array",
+            "description": "Dropdowns only: the whole list after the change, in order. `id` names an existing option (renamed in place); no `id` adds one; options left out are removed with their values.",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": ["name"],
+              "properties": { "id": { "type": ["string", "null"] }, "name": { "type": "string", "minLength": 1, "maxLength": 60 } }
+            }
+          },
+          "showOnCard": { "type": "boolean" },
+          "position": { "type": "integer", "minimum": 0, "description": "The field's place among the board's fields, from 0 (clamped to the last)." }
         }
       },
       "CustomFieldValues": {

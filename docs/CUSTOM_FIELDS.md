@@ -17,7 +17,7 @@ A board has at most 20 fields; a dropdown has 1 to 50 options. Field names are u
 
 ## Managing fields
 
-Board owners and admins manage the fields in **Board settings**, section **Custom fields**:
+Board owners and admins manage the fields in **Board settings**, section **Custom fields** (or with the [REST API](#rest-api)):
 
 - **Add field**: a name and a type, and for a dropdown its options, one per line.
 - **Edit**: rename the field; for a dropdown, rename options in place, add new ones, or clear an option's name to remove it. Cards that had a removed option lose that value.
@@ -25,7 +25,7 @@ Board owners and admins manage the fields in **Board settings**, section **Custo
 - The arrows move a field up or down. The order is the order on the card panel, on the card face, in the list view and in exports.
 - **Delete** asks first and then deletes the field together with every card's value for it. This can not be undone (the field is not in the trash).
 
-Adding, changing and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`; a delete records how many values went with it, and showing or hiding a field on cards records `showOnCard`).
+Adding, changing, moving and deleting fields is in the audit log (`customField.create`, `customField.update`, `customField.delete`; an update records what changed: the old name in `from`, `removedOptions` and `addedOptions`, `showOnCard`, the new `position`; a delete records how many values went with it). Changes made with the REST API add `via: "api"` and the token's id.
 
 ## On cards
 
@@ -67,7 +67,11 @@ A filter on a custom field can be saved with the board's saved filters like any 
 
 ## REST API
 
-`GET /api/v1/boards/{boardId}/fields` lists the definitions (with `showOnCard`); cards have `customFields`, an object of values by field id, and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take the same object to set or clear values. Definitions are managed in the app only. See [API.md](API.md#custom-fields).
+- **Definitions:** `GET /api/v1/boards/{boardId}/fields` lists them (with `showOnCard`) and `POST` adds one; `GET`, `PATCH` and `DELETE /api/v1/fields/{fieldId}` read, change (rename, `position`, `showOnCard`, a dropdown's `options`) and delete one. Managing definitions is for board owners and admins with a write token, like board settings: members, observers and guests get `403`, and share links never reach the API. The type of a field can not change.
+- **Values:** cards have `customFields`, an object of values by field id, and `POST /boards/{boardId}/cards` and `PATCH /cards/{cardId}` take the same object to set or clear values.
+- **Filters:** `GET /boards/{boardId}/cards?field[Size]=Large` lists cards whose field (by id or name) equals a value, for every type; `field[Estimate][gte]=3` and `[lte]` give a range on number and date fields.
+
+See [API.md](API.md#custom-fields).
 
 ## Export and import
 

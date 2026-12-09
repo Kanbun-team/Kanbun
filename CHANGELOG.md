@@ -20,6 +20,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - A file from Kanbun's own CSV export reads its field columns back: into the fields of the same name, or into new fields of the type the values suggest. Exporting a board as CSV and importing it again gives the same values.
   - Values are checked per type: numbers also with a decimal comma or grouped digits (`7,5`, `1 234,5`, `1,234.5`), dates as `YYYY-MM-DD`, `DD.MM.YYYY` or `DD/MM/YYYY`, dropdowns by option name. A value that does not fit, or that is not an option of an existing dropdown, is left out with a warning for its line; the card is still imported. A new dropdown gets the column's values as options.
   - Only board owners and admins import CSV files, so only they add fields this way. New fields are in the audit log (`customField.create` with `via: "csv"`), and `import.csv` records `newFields`.
+- Custom fields in the REST API, Phase 9 item 2 of the [roadmap](docs/ROADMAP.md), part 2 ([docs/API.md](docs/API.md#custom-fields)):
+  - `POST /boards/{boardId}/fields` adds a field; `GET`, `PATCH` and `DELETE /fields/{fieldId}` read, change and delete one. `PATCH` renames, moves (`position`), shows or hides on cards (`showOnCard`) and replaces a dropdown's `options` (an `id` renames an option in place, no `id` adds one, options left out are removed with their values). The type never changes. A taken name answers `409 field_exists`, a full board `409 limit_reached`.
+  - Board owners and admins only, with a write token, like board settings: members, observers and guests get `403`, and share links never reach the API. Every change is in the audit log with `via: "api"`.
+  - `GET /boards/{boardId}/cards` filters by field values: `field[<id or name>]=<value>` for every type, `field[…][gte]` and `[lte]` for number and date fields.
+  - Moving a field up or down in board settings is now in the audit log too (`customField.update` with `position`).
 
 ## [1.6.0] - 2026-12-07
 
