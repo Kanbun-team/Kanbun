@@ -55,6 +55,7 @@ export const LISTED = [
   { source: "docs/CHAT_NOTIFICATIONS.md", slug: "chat-notifications", label: "Chat notifications", group: "Build on Kanbun" },
   { source: "docs/CUSTOM_FIELDS.md", slug: "custom-fields", label: "Custom fields", group: "Build on Kanbun" },
   { source: "docs/EMAIL_TO_CARD.md", slug: "email-to-card", label: "Email to card", group: "Build on Kanbun" },
+  { source: "docs/TIME_TRACKING.md", slug: "time-tracking", label: "Time tracking", group: "Build on Kanbun" },
   { source: "docs/DESIGN.md", slug: "design", label: "Design standards", group: "Build on Kanbun" },
   {
     source: "docs/ROADMAP.md",

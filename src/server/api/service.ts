@@ -34,6 +34,8 @@ import {
 } from "./serialize";
 import { applyFieldChanges, FieldValueError, loadBoardFields, planFieldChanges } from "@/server/custom-fields";
 import { normalizeFieldValue, type FieldDef } from "@/lib/custom-fields";
+import { ESTIMATE_MAX_MINUTES } from "@/lib/time-tracking";
+import { estimateActivity } from "@/server/time-tracking";
 
 type Tx = Prisma.TransactionClient;
 
@@ -406,6 +408,7 @@ const cardCreateSchema = z.object({
   assigneeIds: idList.optional(),
   tagIds: idList.optional(),
   customFields: customFieldsInput.optional(),
+  estimateMinutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES).nullable().optional(),
 });
 
 export async function createCard(ctx: ApiContext, boardId: string, body: unknown) {
@@ -428,6 +431,7 @@ export async function createCard(ctx: ApiContext, boardId: string, body: unknown
         description: data.description?.trim() || null,
         priority: data.priority ?? "normal",
         deadline: data.deadline ?? null,
+        estimateMinutes: data.estimateMinutes ?? null,
         position: 0,
         createdById: userId,
         assignees: { create: [...refs.users.keys()].map((id) => ({ userId: id })) },
@@ -470,6 +474,8 @@ const cardUpdateSchema = z.object({
   /** true archives the card, false restores it to its column. */
   archived: z.boolean().optional(),
   customFields: customFieldsInput.optional(),
+  /** Minutes, or null to clear (docs/TIME_TRACKING.md). */
+  estimateMinutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES).nullable().optional(),
 });
 
 export async function updateCard(ctx: ApiContext, cardId: string, body: unknown) {
@@ -519,6 +525,10 @@ export async function updateCard(ctx: ApiContext, cardId: string, body: unknown)
   if (data.deadline !== undefined && (data.deadline?.getTime() ?? null) !== (card.deadline?.getTime() ?? null)) {
     fields.deadline = data.deadline;
     activity.push({ ...base, type: "deadline", data: { to: data.deadline ? data.deadline.toISOString() : null } });
+  }
+  if (data.estimateMinutes !== undefined && data.estimateMinutes !== card.estimateMinutes) {
+    fields.estimateMinutes = data.estimateMinutes;
+    activity.push(estimateActivity({ id: cardId, boardId }, userId, data.estimateMinutes));
   }
   if (data.description !== undefined) {
     const next = data.description?.trim() || null;

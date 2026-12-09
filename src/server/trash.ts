@@ -69,6 +69,17 @@ interface CardSnapshot {
   archivedAt?: string | null;
   /** Added in v1.6: custom field values. A value whose field is gone is not restored. */
   fieldValues?: { fieldId: string; value: string }[];
+  /** Added in v1.7: time tracking. A running timer is kept as it was. */
+  estimateMinutes?: number | null;
+  timeEntries?: {
+    id: string;
+    userId: string | null;
+    startedAt: string;
+    endedAt: string | null;
+    minutes: number;
+    note: string | null;
+    createdAt: string;
+  }[];
 }
 
 interface ColumnSnapshot {
@@ -196,6 +207,7 @@ const cardInclude = {
   watchers: { select: { userId: true } },
   attachments: true,
   fieldValues: { select: { fieldId: true, value: true } },
+  timeEntries: true,
 } satisfies Prisma.TaskCardInclude;
 
 type CardWithRelations = Prisma.TaskCardGetPayload<{ include: typeof cardInclude }>;
@@ -258,6 +270,16 @@ function snapshotCard(card: CardWithRelations): CardSnapshot {
     watcherIds: card.watchers.map((w) => w.userId),
     archivedAt: iso(card.archivedAt),
     fieldValues: card.fieldValues.map((v) => ({ fieldId: v.fieldId, value: v.value })),
+    estimateMinutes: card.estimateMinutes,
+    timeEntries: card.timeEntries.map((e) => ({
+      id: e.id,
+      userId: e.userId,
+      startedAt: e.startedAt.toISOString(),
+      endedAt: iso(e.endedAt),
+      minutes: e.minutes,
+      note: e.note,
+      createdAt: e.createdAt.toISOString(),
+    })),
   };
 }
 
@@ -564,6 +586,7 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
       ...c.comments.map((m) => m.authorId),
       ...c.blocks.map((b) => b.createdById),
       ...(c.watcherIds ?? []),
+      ...(c.timeEntries ?? []).map((e) => e.userId),
     ]),
     (ids) => tx.user.findMany({ where: { id: { in: ids } }, select: { id: true } })
   );
@@ -597,6 +620,7 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
         coverColor: c.coverColor,
         deadline: c.deadline ? new Date(c.deadline) : null,
         archivedAt: c.archivedAt ? new Date(c.archivedAt) : null,
+        estimateMinutes: c.estimateMinutes ?? null,
         createdAt: new Date(c.createdAt),
         createdById: keepUser(c.createdById),
         assignees: { create: c.assigneeIds.filter((id) => users.has(id)).map((userId) => ({ userId })) },
@@ -604,6 +628,17 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
         watchers: { create: (c.watcherIds ?? []).filter((id) => users.has(id)).map((userId) => ({ userId })) },
         fieldValues: {
           create: (c.fieldValues ?? []).filter(keepValue).map((v) => ({ fieldId: v.fieldId, value: v.value })),
+        },
+        timeEntries: {
+          create: (c.timeEntries ?? []).map((e) => ({
+            id: e.id,
+            userId: keepUser(e.userId),
+            startedAt: new Date(e.startedAt),
+            endedAt: e.endedAt ? new Date(e.endedAt) : null,
+            minutes: e.minutes,
+            note: e.note,
+            createdAt: new Date(e.createdAt),
+          })),
         },
         subtasks: {
           create: c.subtasks.map((s) => ({

@@ -25,6 +25,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Board owners and admins only, with a write token, like board settings: members, observers and guests get `403`, and share links never reach the API. Every change is in the audit log with `via: "api"`.
   - `GET /boards/{boardId}/cards` filters by field values: `field[<id or name>]=<value>` for every type, `field[…][gte]` and `[lte]` for number and date fields.
   - Moving a field up or down in board settings is now in the audit log too (`customField.update` with `position`).
+- Time tracking, Phase 9 item 6 of the [roadmap](docs/ROADMAP.md), part 1 ([docs/TIME_TRACKING.md](docs/TIME_TRACKING.md)):
+  - The card panel has a **Time** section: an estimate, the time spent against it, a **Start timer** / **Stop timer** button, **Log time** (a duration such as `1h 30m`, `1:30` or `45m`, the day and an optional note) and the list of time entries.
+  - One running timer per person: starting the timer on a card stops the one running on another card and logs its time there. A stopped timer logs whole minutes, at least 1 and at most 24 hours.
+  - Board owners, members, admins and member guests set the estimate, log time and run the timer; observers and share links only read. Everyone deletes their own entries; board owners and admins delete any entry. Every change is in the card history and sends `card.updated` (`estimateMinutes` or `timeEntries` in `changes`).
+  - Cards with time logged or an estimate show a neutral pill in the tag row, `1h 30m / 4h`, amber once the estimate is passed; share links show the same pill, without names or notes. Card edges stay neutral ([DESIGN.md](docs/DESIGN.md) §4.1).
+  - REST API: `estimateMinutes` on cards (read, and write on create and `PATCH /cards/{cardId}`), `GET` and `POST /cards/{cardId}/time-entries`, `DELETE /time-entries/{entryId}` ([docs/API.md](docs/API.md#time-tracking)).
+  - The trash keeps a deleted card's estimate and time entries and restores them with the card.
+  - Database migration for SQLite and PostgreSQL: `TaskCard.estimateMinutes` and the `TaskTimeEntry` table.
+  - Not yet: totals in the list view and a board summary, and the estimate and time spent in the CSV and JSON exports (part 2).
 
 ## [1.6.0] - 2026-12-07
 

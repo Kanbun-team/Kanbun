@@ -18,6 +18,7 @@ import type { CardDTO, ColumnDTO, MemberOption, TagOption } from "@/components/b
 import { ActionError } from "@/lib/action-result";
 import { LIVE_CARD } from "@/lib/card-archive";
 import { toFieldDefs, type FieldDef } from "@/lib/custom-fields";
+import { boardCardTimes } from "@/server/time-tracking";
 import { prisma } from "@/lib/db-local";
 import { counterStore } from "@/lib/rate-limit-store";
 import {
@@ -237,6 +238,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
               coverColor: true,
               deadline: true,
               position: true,
+              estimateMinutes: true,
               assignees: { select: { user: { select: { id: true, displayName: true } } } },
               tags: { select: { tagId: true } },
               fieldValues: { where: { field: SHOWN_FIELD }, select: { fieldId: true, value: true } },
@@ -255,6 +257,11 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
     _count: { _all: true },
   });
   const subtasksDone = new Map(doneRows.map((r) => [r.cardId, r._count._all]));
+  // Time on the card face: totals only, never who logged it or their notes.
+  const times = await boardCardTimes(
+    boardId,
+    new Map(board.columns.flatMap((c) => c.cards.map((card) => [card.id, card.estimateMinutes] as const)))
+  );
   const tagById = new Map<string, TagOption>(board.tags.map((tg) => [tg.id, { id: tg.id, name: tg.name, color: tg.color }]));
   const people = new Map<string, MemberOption>();
 
@@ -287,6 +294,7 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
           blockedByCount: card._count.blockedBy,
           attachmentsCount: card._count.attachments,
           ...(card.fieldValues.length ? { fields: valuesOf(card.fieldValues) } : {}),
+          ...(times.has(card.id) ? { time: times.get(card.id) } : {}),
         }),
       ),
     })),

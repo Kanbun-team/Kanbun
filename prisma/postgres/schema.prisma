@@ -72,6 +72,7 @@ model User {
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
   calendarFeeds     CalendarFeed[]
   shareLinks        BoardShareLink[]
+  timeEntries       TaskTimeEntry[]
 }
 
 // A single sign-on (OIDC) identity linked to a user: provider is the Auth.js
@@ -192,6 +193,9 @@ model TaskCard {
   // exports and the API still see it, but every board view and count leaves
   // it out (filter on archivedAt: null). Not the trash: it never expires.
   archivedAt  DateTime?
+  // Time tracking (v1.7, docs/TIME_TRACKING.md): the estimate in minutes,
+  // null when none is set. Time spent is the sum of TaskTimeEntry.minutes.
+  estimateMinutes Int?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   createdById String?
@@ -207,6 +211,7 @@ model TaskCard {
   watchers   CardWatcher[]
   attachments CardAttachment[]
   fieldValues CardFieldValue[]
+  timeEntries TaskTimeEntry[]
 
   @@index([columnId, position])
   @@index([columnId, archivedAt])
@@ -875,4 +880,26 @@ model BoardMailboxMessage {
 
   @@unique([mailboxId, messageId])
   @@index([mailboxId, createdAt])
+}
+
+// Time spent on a card (v1.7, docs/TIME_TRACKING.md). A manual entry has
+// both ends set when it is made; a running timer has endedAt null until it
+// is stopped (one running timer per user, enforced in
+// src/server/time-tracking.ts). `minutes` is the duration, 0 while running.
+model TaskTimeEntry {
+  id        String    @id @default(cuid())
+  cardId    String
+  // Null when the user was deleted: the time still counts on the card.
+  userId    String?
+  startedAt DateTime
+  endedAt   DateTime?
+  minutes   Int       @default(0)
+  note      String?
+  createdAt DateTime  @default(now())
+
+  card TaskCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  user User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([cardId, startedAt])
+  @@index([userId, endedAt])
 }

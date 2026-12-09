@@ -1,5 +1,6 @@
 import { intlLocale, t, tn, type DictKey, type Locale } from "@/lib/i18n";
 import { priorityLabel } from "@/lib/labels";
+import { formatDuration } from "@/lib/time-tracking";
 
 // Card activity: the shapes stored in CardActivity.data and how each entry is
 // described in the card timeline. Client-safe (no Prisma); the server helper
@@ -40,6 +41,12 @@ export type ActivityData = {
    * YYYY-MM-DD), null when it was cleared. `kind` is the field type.
    */
   fieldChanged: { field: string; kind?: string; to: string | null };
+  /** The estimate in minutes was set, or cleared (null). v1.7. */
+  estimate: { to: number | null };
+  /** Time was logged, by hand or by stopping the timer (`timer`). v1.7. */
+  timeLogged: { minutes: number; timer?: boolean };
+  /** A time entry was deleted; `name` is the person who had logged it. v1.7. */
+  timeRemoved: { minutes: number; name: string };
 };
 
 export type ActivityType = keyof ActivityData;
@@ -74,6 +81,9 @@ const TEMPLATES: Record<ActivityType, DictKey> = {
   archived: "activityArchived",
   unarchived: "activityUnarchived",
   fieldChanged: "activityFieldSet",
+  estimate: "activityEstimateSet",
+  timeLogged: "activityTimeLogged",
+  timeRemoved: "activityTimeRemoved",
 };
 
 export function isActivityType(value: string): value is ActivityType {
@@ -183,6 +193,20 @@ export function describeActivity(
         if (!to) key = "activityFieldCleared";
         break;
       }
+      case "estimate": {
+        const to = Number(data.to);
+        if (data.to !== null && Number.isFinite(to)) values = { value: formatDuration(to, locale) };
+        else key = "activityEstimateCleared";
+        break;
+      }
+      case "timeLogged":
+        values = { value: formatDuration(Number(data.minutes) || 0, locale) };
+        if (data.timer === true) key = "activityTimeLoggedTimer";
+        break;
+      case "timeRemoved":
+        values = { value: formatDuration(Number(data.minutes) || 0, locale), name: str(data, "name") };
+        if (!values.name) key = "activityTimeRemovedUnknown";
+        break;
       default:
         break;
     }

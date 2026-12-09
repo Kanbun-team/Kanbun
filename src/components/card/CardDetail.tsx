@@ -33,6 +33,8 @@ import { FULL_LIMITS, toOfflineCard, type StoredCard } from "@/lib/offline-card"
 import CardOffline from "@/components/card/CardOffline";
 import CardCustomFields from "@/components/card/CardCustomFields";
 import { toFieldDefs } from "@/lib/custom-fields";
+import CardTimeTracking, { type TimeEntryView } from "@/components/card/CardTimeTracking";
+import { canDeleteTimeEntry, cardSpentMinutes, runningTimer } from "@/server/time-tracking";
 
 // The card view, shared by the full page (/tasks/[id]/cards/[cardId]) and the
 // side panel that opens over the board. In the panel the layout is a single
@@ -126,7 +128,7 @@ export default async function CardDetail({
   // the server refuses the writes anyway, see src/server/board-access.ts).
   const readOnly = !access.canEdit;
 
-  const [recentActivity, mentionedUsers] = await Promise.all([
+  const [recentActivity, mentionedUsers, timeRows, spentMinutes, myTimer] = await Promise.all([
     // The newest 300 entries; the timeline shows them oldest first.
     prisma.cardActivity.findMany({
       where: { cardId: card.id },
@@ -139,7 +141,35 @@ export default async function CardDetail({
       where: { username: { in: [...new Set(card.comments.flatMap((c) => parseMentions(c.body)))] } },
       select: { username: true },
     }),
+    // Time tracking: the newest 100 entries, the total and your timer.
+    prisma.taskTimeEntry.findMany({
+      where: { cardId: card.id },
+      orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }],
+      take: 100,
+      include: { user: { select: { username: true, displayName: true } } },
+    }),
+    cardSpentMinutes(card.id),
+    runningTimer(me.id),
   ]);
+  const timeEntries: TimeEntryView[] = timeRows.map((e) => ({
+    id: e.id,
+    minutes: e.minutes,
+    startedAt: e.startedAt.toISOString(),
+    endedAt: e.endedAt ? e.endedAt.toISOString() : null,
+    note: e.note,
+    userName: e.user ? (e.user.displayName ?? e.user.username) : null,
+    canDelete: canDeleteTimeEntry(access, e),
+  }));
+  const timeProps = {
+    cardId: card.id,
+    estimate: card.estimateMinutes,
+    spent: spentMinutes,
+    entries: timeEntries,
+    myTimer: myTimer
+      ? { cardId: myTimer.cardId, boardId: myTimer.boardId, cardTitle: myTimer.cardTitle, startedAt: myTimer.startedAt.toISOString() }
+      : null,
+    locale,
+  };
 
   const activity = recentActivity.toReversed().map((a) => ({
     id: a.id,
@@ -286,6 +316,7 @@ export default async function CardDetail({
               }}
             />
             <CardCustomFields cardId={card.id} fields={customFields} values={fieldValues} readOnly locale={locale} />
+            <CardTimeTracking {...timeProps} readOnly />
             <section>
               <Comments
                 cardId={card.id}
@@ -367,6 +398,7 @@ export default async function CardDetail({
 
           <aside className={panel ? "space-y-4 order-1" : "space-y-4"}>
             <CardCustomFields cardId={card.id} fields={customFields} values={fieldValues} readOnly={false} locale={locale} />
+            <CardTimeTracking {...timeProps} readOnly={false} />
             <div className="bg-surface border border-line rounded-panel divide-y divide-line">
               <div className="p-4 space-y-2">
                 <h3 className="text-sm font-medium text-ink-muted">{t("cardPriority", locale)}</h3>

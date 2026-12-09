@@ -20,6 +20,7 @@ import BoardShareLink from "@/components/board/BoardShareLink";
 import { getShareLinkInfo } from "@/server/share-links";
 import { isShareExpired } from "@/lib/share-links";
 import { toFieldDefs } from "@/lib/custom-fields";
+import { boardCardTimes } from "@/server/time-tracking";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,7 @@ export default async function BoardPage({
               coverColor: true,
               deadline: true,
               position: true,
+              estimateMinutes: true,
               assignees: {
                 select: { user: { select: { id: true, displayName: true, username: true, avatarUrl: true } } },
               },
@@ -124,6 +126,11 @@ export default async function BoardPage({
   });
   const subtasksDone = new Map(doneRows.map((r) => [r.cardId, r._count._all]));
   const stale = await stalePromise;
+  // Time spent per card, one grouped query (the card face pill).
+  const times = await boardCardTimes(
+    id,
+    new Map(board.columns.flatMap((c) => c.cards.map((card) => [card.id, card.estimateMinutes] as const)))
+  );
   const calendarFeed = await getFeedInfo(access.userId, id);
   const shareLink = canManage ? await getShareLinkInfo(id) : null;
   const archivedCount = await prisma.taskCard.count({ where: { column: { boardId: id }, archivedAt: { not: null } } });
@@ -161,6 +168,7 @@ export default async function BoardPage({
       blockedByCount: card._count.blockedBy,
       attachmentsCount: card._count.attachments,
       ...(stale.has(card.id) ? { staleDays: stale.get(card.id) } : {}),
+      ...(times.has(card.id) ? { time: times.get(card.id) } : {}),
       ...(card.fieldValues.length ? { fields: Object.fromEntries(card.fieldValues.map((v) => [v.fieldId, v.value])) } : {}),
     })),
   }));

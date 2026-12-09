@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Flag, Hourglass, Lock, ListChecks, MessageSquare, Paperclip } from "lucide-react";
+import { Clock, Flag, Hourglass, Lock, ListChecks, MessageSquare, Paperclip, Timer } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import TagChip from "@/components/ui/TagChip";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { formatDate, t, tn, type Locale } from "@/lib/i18n";
 import { priorityBadgeClass, priorityLabel } from "@/lib/labels";
 import { relativeDeadline } from "@/lib/deadline";
 import { cardFacePills, type FieldDef } from "@/lib/custom-fields";
+import { timePill } from "@/lib/time-tracking";
 import type { CardDTO } from "./types";
 
 const NO_FIELDS: FieldDef[] = [];
@@ -22,7 +23,9 @@ const fieldPillClass =
 // shows only for High and Critical (a pill beside the tags), the cover color
 // is a small swatch pill, and deadlines are relative and turn amber when due
 // within a day and vermilion when late. Custom fields marked "Show on card"
-// are neutral pills after the tags (at most 3, then "+N").
+// are neutral pills after the tags (at most 3, then "+N"). Time spent against
+// the estimate is one more neutral pill, after the fields; its text turns
+// amber once the estimate is passed.
 export default function CardFace({
   card,
   locale,
@@ -39,11 +42,12 @@ export default function CardFace({
   const stale = card.staleDays !== undefined ? tn("cardStaleA11y", card.staleDays, locale) : null;
   const pills = cardFacePills(fields, card.fields, locale);
   const hasPills = pills.shown.length > 0;
+  const time = timePill(card.time, locale);
 
   return (
     <>
       <span className="block text-base font-medium leading-snug line-clamp-3 break-words pr-6">{card.title}</span>
-      {(priority || card.coverColor || card.tags.length > 0 || hasPills) && (
+      {(priority || card.coverColor || card.tags.length > 0 || hasPills || time) && (
         <span className="flex flex-wrap items-center gap-1 mt-2">
           {card.coverColor && (
             // Decoration the owner picked, like the old top band: no meaning to
@@ -86,6 +90,14 @@ export default function CardFace({
             >
               <span aria-hidden>+{pills.hidden.length}</span>
               <span className="sr-only">{tn("cardMoreFieldsA11y", pills.hidden.length, locale)}</span>
+            </span>
+          )}
+          {time && (
+            <span data-time-pill title={t("timePillTitle", locale)} className={cn(fieldPillClass, "tabular-nums")}>
+              <Timer size={12} aria-hidden className="shrink-0 text-ink-muted" />
+              <span className="sr-only">{t("timePillTitle", locale)}: </span>
+              <span className={cn("font-medium", time.over && "text-warning")}>{time.text}</span>
+              {time.over && <span className="sr-only">, {t("timeOverEstimate", locale)}</span>}
             </span>
           )}
         </span>
