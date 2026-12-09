@@ -100,6 +100,9 @@ const FIELD_OF_ACTIVITY: Record<string, string> = {
   tagAdded: "tags",
   tagRemoved: "tags",
   fieldChanged: "customFields",
+  estimate: "estimateMinutes",
+  timeLogged: "timeEntries",
+  timeRemoved: "timeEntries",
 };
 
 /** The card fields a list of card history entries changed, for `card.updated`. */

@@ -53,6 +53,8 @@ export function cardJson(c: CardRow) {
      * value are left out.
      */
     customFields: customFieldsJson(c.fieldValues),
+    /** The estimate in minutes, null when none is set (docs/TIME_TRACKING.md). */
+    estimateMinutes: c.estimateMinutes,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
@@ -219,5 +221,28 @@ export function attachmentJson(a: AttachmentRow, thumbnail: boolean) {
     createdAt: a.createdAt.toISOString(),
     downloadUrl: content,
     thumbnailUrl: thumbnail ? `${content}?thumb=1` : null,
+  };
+}
+
+export const timeEntryInclude = {
+  user: { select: userRefSelect },
+  card: { select: { column: { select: { boardId: true } } } },
+} satisfies Prisma.TaskTimeEntryInclude;
+
+export type TimeEntryRow = Prisma.TaskTimeEntryGetPayload<{ include: typeof timeEntryInclude }>;
+
+/** A time entry (docs/TIME_TRACKING.md). A running timer has endedAt null and minutes 0. */
+export function timeEntryJson(e: TimeEntryRow) {
+  return {
+    id: e.id,
+    cardId: e.cardId,
+    boardId: e.card.column.boardId,
+    user: userRef(e.user),
+    startedAt: e.startedAt.toISOString(),
+    endedAt: e.endedAt ? e.endedAt.toISOString() : null,
+    running: e.endedAt === null,
+    minutes: e.minutes,
+    note: e.note,
+    createdAt: e.createdAt.toISOString(),
   };
 }

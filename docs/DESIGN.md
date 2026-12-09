@@ -143,6 +143,7 @@ The card is the one place where the design spends its boldness. Everything else 
 - **Assignees** are an avatar stack with a 2px ring in the surface color so overlapping avatars stay distinct; more than three collapses to "+2".
 - **Cover color** is a small swatch pill (24 x 8px, fully rounded) at the start of the tag row, with a faint inset ring so light colors still show on the card in both themes. It is decoration the card's owner picked, not a status, so it has no text and is hidden from screen readers.
 - **Custom fields** a board owner marked "Show on card" are neutral pills after the tags: the field name muted, then the value. At most three, then a "+N" pill; long values are clipped with the whole value in the tooltip. They never get a color of their own and never color the card's edges ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md#on-the-card-face)).
+- **Time** is one more neutral pill at the end of the tag row, with a timer icon: time spent against the estimate (`1h 30m / 4h`), or only the time spent. Its value turns amber once the estimate is passed, and the pill says so for screen readers. Cards without time or an estimate show nothing ([TIME_TRACKING.md](TIME_TRACKING.md#on-the-card-face)).
 
 ## 5. Components
 

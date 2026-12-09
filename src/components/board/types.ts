@@ -36,6 +36,11 @@ export interface CardDTO {
    */
   fields?: Record<string, string>;
   /**
+   * Time spent (finished entries) and the estimate, in minutes
+   * (docs/TIME_TRACKING.md). Absent when the card has neither.
+   */
+  time?: import("@/lib/time-tracking").CardTime;
+  /**
    * Whole days in the current column, only when that is longer than usual
    * for the column (board insights, src/lib/flow.ts). Absent otherwise.
    */

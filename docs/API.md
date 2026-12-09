@@ -34,6 +34,8 @@ The API never reads the session cookie, so it is not exposed to cross-site reque
 | GET, POST | `/cards/{cardId}/comments` | List comments (oldest first, paginated), add one |
 | GET, POST | `/cards/{cardId}/checklist` | List checklist items in order, add one |
 | PATCH, DELETE | `/checklist/{itemId}` | Tick or untick, rename, assign, set the due date, move (`position`); delete |
+| GET, POST | `/cards/{cardId}/time-entries` | Time entries of a card with the totals, log time |
+| DELETE | `/time-entries/{entryId}` | Delete a time entry (your own; owners and admins any) |
 | GET, POST | `/cards/{cardId}/attachments` | List a card's files, upload one (`multipart/form-data`) |
 | GET, DELETE | `/attachments/{attachmentId}` | An attachment's details; delete it |
 | GET | `/attachments/{attachmentId}/content` | Download the file (`?thumb=1` for the image thumbnail) |
@@ -82,6 +84,17 @@ Changes made through the API behave like the same change in the browser: card hi
 - `DELETE /checklist/{itemId}` deletes the item (`204`, not kept in the trash).
 
 Assignees must be active members of the board (`422` otherwise) and are notified, unless they assign themselves. Ticking an item is recorded in the card history. Every change shows up live on open boards and sends `card.updated` with `checklist` in `changes`.
+
+### Time tracking
+
+Cards have `estimateMinutes`: the estimate in minutes, null when none is set. Set it with `POST /boards/{boardId}/cards` or `PATCH /cards/{cardId}` (`1` to `600000`, or `null` to clear); the change is in the card history and `card.updated` lists `estimateMinutes` in `changes`.
+
+`GET /cards/{cardId}/time-entries` returns `{ "data": [ ... ], "spentMinutes": 90, "estimateMinutes": 240 }`, entries newest first. Each entry has `id`, `cardId`, `boardId`, `user` (null when the account was deleted), `startedAt`, `endedAt`, `running`, `minutes` and `note`. A timer started in the card panel is listed with `running: true`, `endedAt: null` and `minutes: 0`, and counts in `spentMinutes` once it is stopped.
+
+- `POST /cards/{cardId}/time-entries` logs time for the token's user: `minutes` (1 to 1440), and optionally `startedAt` (an ISO date-time with a time zone offset, `minutes` before now when left out; the entry may not end in the future) and `note` (up to 200 characters).
+- `DELETE /time-entries/{entryId}` deletes an entry (`204`, not kept in the trash). Your own entries, or any entry as a board owner or admin; everyone else gets `403`.
+
+Anyone who can open the card reads its time; logging time needs edit rights on the board (observers get `403`). Both are in the card history and send `card.updated` with `timeEntries` in `changes`. The timer itself is only in the card panel. See [TIME_TRACKING.md](TIME_TRACKING.md).
 
 ### Attachments
 
@@ -311,7 +324,7 @@ List endpoints that can grow return a page:
 curl -H "Authorization: Bearer $TOKEN" "$KANBUN/api/v1/boards/BOARD_ID/cards?limit=100&cursor=bzo1MA"
 ```
 
-Columns, tags, custom fields, checklist items, attachments and automation rules are returned in one piece as `{ "data": [ ... ] }`. `GET /search` is paginated.
+Columns, tags, custom fields, checklist items, time entries, attachments and automation rules are returned in one piece as `{ "data": [ ... ] }`. `GET /search` is paginated.
 
 ## Errors
 
@@ -328,7 +341,7 @@ Every error has the same shape and a matching HTTP status:
 | 401 | `unauthorized` | Missing, malformed, unknown, expired or revoked token, or a deactivated user |
 | 403 | `forbidden` | No access to the board, an owner-only action, or a write by a board observer |
 | 403 | `insufficient_scope` | A read-only token tried to change something |
-| 404 | `not_found` | No such board, column, card, checklist item, attachment, custom field, rule or endpoint |
+| 404 | `not_found` | No such board, column, card, checklist item, time entry, attachment, custom field, rule or endpoint |
 | 409 | `card_archived` | Moving an archived card without restoring it |
 | 409 | `idempotency_key_conflict` | Another user already used this `Idempotency-Key` on this card |
 | 409 | `tag_exists` | The board already has a tag with this name; `details.tagId` is its id |
@@ -368,7 +381,7 @@ Events:
 | Event | When |
 | --- | --- |
 | `card.created` | A card is created (in the board, from a template, from a checklist item, by a schedule or through the API) |
-| `card.updated` | Title, description, priority, deadline, assignees, tags, custom field values or the position within its column change, a checklist item is added, changed, ticked, moved or deleted (also when an automation rule marks the checklist done), or a file is attached or removed; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `customFields`, `position`, `checklist`, `attachments`) |
+| `card.updated` | Title, description, priority, deadline, assignees, tags, custom field values, the estimate, time entries or the position within its column change, a checklist item is added, changed, ticked, moved or deleted (also when an automation rule marks the checklist done), or a file is attached or removed; `changes` lists which (`title`, `description`, `priority`, `deadline`, `assignees`, `tags`, `customFields`, `estimateMinutes`, `timeEntries`, `position`, `checklist`, `attachments`) |
 | `card.moved` | A card is moved to another column; `from` and `to` name the columns. Reordering within a column is a `card.updated` with `position` in `changes` |
 | `card.deleted` | A card is moved to the trash, on its own or with its column. When its column was deleted, the payload has `reason: "column.deleted"` and `column` (`columnId`, `columnName`); one event is sent per card |
 | `card.archived` | A card is archived, by someone (`actor`) or by the board's auto-archive (`actor` null, `reason: "autoArchive"` and `days`) |

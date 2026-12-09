@@ -3,7 +3,7 @@
   "info": {
     "title": "Kanbun REST API",
     "version": "1.0.0",
-    "description": "Read and change boards, columns, cards, comments, checklists, attachments, tags, custom fields and automation rules, and search cards, with a personal access token. A token has its user's permissions: board observers can read and comment but get 403 for every other write, and guests only see the boards they are on (docs/ROLES.md). See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
+    "description": "Read and change boards, columns, cards, comments, checklists, time entries, attachments, tags, custom fields and automation rules, and search cards, with a personal access token. A token has its user's permissions: board observers can read and comment but get 403 for every other write, and guests only see the boards they are on (docs/ROLES.md). See docs/API.md for authentication, pagination, errors, rate limits and webhooks.",
     "license": { "name": "AGPL-3.0-only", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/api/v1" }],
@@ -15,6 +15,7 @@
     { "name": "Cards" },
     { "name": "Comments" },
     { "name": "Checklists" },
+    { "name": "Time tracking" },
     { "name": "Attachments" },
     { "name": "Tags" },
     { "name": "Custom fields" },
@@ -613,6 +614,75 @@
         }
       }
     },
+    "/cards/{cardId}/time-entries": {
+      "parameters": [{ "$ref": "#/components/parameters/CardId" }],
+      "get": {
+        "tags": ["Time tracking"],
+        "operationId": "listTimeEntries",
+        "summary": "Time entries of a card, newest first, with the totals",
+        "description": "Anyone who can open the card, observers included. A running timer is listed with `running: true`, `endedAt: null` and `minutes: 0`; it is not in `spentMinutes` until it is stopped. See docs/TIME_TRACKING.md.",
+        "responses": {
+          "200": {
+            "description": "All entries and the card's totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "spentMinutes", "estimateMinutes"],
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/TimeEntry" } },
+                    "spentMinutes": { "type": "integer", "minimum": 0, "description": "Sum of the finished entries." },
+                    "estimateMinutes": { "type": ["integer", "null"], "description": "The card's estimate; null when none is set." }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "tags": ["Time tracking"],
+        "operationId": "createTimeEntry",
+        "summary": "Log time on a card",
+        "description": "Needs the write scope. Logs time for the token's user; observers get 403. The entry may not end in the future. Recorded in the card history and sends `card.updated` with `timeEntries` in `changes`. The timer is only in the card panel.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TimeEntryCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The new entry.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TimeEntry" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/time-entries/{entryId}": {
+      "parameters": [{ "$ref": "#/components/parameters/EntryId" }],
+      "delete": {
+        "tags": ["Time tracking"],
+        "operationId": "deleteTimeEntry",
+        "summary": "Delete a time entry",
+        "description": "Needs the write scope. Your own entries, or any entry as a board owner or admin; everyone else gets 403. Deleting a running timer stops it without logging time. Not kept in the trash. Sends `card.updated` with `timeEntries` in `changes`.",
+        "responses": {
+          "204": { "description": "Deleted. No body." },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/cards/{cardId}/attachments": {
       "parameters": [{ "$ref": "#/components/parameters/CardId" }],
       "get": {
@@ -908,6 +978,13 @@
       "BoardId": { "name": "boardId", "in": "path", "required": true, "schema": { "type": "string" } },
       "ColumnId": { "name": "columnId", "in": "path", "required": true, "schema": { "type": "string" } },
       "CardId": { "name": "cardId", "in": "path", "required": true, "schema": { "type": "string" } },
+      "EntryId": {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "description": "A time entry id.",
+        "schema": { "type": "string" }
+      },
       "ItemId": {
         "name": "itemId",
         "in": "path",
@@ -1165,6 +1242,7 @@
           "archived",
           "archivedAt",
           "customFields",
+          "estimateMinutes",
           "createdAt",
           "updatedAt"
         ],
@@ -1191,6 +1269,10 @@
           "archived": { "type": "boolean", "description": "Archived cards are off the board but keep their column and position." },
           "archivedAt": { "type": ["string", "null"], "format": "date-time", "description": "When the card was archived; null on the board." },
           "customFields": { "$ref": "#/components/schemas/CustomFieldValues" },
+          "estimateMinutes": {
+            "type": ["integer", "null"],
+            "description": "The estimate in minutes; null when none is set. Time spent is on GET /cards/{cardId}/time-entries."
+          },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
@@ -1207,6 +1289,7 @@
           "position": { "type": "integer", "minimum": 0, "description": "Defaults to the end of the column." },
           "assigneeIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50, "description": "Active members of the board." },
           "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
+          "estimateMinutes": { "type": ["integer", "null"], "minimum": 1, "maximum": 600000, "description": "Minutes (at most 10,000 hours); null clears it." },
           "customFields": { "$ref": "#/components/schemas/CustomFieldInput" }
         }
       },
@@ -1222,6 +1305,7 @@
           "assigneeIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
           "tagIds": { "type": "array", "items": { "type": "string" }, "maxItems": 50 },
           "archived": { "type": "boolean", "description": "true archives the card, false restores it to its column." },
+          "estimateMinutes": { "type": ["integer", "null"], "minimum": 1, "maximum": 600000, "description": "Minutes (at most 10,000 hours); null clears it." },
           "customFields": { "$ref": "#/components/schemas/CustomFieldInput" }
         }
       },
@@ -1371,6 +1455,38 @@
             "examples": ["2026-12-31"]
           },
           "position": { "type": "integer", "minimum": 0, "description": "0-based place in the checklist (clamped to the end)." }
+        }
+      },
+      "TimeEntry": {
+        "type": "object",
+        "required": ["id", "cardId", "boardId", "user", "startedAt", "endedAt", "running", "minutes", "note", "createdAt"],
+        "properties": {
+          "id": { "type": "string" },
+          "cardId": { "type": "string" },
+          "boardId": { "type": "string" },
+          "user": {
+            "oneOf": [{ "$ref": "#/components/schemas/UserRef" }, { "type": "null" }],
+            "description": "Who logged the time; null when the account was deleted."
+          },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "endedAt": { "type": ["string", "null"], "format": "date-time", "description": "Null while the timer runs." },
+          "running": { "type": "boolean" },
+          "minutes": { "type": "integer", "minimum": 0, "description": "The duration; 0 while the timer runs." },
+          "note": { "type": ["string", "null"] },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TimeEntryCreate": {
+        "type": "object",
+        "required": ["minutes"],
+        "properties": {
+          "minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "description": "At most 24 hours per entry." },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the work started, with a time zone offset. Defaults to `minutes` before now."
+          },
+          "note": { "type": ["string", "null"], "maxLength": 200 }
         }
       },
       "Attachment": {
