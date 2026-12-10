@@ -67,6 +67,7 @@ model User {
   webhooks          Webhook[]            @relation("WebhookCreator")
   chatWebhooks      ChatWebhook[]        @relation("ChatWebhookCreator")
   mailboxes         BoardMailbox[]       @relation("BoardMailboxCreator")
+  inboundAddresses  BoardInboundAddress[] @relation("BoardInboundAddressCreator")
   identities        UserIdentity[]
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
@@ -135,6 +136,7 @@ model Board {
   webhooks Webhook[]
   chatWebhooks ChatWebhook[]
   mailbox BoardMailbox?
+  inboundAddress BoardInboundAddress?
   automationRules AutomationRule[]
   calendarFeeds CalendarFeed[]
   shareLink BoardShareLink?
@@ -175,6 +177,7 @@ model BoardColumn {
   cards       TaskCard[]
   recurrences CardRecurrence[]
   mailboxes   BoardMailbox[]
+  inboundAddresses BoardInboundAddress[]
 
   @@index([boardId, position])
 }
@@ -880,6 +883,44 @@ model BoardMailboxMessage {
 
   @@unique([mailboxId, messageId])
   @@index([mailboxId, createdAt])
+}
+
+// The board's inbound email address (v1.7, docs/EMAIL_TO_CARD.md): mail a
+// mail service delivers to `<token>@INBOUND_EMAIL_DOMAIN` becomes a card.
+// The token is stored as it is, because owners and admins can read the
+// address again; it only lets someone add cards, and can be replaced.
+model BoardInboundAddress {
+  id             String    @id @default(cuid())
+  boardId        String    @unique
+  token          String    @unique
+  // Null when the column was deleted: cards go to the board's first column.
+  columnId       String?
+  enabled        Boolean   @default(true)
+  createdById    String?
+  lastReceivedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  board     Board                 @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  column    BoardColumn?          @relation(fields: [columnId], references: [id], onDelete: SetNull)
+  createdBy User?                 @relation("BoardInboundAddressCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  messages  BoardInboundMessage[]
+}
+
+// Messages an address has turned into cards, keyed by Message-ID, so a mail
+// service that delivers the same message again does not make a second card.
+// `cardId` is not a relation: deleting the card keeps the record.
+model BoardInboundMessage {
+  id        String   @id @default(cuid())
+  addressId String
+  messageId String
+  cardId    String?
+  createdAt DateTime @default(now())
+
+  address BoardInboundAddress @relation(fields: [addressId], references: [id], onDelete: Cascade)
+
+  @@unique([addressId, messageId])
+  @@index([addressId, createdAt])
 }
 
 // Time spent on a card (v1.7, docs/TIME_TRACKING.md). A manual entry has

@@ -53,8 +53,11 @@ export function proxy(req: NextRequest) {
 // worker script, which the browser re-checks even when signed out.
 // api/calendar serves iCal feeds to calendar apps, which have no session: the
 // token in the path is the credential (src/server/calendar-feeds.ts).
+// api/inbound receives mail from mail services, which authenticate with the
+// instance's inbound secret (src/server/inbound-http.ts); the proxy must not
+// buffer those uploads either.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/).*)",
   ],
 };

@@ -41,8 +41,14 @@ export default defineConfig({
       url: `http://localhost:${PORT}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      // Webhook tests post to a receiver on localhost.
-      env: { PORT: String(PORT), WEBHOOK_ALLOW_PRIVATE: "1" },
+      // Webhook tests post to a receiver on localhost; the inbound email
+      // test posts to the endpoint as a mail server would.
+      env: {
+        PORT: String(PORT),
+        WEBHOOK_ALLOW_PRIVATE: "1",
+        INBOUND_EMAIL_DOMAIN: "in.example.com",
+        INBOUND_EMAIL_SECRET: "e2e-only-inbound-secret-not-for-production",
+      },
     },
     {
       command: "sh scripts/e2e-serve.sh",

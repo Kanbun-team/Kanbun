@@ -190,7 +190,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* [#35](https://github.com/Kanbun-team/Kanbun/pull/35) exports fields to CSV and reads and writes values through the API, but cannot import them or set up a board's fields from a script.
    - *Size:* M, may be split into 2 PRs.
 
-3. [ ] **Inbound email address per board.** Send mail to a board without an IMAP mailbox of your own: an address per board, received by Kanbun itself or through a Postmark, Mailgun or Amazon SES inbound webhook. A message becomes the same card as with IMAP (subject, body, attachments). Out of scope: replies by email and a helpdesk.
+3. [x] **Inbound email address per board.** Send mail to a board without an IMAP mailbox of your own: an address per board, received by Kanbun itself or through a Postmark, Mailgun or Amazon SES inbound webhook. A message becomes the same card as with IMAP (subject, body, attachments). Out of scope: replies by email and a helpdesk.
    - *Why now:* named as the follow-up in [#37](https://github.com/Kanbun-team/Kanbun/pull/37); many self-hosted instances cannot give each board an IMAP mailbox.
    - *Size:* M.
 
