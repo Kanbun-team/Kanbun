@@ -196,6 +196,18 @@ interface MailboxRow {
   username: string;
 }
 
+/** Where a message's card goes, and how the message is remembered. */
+export interface MailTarget {
+  boardId: string;
+  column: { id: string; name: string };
+  /**
+   * Records the message, first thing in the card's transaction: a unique
+   * violation here means it already is a card. Returns a function that links
+   * the record to the new card.
+   */
+  claim(tx: Prisma.TransactionClient): Promise<(cardId: string) => Promise<unknown>>;
+}
+
 interface ParsedAttachment {
   filename?: string;
   contentType: string;
@@ -205,18 +217,31 @@ interface ParsedAttachment {
 
 export interface ParsedMessage {
   messageId?: string;
+  /** Addresses in the recipient headers; used by inbound addresses only. */
+  recipients?: string[];
   subject?: string;
   from?: { value: { name?: string; address?: string }[] };
   text?: string;
   attachments: ParsedAttachment[];
 }
 
-async function parse(source: Buffer): Promise<ParsedMessage> {
+/** Email addresses in parsed header values, which are address objects, text or lists of either. */
+function addressesIn(value: unknown): string[] {
+  if (!value) return [];
+  if (typeof value === "string") return value.split(",").map((v) => v.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.flatMap(addressesIn);
+  const v = value as { value?: unknown; address?: unknown; group?: unknown };
+  if (typeof v.address === "string" && v.address) return [v.address];
+  return [...addressesIn(v.value), ...addressesIn(v.group)];
+}
+
+export async function parseMessage(source: Buffer): Promise<ParsedMessage> {
   const { simpleParser } = await import("mailparser");
   // Links are left as text: the card renderer makes http(s) links itself.
   const parsed = await simpleParser(source, { skipTextLinks: true, skipTextToHtml: true, skipImageLinks: true });
   return {
     messageId: parsed.messageId,
+    recipients: addressesIn(["to", "cc", "bcc", "delivered-to", "x-original-to", "envelope-to"].map((h) => parsed.headers.get(h))),
     subject: parsed.subject,
     from: parsed.from ? { value: parsed.from.value } : undefined,
     text: parsed.text,
@@ -237,18 +262,17 @@ export type MessageOutcome =
   | { kind: "skipped"; reason: string };
 
 /**
- * Creates the card for one parsed message, unless the mailbox already has a
- * record for `key`. The record, the card, its history entry ("created from
+ * Creates the card for one parsed message, unless the target already has a
+ * record of it. The record, the card, its history entry ("created from
  * an email") and the column's automation rules are one transaction.
  * Attachments within the size limit are stored afterwards.
  */
 export async function createCardFromMail(
   db: Db,
-  mailbox: MailboxRow,
-  column: { id: string; name: string },
-  key: string,
+  target: MailTarget,
   mail: ParsedMessage
 ): Promise<{ outcome: MessageOutcome; runs: RuleRun[]; title?: string }> {
+  const { boardId, column } = target;
   const maxBytes = maxAttachmentBytes();
   const files = mail.attachments.filter((a) => a.content.length > 0);
   const keep: ParsedAttachment[] = [];
@@ -269,7 +293,7 @@ export async function createCardFromMail(
   try {
     created = await db.$transaction(async (tx) => {
       // The record comes first: a second worker with the same message stops here.
-      const record = await tx.boardMailboxMessage.create({ data: { mailboxId: mailbox.id, messageId: key }, select: { id: true } });
+      const link = await target.claim(tx);
       const last = await tx.taskCard.findFirst({
         where: { columnId: column.id },
         orderBy: { position: "desc" },
@@ -285,14 +309,14 @@ export async function createCardFromMail(
         },
         select: { id: true, title: true },
       });
-      await tx.boardMailboxMessage.update({ where: { id: record.id }, data: { cardId: row.id } });
+      await link(row.id);
       await tx.taskCardMoveEvent.create({
-        data: { cardId: row.id, cardTitle: row.title, boardId: mailbox.boardId, toColumnName: column.name, userId: null },
+        data: { cardId: row.id, cardTitle: row.title, boardId, toColumnName: column.name, userId: null },
       });
       await logActivity(
         {
           cardId: row.id,
-          boardId: mailbox.boardId,
+          boardId,
           actorId: null,
           type: "createdByEmail",
           data: { column: column.name, columnId: column.id, ...(card.sender ? { from: card.sender } : {}) },
@@ -301,7 +325,7 @@ export async function createCardFromMail(
       );
       const runs = await runEnterColumnRules(tx as Prisma.TransactionClient, {
         cardId: row.id,
-        boardId: mailbox.boardId,
+        boardId,
         columnId: column.id,
         actorId: null,
       });
@@ -318,7 +342,7 @@ export async function createCardFromMail(
     for (const a of keep) {
       const r = await writeCardAttachment({
         cardId: created.id,
-        boardId: mailbox.boardId,
+        boardId,
         uploaderId: null,
         fileName: a.filename || "attachment",
         declaredType: a.contentType,
@@ -329,6 +353,17 @@ export async function createCardFromMail(
     }
   }
   return { outcome: { kind: "created", cardId: created.id, attachments: stored }, runs: created.runs, title: created.title };
+}
+
+function mailboxTarget(mailbox: MailboxRow, column: { id: string; name: string }, key: string): MailTarget {
+  return {
+    boardId: mailbox.boardId,
+    column,
+    async claim(tx) {
+      const record = await tx.boardMailboxMessage.create({ data: { mailboxId: mailbox.id, messageId: key }, select: { id: true } });
+      return (cardId) => tx.boardMailboxMessage.update({ where: { id: record.id }, data: { cardId } });
+    },
+  };
 }
 
 /** Records a message that was not turned into a card, so it is not tried again. */
@@ -495,7 +530,7 @@ export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: 
       const source = await session.source(msg.uid);
       let mail: ParsedMessage;
       try {
-        mail = await parse(source);
+        mail = await parseMessage(source);
       } catch (err) {
         const error = `A message could not be read: ${errorText(err)}`;
         messageProblem = error;
@@ -506,7 +541,7 @@ export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: 
         continue;
       }
       const key = messageKey(mail.messageId ?? msg.messageId, source);
-      const made = await createCardFromMail(db, m, column, key, mail);
+      const made = await createCardFromMail(db, mailboxTarget(m, column, key), mail);
       runs.push(...made.runs);
       if (made.outcome.kind === "created") {
         result.created++;
@@ -532,12 +567,12 @@ export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: 
       .catch(() => null);
     result.error = messageProblem;
   }
-  if (newCards.length) await announce(db, m.boardId, newCards, runs);
+  if (newCards.length) await announceMailCards(db, m.boardId, newCards, runs);
   return result;
 }
 
 /** Live updates, webhooks, chat and watcher notifications for new cards, as for cards made in the app. */
-async function announce(db: Db, boardId: string, cards: { id: string; title: string; sender: string }[], runs: RuleRun[]) {
+export async function announceMailCards(db: Db, boardId: string, cards: { id: string; title: string; sender: string }[], runs: RuleRun[]) {
   const [{ emitBoardEvent }, { notifyNewCards }] = await Promise.all([import("@/server/webhooks"), import("@/server/watchers")]);
   for (const c of cards) emitBoardEvent(boardId, "card.created", { cardId: c.id, actorId: null }, db);
   for (const c of cards) {
@@ -568,6 +603,7 @@ export async function runEmailToCard(opts: { db?: Db; connect?: MailConnector; n
   }
   const cutoff = new Date(now.getTime() - MESSAGE_RECORD_DAYS * 24 * 60 * 60 * 1000);
   await db.boardMailboxMessage.deleteMany({ where: { createdAt: { lt: cutoff } } });
+  await db.boardInboundMessage.deleteMany({ where: { createdAt: { lt: cutoff } } });
 }
 
 /**

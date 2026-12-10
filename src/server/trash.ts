@@ -173,6 +173,15 @@ interface BoardSnapshot {
     createdById: string | null;
     createdAt: string;
   } | null;
+  /** Added in v1.7. The record of messages already taken is not kept. */
+  inboundAddress?: {
+    id: string;
+    token: string;
+    columnId: string | null;
+    enabled: boolean;
+    createdById: string | null;
+    createdAt: string;
+  } | null;
   /** Added in v1.6. The cards' values are in their own snapshots. */
   customFields?: {
     id: string;
@@ -429,6 +438,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
         webhooks: true,
         chatWebhooks: true,
         mailbox: true,
+        inboundAddress: true,
         automationRules: true,
         customFields: true,
         columns: {
@@ -524,6 +534,16 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
             columnId: board.mailbox.columnId,
             createdById: board.mailbox.createdById,
             createdAt: board.mailbox.createdAt.toISOString(),
+          }
+        : null,
+      inboundAddress: board.inboundAddress
+        ? {
+            id: board.inboundAddress.id,
+            token: board.inboundAddress.token,
+            columnId: board.inboundAddress.columnId,
+            enabled: board.inboundAddress.enabled,
+            createdById: board.inboundAddress.createdById,
+            createdAt: board.inboundAddress.createdAt.toISOString(),
           }
         : null,
       customFields: board.customFields.map((f) => ({
@@ -807,6 +827,24 @@ async function restoreMailbox(tx: Tx, b: BoardSnapshot) {
   });
 }
 
+/** Restored as it was: nothing piles up for an address while its board is gone. */
+async function restoreInboundAddress(tx: Tx, b: BoardSnapshot) {
+  const a = b.inboundAddress;
+  if (!a) return;
+  const users = await existingIds([a.createdById], (ids) => tx.user.findMany({ where: { id: { in: ids } }, select: { id: true } }));
+  await tx.boardInboundAddress.create({
+    data: {
+      id: a.id,
+      boardId: b.id,
+      token: a.token,
+      columnId: a.columnId && b.columns.some((c) => c.id === a.columnId) ? a.columnId : null,
+      enabled: a.enabled,
+      createdById: a.createdById && users.has(a.createdById) ? a.createdById : null,
+      createdAt: new Date(a.createdAt),
+    },
+  });
+}
+
 async function restoreChatWebhooks(tx: Tx, b: BoardSnapshot) {
   const targets = b.chatWebhooks ?? [];
   const users = await existingIds(
@@ -956,6 +994,7 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
       await restoreWebhooks(tx, b);
       await restoreChatWebhooks(tx, b);
       await restoreMailbox(tx, b);
+      await restoreInboundAddress(tx, b);
       await restoreAutomations(tx, b);
     }
     await tx.trashItem.delete({ where: { id: item.id } });

@@ -13,6 +13,8 @@ import { MAX_FIELDS_PER_BOARD, toFieldDefs } from "@/lib/custom-fields";
 import WebhookSettings from "@/components/board/WebhookSettings";
 import ChatNotificationSettings from "@/components/board/ChatNotificationSettings";
 import EmailToCardSettings from "@/components/board/EmailToCardSettings";
+import InboundAddressSettings from "@/components/board/InboundAddressSettings";
+import { inboundAddress, inboundConfig } from "@/lib/inbound-email";
 import { DEFAULT_PORT, EMAIL_FAILURE_LIMIT, isMailboxSecurity } from "@/lib/email-to-card";
 import { CHAT_EVENTS, CHAT_FAILURE_LIMIT, CHAT_HISTORY, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, parseChatEvents } from "@/lib/chat-notifications";
 import AutomationSettings from "@/components/board/AutomationSettings";
@@ -147,6 +149,7 @@ export default async function BoardSettingsPage({
           failureCount: true,
         },
       },
+      inboundAddress: { select: { token: true, columnId: true, enabled: true, lastReceivedAt: true } },
       webhooks: {
         orderBy: { createdAt: "asc" },
         include: {
@@ -158,6 +161,9 @@ export default async function BoardSettingsPage({
     },
   });
   if (!board) notFound();
+
+  // The board's own email address needs an inbound domain on the instance.
+  const inbound = inboundConfig();
 
   const card = "bg-surface border border-line rounded-panel p-4";
   const label = "text-sm text-ink-muted";
@@ -415,6 +421,24 @@ export default async function BoardSettingsPage({
             : null
         }
       />
+
+      {inbound && (
+        <InboundAddressSettings
+          boardId={board.id}
+          columns={board.columns}
+          locale={locale}
+          row={
+            board.inboundAddress
+              ? {
+                  address: inboundAddress(board.inboundAddress.token, inbound.domain),
+                  columnId: board.inboundAddress.columnId,
+                  enabled: board.inboundAddress.enabled,
+                  lastReceivedAt: board.inboundAddress.lastReceivedAt?.toISOString() ?? null,
+                }
+              : null
+          }
+        />
+      )}
 
       <ChatNotificationSettings
         boardId={board.id}

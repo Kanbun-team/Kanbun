@@ -37,6 +37,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - The list view has a sortable **Time** column (time spent against the estimate) and a total under it for the cards shown, on boards that use time.
   - The **Insights** page has a **Time** section: time spent and estimated across the board, how many cards are over their estimate, and totals by column and by person. Archived cards count.
   - The Kanbun JSON export and import carry `estimateMinutes` and `timeEntries` (finished entries, by username). The CSV export has `estimate_minutes` and `spent_minutes` columns after `archived`, and the CSV import reads them back; imported time spent is one entry by the person importing, noted "Imported from CSV". Custom field columns now start after these two.
+- An email address per board, Phase 9 item 3 of the [roadmap](docs/ROADMAP.md) ([docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#an-address-per-board)), so a board needs no IMAP mailbox of its own:
+  - Off until the instance sets `INBOUND_EMAIL_DOMAIN` and `INBOUND_EMAIL_SECRET` (24 characters or more).
+  - New endpoint `POST /api/inbound/email/<format>` for Postmark (`postmark`), Mailgun (`mailgun-mime`), Amazon SES through SNS (`ses`, which confirms the subscription itself) and raw messages from your own mail server (`raw`). It needs the secret as an HTTP Basic password or bearer token; Mailgun's signature works too with `INBOUND_EMAIL_MAILGUN_SIGNING_KEY`.
+  - Board settings, section **Email address**, for owners and admins: create the address, choose the column, replace it, turn it off or delete it. All of it is in the audit log.
+  - A message becomes the same card as from a mailbox, with attachments, column rules and notifications; the same message delivered again makes no second card. A deleted column sends cards to the first one. Up to 100 messages an hour per address.
+  - Database migration for SQLite and PostgreSQL: `BoardInboundAddress` and `BoardInboundMessage`.
 
 ## [1.6.0] - 2026-12-07
 
