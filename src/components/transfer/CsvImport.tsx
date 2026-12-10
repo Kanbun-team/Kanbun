@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { t, tn, type DictKey, type Locale } from "@/lib/i18n";
 import { priorityLabel } from "@/lib/labels";
+import { formatDuration } from "@/lib/time-tracking";
 import { detectDelimiter, parseCsv, type Delimiter } from "@/lib/csv";
 import { FIELD_TYPES, MAX_FIELDS_PER_BOARD, type FieldDef, type FieldType } from "@/lib/custom-fields";
 import {
@@ -72,6 +73,8 @@ const FIELD_KEYS: Record<CsvField, DictKey> = {
   tags: "csvFieldTags",
   assignees: "csvFieldAssignees",
   archived: "csvFieldArchived",
+  estimate: "csvFieldEstimate",
+  spent: "csvFieldSpent",
 };
 
 const PREVIEW_ROWS = 5;
@@ -84,6 +87,7 @@ function issueText(issue: CsvIssue, locale: Locale): string {
     badPriority: "csvIssueBadPriority",
     badDeadline: "csvIssueBadDeadline",
     unknownUser: "csvIssueUnknownUser",
+    badDuration: "csvIssueBadDuration",
     badFieldValue: "csvIssueBadFieldValue",
     unknownOption: "csvIssueUnknownOption",
   } as const)[issue.kind];
@@ -127,7 +131,10 @@ export default function CsvImport({ boardId, columns, tags, members, fields, max
   /** The guessed card and custom field mapping for a file read with `delimiter`. */
   function guess(text: string, delimiter: Delimiter) {
     const [h = [], ...data] = parseCsv(text, delimiter);
-    const mapping = guessMapping(h);
+    const mapping = guessMapping(
+      h,
+      fields.map((f) => f.name)
+    );
     return { mapping, fieldColumns: guessFieldColumns(h, data, mapping, fields) };
   }
 
@@ -328,6 +335,8 @@ export default function CsvImport({ boardId, columns, tags, members, fields, max
                       <th scope="col" className={th}>{t("csvFieldDeadline", locale)}</th>
                       <th scope="col" className={th}>{t("csvFieldTags", locale)}</th>
                       <th scope="col" className={th}>{t("csvFieldAssignees", locale)}</th>
+                      {loaded.mapping.estimate !== null && <th scope="col" className={th}>{t("timeEstimate", locale)}</th>}
+                      {loaded.mapping.spent !== null && <th scope="col" className={th}>{t("timeSpent", locale)}</th>}
                       {plan.fields.map((f) => (
                         <th key={f.key} scope="col" className={th}>
                           {f.name}
@@ -345,6 +354,16 @@ export default function CsvImport({ boardId, columns, tags, members, fields, max
                         <td className={`${td} tabular-nums whitespace-nowrap`}>{c.deadline ?? ""}</td>
                         <td className={td}>{c.tags.join(", ")}</td>
                         <td className={td}>{c.assignees.join(", ")}</td>
+                        {loaded.mapping.estimate !== null && (
+                          <td className={`${td} tabular-nums whitespace-nowrap`}>
+                            {c.estimateMinutes ? formatDuration(c.estimateMinutes, locale) : ""}
+                          </td>
+                        )}
+                        {loaded.mapping.spent !== null && (
+                          <td className={`${td} tabular-nums whitespace-nowrap`}>
+                            {c.spentMinutes ? formatDuration(c.spentMinutes, locale) : ""}
+                          </td>
+                        )}
                         {plan.fields.map((f) => (
                           <td key={f.key} className={td}>
                             {c.fields[f.key] ?? ""}

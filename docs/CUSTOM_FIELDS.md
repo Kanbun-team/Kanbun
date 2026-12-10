@@ -87,7 +87,7 @@ The CSV import ([IMPORT-EXPORT.md](IMPORT-EXPORT.md#importing-cards-from-csv)) s
 - **New field: Text**, **Number**, **Date** or **Dropdown**: a field named after the header is created when you import. A new dropdown gets the column's values as its options, in the order they first appear (at most 50). A new field with the name of an existing field of the same type fills that field instead;
 - **Not imported**, the default for any other column.
 
-In a file from Kanbun's own CSV export (its header starts with `title, description, column, …, archived`), every column after the built-in ones is a field: the ones without a matching field are set to new fields of the type their values suggest (number or date when every value is one, a dropdown when a few values repeat, text otherwise). So exporting a board as CSV and importing the file into the same board, or into a board with fields of the same names, gives the same values.
+In a file from Kanbun's own CSV export (its header starts with `title, description, column, …, archived`), every column after the built-in ones (which end with `estimate_minutes, spent_minutes` since v1.7) is a field: the ones without a matching field are set to new fields of the type their values suggest (number or date when every value is one, a dropdown when a few values repeat, text otherwise). So exporting a board as CSV and importing the file into the same board, or into a board with fields of the same names, gives the same values.
 
 Values are read per type:
 

@@ -680,7 +680,7 @@ describe("export, import and the trash", () => {
     expect(board.columns[0].cards![0].fields).toEqual({ Client: "ACME, Inc.", "Go-live": "2026-12-31", Size: "Large" });
 
     const csv = boardCardsCsv(exported!).split(/\r?\n/);
-    expect(csv[0]).toBe("title,description,column,priority,deadline,tags,assignees,checklist,created,archived,Client,Go-live,Size");
+    expect(csv[0]).toBe("title,description,column,priority,deadline,tags,assignees,checklist,created,archived,estimate_minutes,spent_minutes,Client,Go-live,Size");
     expect(csv[1]).toMatch(/,"ACME, Inc\.",2026-12-31,Large$/);
 
     const parsed = kanbunExportSchema.parse(JSON.parse(JSON.stringify(exported)));

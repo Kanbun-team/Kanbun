@@ -6,6 +6,8 @@ import { ActionError } from "@/lib/action-result";
 import { prisma } from "@/lib/db-local";
 import { parseCsv } from "@/lib/csv";
 import { publishBoard } from "@/lib/realtime";
+import { getLocale } from "@/lib/get-locale";
+import { t } from "@/lib/i18n";
 import { FIELD_TYPES, MAX_FIELDS_PER_BOARD } from "@/lib/custom-fields";
 import { CSV_FIELDS, MAX_CSV_ROWS, planCsvImport } from "@/lib/transfer/csv-import";
 import { audit } from "@/server/audit";
@@ -29,10 +31,11 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({
   csv: z.string(),
   delimiter: z.enum([",", ";", "\t"]),
+  // A field the client does not send (an older page) is not imported.
   mapping: z.object(
-    Object.fromEntries(CSV_FIELDS.map((f) => [f, z.number().int().min(0).max(500).nullable()])) as Record<
+    Object.fromEntries(CSV_FIELDS.map((f) => [f, z.number().int().min(0).max(500).nullable().default(null)])) as Record<
       (typeof CSV_FIELDS)[number],
-      z.ZodNullable<z.ZodNumber>
+      z.ZodDefault<z.ZodNullable<z.ZodNumber>>
     >
   ),
   // Optional: older clients send no field columns.
@@ -102,7 +105,8 @@ export async function POST(req: NextRequest) {
 
   let result;
   try {
-    result = await writeCsvPlan(boardId, plan, { id: user.id, username: user.username });
+    const note = t("timeImportedNote", await getLocale());
+    result = await writeCsvPlan(boardId, plan, { id: user.id, username: user.username }, note);
   } catch (err) {
     console.error("[import csv]", err);
     return fail("unknown", 500);

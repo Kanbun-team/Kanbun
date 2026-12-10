@@ -95,7 +95,7 @@ export function quickPickDate(pick: QuickPick, now: Date): string {
 
 // ---------- List view sorting ----------
 
-export type SortKey = "title" | "column" | "assignees" | "priority" | "deadline" | "subtasks" | `field:${string}`;
+export type SortKey = "title" | "column" | "assignees" | "priority" | "deadline" | "subtasks" | "time" | `field:${string}`;
 export type SortDirection = "ascending" | "descending";
 
 export interface ListRow {
@@ -141,6 +141,9 @@ export function sortRows(
         return c.deadline ? deadlineKey(c.deadline) : null;
       case "subtasks":
         return c.subtasksTotal ? c.subtasksDone / c.subtasksTotal : null;
+      // By time spent; a card with only an estimate sorts as zero.
+      case "time":
+        return c.time ? c.time.spent : null;
       default:
         return null;
     }

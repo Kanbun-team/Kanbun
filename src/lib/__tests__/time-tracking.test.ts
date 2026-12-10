@@ -4,11 +4,14 @@ import {
   formatDuration,
   formatElapsed,
   parseDuration,
+  summarizeTime,
   timePill,
   timerMinutes,
   TIMER_MAX_MINUTES,
 } from "@/lib/time-tracking";
 import { formatActivity } from "@/lib/activity";
+import { guessMapping, parseCsvDuration, planCsvImport, KANBUN_CSV_HEADERS } from "@/lib/transfer/csv-import";
+import { sortRows, type ListRow } from "@/lib/board-views";
 
 // Time tracking helpers (docs/TIME_TRACKING.md): what people can type, how
 // minutes read in the card panel and on the card face, and the timer's
@@ -104,5 +107,58 @@ describe("card history", () => {
     expect(formatActivity("timeLogged", { minutes: 5, timer: true }, "Ana", "en")).toBe("Ana logged 5m with the timer");
     expect(formatActivity("timeRemoved", { minutes: 30, name: "Ben" }, "Ana", "en")).toBe("Ana removed 30m logged by Ben");
     expect(formatActivity("timeRemoved", { minutes: 30, name: "" }, "Ana", "en")).toBe("Ana removed 30m of logged time");
+  });
+});
+
+describe("summarizeTime", () => {
+  it("totals cards with time or an estimate, by column, and counts the ones over", () => {
+    const summary = summarizeTime([
+      { columnId: "a", spent: 90, estimate: 60 },
+      { columnId: "a", spent: 0, estimate: 30 },
+      { columnId: "b", spent: 15, estimate: null },
+      { columnId: "b", spent: 0, estimate: null },
+    ]);
+    expect(summary).toMatchObject({ spent: 105, estimate: 90, cards: 3, over: 1 });
+    expect([...summary.byColumn]).toEqual([
+      ["a", { spent: 90, estimate: 90 }],
+      ["b", { spent: 15, estimate: 0 }],
+    ]);
+  });
+});
+
+describe("list view sorting by time", () => {
+  it("orders by time spent and keeps cards without time last", () => {
+    const row = (id: string, position: number, time?: { spent: number; estimate: number | null }) =>
+      ({ card: { id, position, time }, columnName: "To do", columnIndex: 0 }) as unknown as ListRow;
+    const rows = [row("none", 0), row("long", 1, { spent: 120, estimate: null }), row("planned", 2, { spent: 0, estimate: 60 })];
+    expect(sortRows(rows, "time", "ascending", "en").map((r) => r.card.id)).toEqual(["planned", "long", "none"]);
+    expect(sortRows(rows, "time", "descending", "en").map((r) => r.card.id)).toEqual(["long", "planned", "none"]);
+  });
+});
+
+describe("time columns in the CSV import", () => {
+  it("reads minutes and written durations, and refuses the rest", () => {
+    expect(["90", "1h 30m", "", "0", "soon", "99999999"].map(parseCsvDuration)).toEqual([90, 90, null, null, "bad", "bad"]);
+    const headers = ["title", "estimate_minutes", "Time spent"];
+    const plan = planCsvImport(
+      [
+        ["A", "2h", "45"],
+        ["B", "later", ""],
+      ],
+      guessMapping(headers),
+      { columns: ["To do"], tags: [], members: [] }
+    );
+    expect(plan.cards.map((c) => [c.estimateMinutes, c.spentMinutes])).toEqual([
+      [120, 45],
+      [null, 0],
+    ]);
+    expect(plan.warnings).toEqual([{ line: 3, kind: "badDuration", value: "later" }]);
+  });
+
+  it("leaves a column named like a custom field to that field", () => {
+    expect(guessMapping(["title", "Time spent"], ["time spent"]).spent).toBeNull();
+    // An older Kanbun export: everything after "archived" is a custom field.
+    const old = [...KANBUN_CSV_HEADERS, "Time spent", "Estimated time"];
+    expect(guessMapping(old)).toMatchObject({ estimate: null, spent: null });
   });
 });

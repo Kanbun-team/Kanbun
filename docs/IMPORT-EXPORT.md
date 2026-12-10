@@ -49,6 +49,8 @@ In a board's **Settings > Import and export**, choose a CSV file. Kanbun detects
 | `tags` | Names separated by commas or semicolons. Unknown tags are created |
 | `assignees` | Usernames separated by commas. Users who are not members of the board are left out with a warning |
 | `archived` | Empty, `no` or `false` for a card on the board. A date (archived that day) or any other value, such as `yes` or `x`, imports the card archived |
+| `estimate` | Minutes (`90`) or a duration (`1h 30m`, `1:30`), up to 10,000 hours. Guessed from `estimate_minutes`, `time estimate` or `estimated time`. Anything else is left out with a warning |
+| `spent` | Time spent, written like `estimate`, imported as one time entry by you ([TIME_TRACKING.md](TIME_TRACKING.md#export-and-import)). Guessed from `spent_minutes`, `time spent` or `time logged` |
 
 Every other column can fill a custom field of the board ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md#csv-import)): a column headed with a field's name (any case) is read into that field, and any column can be set to a new field named after its header (text, number, date or dropdown). In a file from Kanbun's own CSV export, columns without a matching field become new fields of the type their values suggest. A value that does not fit its field is left out with a warning; the card is still imported.
 
@@ -57,7 +59,7 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
 ## Exporting
 
 - **Board JSON**: board settings, **Export > Download JSON**. "JSON with card history" also includes each card's activity. Anyone who can open a board can export it via `GET /api/boards/<id>/export?format=json[&activity=1]`.
-- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card, archived cards included, with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created, archived` (`archived` is the day a card was archived, empty for cards on the board), then one column per custom field headed by the field's name (dropdowns as the option name; the CSV import reads them back into the fields of the same name). The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
+- **Board CSV**: **Export > Download CSV** (`?format=csv`). One row per card, archived cards included, with the columns `title, description, column, priority, deadline, tags, assignees, checklist, created, archived, estimate_minutes, spent_minutes` (`archived` is the day a card was archived, empty for cards on the board), then one column per custom field headed by the field's name (dropdowns as the option name; the CSV import reads them back into the fields of the same name). The file starts with a byte order mark so spreadsheets read it as UTF-8, and values that a spreadsheet would run as a formula are prefixed with `'` (the CSV import removes it again).
 - **Everything** (admins): **Admin > Backup and export > Export everything** (`GET /api/admin/export[?activity=1]`). Every board including archived ones, users (without passwords) and categories.
 
 ### The Kanbun export format (version 1)
@@ -119,7 +121,9 @@ Cards are added at the end of their columns. A CSV import holds at most 5000 row
               "attachments": [{ "fileName": "hero.png", "mimeType": "image/png", "size": 48213, "createdAt": "2026-11-02T08:00:00.000Z" }],
               "activity": [{ "type": "moved", "data": { "from": "Backlog", "to": "To do" }, "actor": "ada", "createdAt": "2026-11-03T08:00:00.000Z" }],
               "archivedAt": null,
-              "fields": { "Client": "ACME", "Estimate": 3, "Size": "Large" }
+              "fields": { "Client": "ACME", "Estimate": 3, "Size": "Large" },
+              "estimateMinutes": 240,
+              "timeEntries": [{ "user": "marta", "startedAt": "2026-11-02T09:00:00.000Z", "minutes": 90, "note": "Sketches" }]
             }
           ]
         }
@@ -139,6 +143,7 @@ Notes:
 - `automations` (added in Kanbun 1.4, still version 1: files without it import as before) name their column, tags (`tag`) and people (`users`, usernames) instead of ids; the other actions are as in the REST API (docs/API.md). On import, names are matched on the new board (people only if they are members of it); actions that do not resolve, and action types this Kanbun does not know, are left out, and a rule left without its column or any action is skipped.
 - `archivedAt` (added in Kanbun 1.5, still version 1) is when a card was archived, or null for a card on the board. Archived cards are exported in their column like any other card, so an export holds the whole board; an import restores them archived. Files without it import every card onto the board, and Kanbun versions before 1.5 ignore it (their import puts archived cards back on the board).
 - `fields` (added in Kanbun 1.6, still version 1) are the board's custom fields ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md)): name, `type` (`text`, `number`, `date` or `dropdown`) and the dropdown's option names. A card's `fields` holds its values by field name: text, a number, a date (`YYYY-MM-DD`) or the option's name. On import the fields are created on the new board and a value that does not fit its field is skipped. Files without them import as before, and older Kanbun versions ignore them.
+- `estimateMinutes` and `timeEntries` (added in Kanbun 1.7, still version 1) are a card's estimate and finished time entries ([TIME_TRACKING.md](TIME_TRACKING.md#export-and-import)); `user` is null for a deleted account. Files without them import as before, and older Kanbun versions ignore them.
 - A future incompatible change gets a new `version`. Kanbun refuses versions it does not know instead of guessing.
 
 ## Backup and restore

@@ -33,7 +33,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - REST API: `estimateMinutes` on cards (read, and write on create and `PATCH /cards/{cardId}`), `GET` and `POST /cards/{cardId}/time-entries`, `DELETE /time-entries/{entryId}` ([docs/API.md](docs/API.md#time-tracking)).
   - The trash keeps a deleted card's estimate and time entries and restores them with the card.
   - Database migration for SQLite and PostgreSQL: `TaskCard.estimateMinutes` and the `TaskTimeEntry` table.
-  - Not yet: totals in the list view and a board summary, and the estimate and time spent in the CSV and JSON exports (part 2).
+- Time tracking totals and exports, Phase 9 item 6 of the [roadmap](docs/ROADMAP.md), part 2 ([docs/TIME_TRACKING.md](docs/TIME_TRACKING.md#totals)):
+  - The list view has a sortable **Time** column (time spent against the estimate) and a total under it for the cards shown, on boards that use time.
+  - The **Insights** page has a **Time** section: time spent and estimated across the board, how many cards are over their estimate, and totals by column and by person. Archived cards count.
+  - The Kanbun JSON export and import carry `estimateMinutes` and `timeEntries` (finished entries, by username). The CSV export has `estimate_minutes` and `spent_minutes` columns after `archived`, and the CSV import reads them back; imported time spent is one entry by the person importing, noted "Imported from CSV". Custom field columns now start after these two.
 
 ## [1.6.0] - 2026-12-07
 
