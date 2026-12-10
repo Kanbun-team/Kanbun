@@ -299,8 +299,8 @@ describe("export and import", () => {
     expect(cards.find((c) => c.title === "Gone")?.archivedAt).toMatch(/^\d{4}-/);
     expect(cards.find((c) => c.title === "Live")?.archivedAt).toBeNull();
     const csv = boardCardsCsv(data!).split("\r\n");
-    expect(csv[0].endsWith(",archived")).toBe(true);
-    expect(csv.find((l) => l.startsWith("Gone"))).toMatch(/,\d{4}-\d{2}-\d{2}$/);
+    expect(csv[0].endsWith(",archived,estimate_minutes,spent_minutes")).toBe(true);
+    expect(csv.find((l) => l.startsWith("Gone"))).toMatch(/,\d{4}-\d{2}-\d{2},,$/);
 
     const [copy] = await importBoards([exportBoardSchema.parse({ ...data!.boards[0], name: "Copy" })], { id: userId, username: "ada" }, (n) => n);
     const imported = await db.taskCard.findMany({ where: { column: { boardId: copy.boardId } }, orderBy: { title: "asc" } });

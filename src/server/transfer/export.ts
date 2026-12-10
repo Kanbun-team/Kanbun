@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { asBoardRole } from "@/lib/permissions";
 import { prisma } from "@/lib/db-local";
 import { toCsv } from "@/lib/csv";
-import { KANBUN_CSV_HEADERS } from "@/lib/transfer/csv-import";
+import { KANBUN_CSV_HEADERS, KANBUN_CSV_TIME_HEADERS } from "@/lib/transfer/csv-import";
 import { APP_VERSION } from "@/lib/version";
 import { EXPORT_FORMAT, EXPORT_VERSION, type ExportBoard, type ExportCard, type KanbunExport } from "@/lib/transfer/format";
 import { automationToExport, parseActions } from "@/lib/automations";
@@ -31,6 +31,7 @@ const boardInclude = {
           blocking: { select: { blockedId: true } },
           attachments: { orderBy: { createdAt: "asc" } },
           fieldValues: { select: { fieldId: true, value: true } },
+          timeEntries: { where: { endedAt: { not: null } }, orderBy: [{ startedAt: "asc" }, { id: "asc" }] },
         },
       },
     },
@@ -178,6 +179,17 @@ async function toExportBoard(
         // Archived cards are exported too (in their column), marked.
         archivedAt: card.archivedAt ? card.archivedAt.toISOString() : null,
         ...(card.fieldValues.length ? { fields: cardFields(card.fieldValues) } : {}),
+        ...(card.estimateMinutes ? { estimateMinutes: card.estimateMinutes } : {}),
+        ...(card.timeEntries.length
+          ? {
+              timeEntries: card.timeEntries.map((e) => ({
+                user: name(e.userId),
+                startedAt: e.startedAt.toISOString(),
+                minutes: e.minutes,
+                note: e.note,
+              })),
+            }
+          : {}),
       })),
     })),
   };
@@ -227,11 +239,12 @@ export async function exportEverything(opts: { activity?: boolean } = {}): Promi
   };
 }
 
-export const CSV_HEADERS = KANBUN_CSV_HEADERS;
+export const CSV_HEADERS = [...KANBUN_CSV_HEADERS, ...KANBUN_CSV_TIME_HEADERS];
 
 /**
- * Cards of a board as CSV, with the columns the CSV import reads back,
- * then one column per custom field, headed by its name (dropdowns as the
+ * Cards of a board as CSV, with the columns the CSV import reads back
+ * (the estimate and the time spent in minutes among them), then one column
+ * per custom field, headed by its name (dropdowns as the
  * option name). The CSV import reads those back into the fields of the same
  * name, or creates them.
  */
@@ -254,6 +267,8 @@ export function boardCardsCsv(data: KanbunExport): string {
         card.createdAt ?? "",
         // The day it was archived; empty for cards on the board.
         card.archivedAt ? card.archivedAt.slice(0, 10) : "",
+        card.estimateMinutes ?? "",
+        (card.timeEntries ?? []).reduce((sum, e) => sum + e.minutes, 0) || "",
         ...fieldNames.map((n) => card.fields?.[n] ?? ""),
       ]);
     }

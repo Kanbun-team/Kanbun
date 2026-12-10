@@ -5,6 +5,7 @@ import { PALETTE } from "@/lib/palette";
 import type { ImportBoard } from "@/lib/transfer/format";
 import type { CsvPlan } from "@/lib/transfer/csv-import";
 import { automationFromExport } from "@/lib/automations";
+import { TIME_NOTE_MAX } from "@/lib/time-tracking";
 import {
   cleanOptionNames,
   MAX_FIELD_OPTIONS,
@@ -274,6 +275,26 @@ export async function writeBoard(
           },
           assignees: { create: assigneeIds.map((userId) => ({ userId })) },
           fieldValues: { create: fieldValues(card.fields) },
+          estimateMinutes: card.estimateMinutes ?? null,
+          timeEntries: {
+            create: (card.timeEntries ?? []).map((entry) => {
+              const startedAt = new Date(entry.startedAt);
+              const userId = author(entry.user);
+              // Someone who is not a user here: logged by the importer, with
+              // them named in the note. A deleted account stays unnamed.
+              const unknown = !userId && entry.user;
+              const note = unknown
+                ? [opts.originallyBy(entry.user!, entry.startedAt.slice(0, 10)), entry.note].filter(Boolean).join(": ")
+                : entry.note;
+              return {
+                userId: unknown ? importer.id : userId,
+                startedAt,
+                endedAt: new Date(startedAt.getTime() + entry.minutes * 60_000),
+                minutes: entry.minutes,
+                note: note ? clip(note, TIME_NOTE_MAX) : null,
+              };
+            }),
+          },
           subtasks: {
             create: card.checklist.map((item, i) => ({
               title: clip(item.title, 500),
@@ -481,7 +502,13 @@ async function csvPlanFields(tx: Tx, boardId: string, plan: CsvPlan) {
  * Adds planned CSV rows to the end of their columns, creating missing
  * columns, tags and custom fields, and sets the cards' field values.
  */
-export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Importer): Promise<CsvImportResult> {
+export async function writeCsvPlan(
+  boardId: string,
+  plan: CsvPlan,
+  importer: Importer,
+  /** The note on the time entry that carries a row's time spent. */
+  timeNote: string
+): Promise<CsvImportResult> {
   return prisma.$transaction(async (tx) => {
     const columns = await tx.boardColumn.findMany({ where: { boardId }, orderBy: { position: "asc" } });
     const columnIds = new Map(columns.map((c) => [c.name.toLowerCase(), c.id]));
@@ -535,6 +562,7 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
       return out;
     };
 
+    const now = new Date();
     const nextPos = new Map<string, number>();
     const activity: Prisma.CardActivityCreateManyInput[] = [];
     for (const card of plan.cards) {
@@ -569,6 +597,16 @@ export async function writeCsvPlan(boardId: string, plan: CsvPlan, importer: Imp
               .map((userId) => ({ userId })),
           },
           fieldValues: { create: fieldValues(card.fields) },
+          estimateMinutes: card.estimateMinutes,
+          // The file has a total, not who worked when: one entry by the
+          // importer, dated now, and marked as imported.
+          ...(card.spentMinutes
+            ? {
+                timeEntries: {
+                  create: [{ userId: importer.id, startedAt: now, endedAt: now, minutes: card.spentMinutes, note: clip(timeNote, TIME_NOTE_MAX) }],
+                },
+              }
+            : {}),
         },
         select: { id: true },
       });

@@ -7,6 +7,8 @@ import { intlLocale, t, tn } from "@/lib/i18n";
 import { CYCLE_BUCKETS_DAYS, WEEKS, formatDuration } from "@/lib/flow";
 import { loadBoardAccess } from "@/server/board-access";
 import { boardInsights } from "@/server/flow";
+import { boardTimeSummary } from "@/server/time-tracking";
+import TimeSummary from "@/components/insights/TimeSummary";
 import { boardPageTitle } from "@/server/page-title";
 import EmptyState from "@/components/ui/EmptyState";
 import { BarChart, FlowChart, TableDisclosure, tableClass } from "@/components/insights/charts";
@@ -45,7 +47,7 @@ export default async function InsightsPage({
   const board = await prisma.board.findUnique({ where: { id }, select: { id: true, name: true } });
   if (!board) notFound();
 
-  const { insights, titles } = await boardInsights(id, flowDays);
+  const [{ insights, titles }, time] = await Promise.all([boardInsights(id, flowDays), boardTimeSummary(id)]);
   const { columns } = insights;
   const nameOf = new Map(columns.map((c) => [c.id, c.name]));
   const dayFmt = new Intl.DateTimeFormat(intlLocale(locale), { month: "short", day: "numeric", timeZone: "UTC" });
@@ -71,6 +73,8 @@ export default async function InsightsPage({
         <EmptyState icon={<BarChart3 size={20} />} title={t("insightsTitle", locale)}>
           {t(columns.length < 2 ? "insightsNeedColumns" : "insightsEmpty", locale)}
         </EmptyState>
+        {/* Time needs no flow history, and archived cards keep theirs. */}
+        <TimeSummary summary={time} columns={columns} locale={locale} />
       </div>
     );
   }
@@ -368,6 +372,8 @@ export default async function InsightsPage({
           </table>
         </div>
       </section>
+
+      <TimeSummary summary={time} columns={columns} locale={locale} />
     </div>
   );
 }

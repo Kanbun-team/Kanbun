@@ -12,7 +12,7 @@ import { LIVE_CARD } from "@/lib/card-archive";
 import { logActivity, type ActivityEntry } from "@/server/activity";
 import { emitBoardEvent } from "@/server/webhooks";
 import { canManageBoard, type BoardAccess } from "@/server/board-access";
-import { timerMinutes, TIME_NOTE_MAX, type CardTime } from "@/lib/time-tracking";
+import { summarizeTime, timerMinutes, TIME_NOTE_MAX, type CardTime } from "@/lib/time-tracking";
 
 type Tx = Prisma.TransactionClient;
 
@@ -251,3 +251,36 @@ export async function boardCardTimes(
   }
   return out;
 }
+
+/**
+ * The board summary (insights page): totals over every card of the board,
+ * archived ones too (the work was done), by column and by person. Running
+ * timers count once stopped; cards in the trash are gone from the board.
+ */
+export async function boardTimeSummary(boardId: string) {
+  const card = { column: { boardId } };
+  const finished = { endedAt: { not: null } };
+  const [cards, byCard, byUser] = await Promise.all([
+    prisma.taskCard.findMany({
+      where: { ...card, OR: [{ estimateMinutes: { not: null } }, { timeEntries: { some: finished } }] },
+      select: { id: true, columnId: true, estimateMinutes: true },
+    }),
+    prisma.taskTimeEntry.groupBy({ by: ["cardId"], where: { ...finished, card }, _sum: { minutes: true } }),
+    prisma.taskTimeEntry.groupBy({ by: ["userId"], where: { ...finished, card }, _sum: { minutes: true } }),
+  ]);
+  const spent = new Map(byCard.map((r) => [r.cardId, r._sum.minutes ?? 0]));
+  const users = await prisma.user.findMany({
+    where: { id: { in: byUser.flatMap((r) => r.userId ?? []) } },
+    select: { id: true, username: true, displayName: true },
+  });
+  const names = new Map(users.map((u) => [u.id, u.displayName ?? u.username]));
+  return {
+    ...summarizeTime(cards.map((c) => ({ columnId: c.columnId, estimate: c.estimateMinutes, spent: spent.get(c.id) ?? 0 }))),
+    /** Most time first. `name` is null for deleted accounts. */
+    byPerson: byUser
+      .map((r) => ({ userId: r.userId, name: r.userId ? (names.get(r.userId) ?? null) : null, spent: r._sum.minutes ?? 0 }))
+      .sort((a, b) => b.spent - a.spent || (a.name ?? "").localeCompare(b.name ?? "")),
+  };
+}
+
+export type BoardTimeSummary = Awaited<ReturnType<typeof boardTimeSummary>>;

@@ -1,4 +1,5 @@
 import { unguardField } from "@/lib/csv";
+import { ESTIMATE_MAX_MINUTES, parseDuration } from "@/lib/time-tracking";
 import { PRIORITIES, type Priority } from "@/lib/labels";
 import {
   cleanOptionNames,
@@ -16,7 +17,7 @@ import {
 // preview. Pure and client-safe, so the preview in the browser and the import
 // on the server run exactly the same checks.
 
-export const CSV_FIELDS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "archived"] as const;
+export const CSV_FIELDS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "archived", "estimate", "spent"] as const;
 export type CsvField = (typeof CSV_FIELDS)[number];
 /** Field -> index of the CSV column it is read from, or null when not imported. */
 export type CsvMapping = Record<CsvField, number | null>;
@@ -25,10 +26,17 @@ export const MAX_CSV_ROWS = 5000;
 
 /**
  * The header row of Kanbun's own CSV export (src/server/transfer/export.ts),
- * before one column per custom field. "checklist" and "created" are written
- * for people reading the file and are not read back.
+ * before the time columns and one column per custom field. "checklist" and
+ * "created" are written for people reading the file and are not read back.
  */
 export const KANBUN_CSV_HEADERS = ["title", "description", "column", "priority", "deadline", "tags", "assignees", "checklist", "created", "archived"];
+
+/**
+ * The time columns of the export, right after KANBUN_CSV_HEADERS: minutes.
+ * Files from v1.6 and older do not have them (their custom fields start
+ * there), so they count only with exactly these names.
+ */
+export const KANBUN_CSV_TIME_HEADERS = ["estimate_minutes", "spent_minutes"];
 
 /**
  * A CSV column read into a custom field (docs/CUSTOM_FIELDS.md): an existing
@@ -54,17 +62,42 @@ const ALIASES: Record<CsvField, string[]> = {
   tags: ["tags", "tag", "labels", "label", "etichette", "tagi", "etykiety", "schlagwörter", "schlagworter", "étiquettes", "etiquetas", "štítky", "мітки", "nhãn"],
   assignees: ["assignees", "assignee", "members", "assignedto", "owner", "assegnatari", "przypisani", "zuständig", "zustandig", "responsables", "asignados", "responsáveis", "uitvoerders", "řešitelé", "виконавці", "ngườiphụtrách", "ngườithựchiện"],
   // Kanbun's export writes the day a card was archived; "yes", "x" or a date all mean archived.
+  // Narrow on purpose: a bare "estimate" is often story points or a custom
+  // field, and other tools count time spent in seconds.
+  estimate: ["estimateminutes", "timeestimate", "estimatedtime"],
+  spent: ["spentminutes", "timespent", "timelogged"],
   archived: ["archived", "archive", "archivedat", "archivedon", "archiviata", "archiviato", "zarchiwizowana", "archiwum", "archiviert", "archivé", "archivée", "archivado", "archivada", "arquivado", "gearchiveerd", "archivováno", "archivovaná", "архівовано", "архів", "lưutrữ", "đãlưutrữ"],
 };
 
 const norm = (s: string) => s.normalize("NFC").trim().toLowerCase().replace(/[\s_\-.]+/g, "");
 
-/** Guesses which CSV column feeds each field from the header row. */
-export function guessMapping(headers: string[]): CsvMapping {
+/** Whether a Kanbun export has the time columns (v1.7 and later). */
+function hasTimeColumns(headers: string[]): boolean {
+  const from = KANBUN_CSV_HEADERS.length;
+  return KANBUN_CSV_TIME_HEADERS.every((h, i) => (headers[from + i] ?? "").trim().toLowerCase() === h);
+}
+
+/** How many leading columns of a Kanbun export are card details, not custom fields. */
+function kanbunColumns(headers: string[]): number {
+  return KANBUN_CSV_HEADERS.length + (hasTimeColumns(headers) ? KANBUN_CSV_TIME_HEADERS.length : 0);
+}
+
+/**
+ * Guesses which CSV column feeds each field from the header row. A column
+ * named like one of the board's custom fields (`fieldNames`) is left for
+ * that field when it could be read as time. In Kanbun's own export only the
+ * built-in columns are card details, whatever the custom fields are called.
+ */
+export function guessMapping(headers: string[], fieldNames: string[] = []): CsvMapping {
+  const builtIn = isKanbunCsv(headers) ? kanbunColumns(headers) : headers.length;
+  const custom = new Set(fieldNames.map(norm));
   const mapping = Object.fromEntries(CSV_FIELDS.map((f) => [f, null])) as CsvMapping;
   const used = new Set<number>();
   for (const field of CSV_FIELDS) {
-    const index = headers.findIndex((h, i) => !used.has(i) && ALIASES[field].includes(norm(h)));
+    const time = field === "estimate" || field === "spent";
+    const index = headers.findIndex(
+      (h, i) => i < builtIn && !used.has(i) && ALIASES[field].includes(norm(h)) && !(time && custom.has(norm(h)))
+    );
     if (index >= 0) {
       mapping[field] = index;
       used.add(index);
@@ -96,6 +129,10 @@ export interface PlannedCard {
   archived: boolean;
   /** The day it was archived, when the cell held a date (YYYY-MM-DD). */
   archivedOn: string | null;
+  /** Estimate in minutes, null for none. */
+  estimateMinutes: number | null;
+  /** Time spent in minutes, imported as one time entry; 0 for none. */
+  spentMinutes: number;
   /**
    * Custom field values by PlannedField.key, already checked: the stored
    * form for text, numbers and dates, the option's name for dropdowns.
@@ -128,6 +165,7 @@ export type CsvIssue =
   | { line: number; kind: "badPriority"; value: string }
   | { line: number; kind: "badDeadline"; value: string }
   | { line: number; kind: "unknownUser"; value: string }
+  | { line: number; kind: "badDuration"; value: string }
   | { line: number; kind: "badFieldValue"; field: string; value: string }
   | { line: number; kind: "unknownOption"; field: string; value: string };
 
@@ -197,6 +235,17 @@ export function splitList(value: string): string[] {
 }
 
 const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);
+
+/**
+ * A duration cell ("90" minutes, "1h 30m", "1:30") in minutes: null for an
+ * empty cell or zero, "bad" when it is not a duration or over the limit.
+ */
+export function parseCsvDuration(value: string): number | null | "bad" {
+  if (!value.trim()) return null;
+  const minutes = parseDuration(value);
+  if (minutes === null || minutes > ESTIMATE_MAX_MINUTES) return "bad";
+  return minutes || null;
+}
 
 // ---------------------------------------------------------------------------
 // Custom fields
@@ -275,7 +324,7 @@ export function guessFieldColumns(
   const out: CsvFieldColumn[] = [];
   const taken = new Set<string>();
   headers.forEach((header, column) => {
-    if (used.has(column) || (kanbun && column < KANBUN_CSV_HEADERS.length)) return;
+    if (used.has(column) || (kanbun && column < kanbunColumns(headers))) return;
     const name = csvFieldName(header);
     const key = fieldKey(name);
     if (!key || taken.has(key)) return;
@@ -485,6 +534,16 @@ export function planCsvImport(
       else if (result.value !== null) values[field.key] = result.value;
     }
 
+    const duration = (field: "estimate" | "spent") => {
+      const raw = cell(row, field);
+      const minutes = parseCsvDuration(raw);
+      if (minutes !== "bad") return minutes;
+      plan.warnings.push({ line, kind: "badDuration", value: raw });
+      return null;
+    };
+    const estimateMinutes = duration("estimate");
+    const spentMinutes = duration("spent") ?? 0;
+
     const description = cell(row, "description");
     const archived = parseArchived(cell(row, "archived"));
     plan.cards.push({
@@ -498,6 +557,8 @@ export function planCsvImport(
       assignees,
       archived: archived.archived,
       archivedOn: archived.on,
+      estimateMinutes,
+      spentMinutes,
       fields: values,
     });
   });

@@ -435,6 +435,8 @@ export default function Board({
     [columns, filtering, matches]
   );
   const visibleCards = useMemo(() => visibleColumns.flatMap((c) => c.cards), [visibleColumns]);
+  // The list view's Time column: shown by the whole board, so filtering does not make it come and go.
+  const hasTime = useMemo(() => columns.some((c) => c.cards.some((card) => card.time)), [columns]);
   const visibleCount = visibleCards.length;
   const visibleIds = useMemo(() => (filtering ? new Set(visibleCards.map((c) => c.id)) : null), [filtering, visibleCards]);
   // Same lanes, same object: the cells only re-render when their cards change.
@@ -1040,7 +1042,7 @@ export default function Board({
       </div>
 
       {view === "list" && (
-        <ListView boardId={boardId} columns={visibleColumns} fields={customFields} locale={locale} filtering={filtering} />
+        <ListView boardId={boardId} columns={visibleColumns} fields={customFields} showTime={hasTime} locale={locale} filtering={filtering} />
       )}
 
       {view === "calendar" && (

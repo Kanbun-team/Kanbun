@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ESTIMATE_MAX_MINUTES, TIME_NOTE_MAX } from "@/lib/time-tracking";
 
 // The Kanbun export format, version 1. Documented in docs/IMPORT-EXPORT.md.
 // A board export holds one board; a full (admin) export holds every board plus
@@ -45,6 +46,17 @@ export const exportAttachmentSchema = z.object({
   createdAt: isoDateTime,
 });
 
+/**
+ * One finished time entry (docs/TIME_TRACKING.md); running timers are not
+ * exported. `user` is null when the account was deleted.
+ */
+export const exportTimeEntrySchema = z.object({
+  user: username.nullable().optional(),
+  startedAt: isoDateTime,
+  minutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES),
+  note: z.string().max(TIME_NOTE_MAX).nullable().optional(),
+});
+
 export const exportCardSchema = z.object({
   id: z.string().min(1).max(64),
   title: z.string().min(1).max(500),
@@ -76,6 +88,9 @@ export const exportCardSchema = z.object({
    * on import.
    */
   fields: z.record(z.string().min(1).max(40), z.union([z.string().max(500), z.number()])).optional(),
+  /** Estimate in minutes. Added in v1.7 without a version bump, like `timeEntries`. */
+  estimateMinutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES).nullable().optional(),
+  timeEntries: z.array(exportTimeEntrySchema).max(5000).optional(),
 });
 
 export const exportColumnSchema = z.object({

@@ -100,3 +100,40 @@ export function timePill(time: CardTime | undefined, locale: Locale): { text: st
   if (!estimate) return { text: formatDuration(spent, locale), over: false };
   return { text: `${formatDuration(spent, locale)} / ${formatDuration(estimate, locale)}`, over: spent > estimate };
 }
+
+/** One card's time, with the column it is in. */
+export interface CardTimeRow extends CardTime {
+  columnId: string;
+}
+
+export interface TimeTotals {
+  spent: number;
+  estimate: number;
+}
+
+export interface TimeSummary extends TimeTotals {
+  /** Cards with time logged or an estimate. */
+  cards: number;
+  /** Cards whose time spent passed their estimate. */
+  over: number;
+  /** By column id; columns without any time are left out. */
+  byColumn: Map<string, TimeTotals>;
+}
+
+/** Totals over cards, for the list view's footer and the board summary. */
+export function summarizeTime(rows: CardTimeRow[]): TimeSummary {
+  const out: TimeSummary = { spent: 0, estimate: 0, cards: 0, over: 0, byColumn: new Map() };
+  for (const row of rows) {
+    const estimate = row.estimate ?? 0;
+    if (row.spent <= 0 && estimate <= 0) continue;
+    out.cards += 1;
+    out.spent += row.spent;
+    out.estimate += estimate;
+    if (estimate > 0 && row.spent > estimate) out.over += 1;
+    const column = out.byColumn.get(row.columnId) ?? { spent: 0, estimate: 0 };
+    column.spent += row.spent;
+    column.estimate += estimate;
+    out.byColumn.set(row.columnId, column);
+  }
+  return out;
+}

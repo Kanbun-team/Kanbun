@@ -167,7 +167,7 @@ describe("board import and export", () => {
     });
     const rows = parseCsv("title,column,tags\nOne,To do,x\nTwo,Later,\"x, y\"\n");
     const plan = planCsvImport(rows.slice(1), guessMapping(rows[0]), { columns: ["To do"], tags: [], members: [] });
-    const result = await writeCsvPlan(board.id, plan, admin);
+    const result = await writeCsvPlan(board.id, plan, admin, "Imported from CSV");
     expect(result).toEqual({ cards: 2, newColumns: 1, newTags: 2, newFields: 0, createdFields: [] });
     const columns = await db.boardColumn.findMany({
       where: { boardId: board.id },
@@ -231,7 +231,7 @@ describe("CSV import of custom fields", () => {
     expect(fieldColumns.every((fc) => fc.fieldId)).toBe(true);
     const plan = planCsvImport(rows, mapping, { columns: ["To do"], tags: [], members: [], fields: sourceFields }, { headers, columns: fieldColumns });
     expect(plan.warnings).toEqual([]);
-    const same = await writeCsvPlan(source.id, plan, admin);
+    const same = await writeCsvPlan(source.id, plan, admin, "Imported from CSV");
     expect(same).toMatchObject({ cards: 2, newFields: 0 });
     const after = await storedValues(source.id);
     expect(after.slice(2)).toEqual(after.slice(0, 2));
@@ -246,7 +246,7 @@ describe("CSV import of custom fields", () => {
     const columns = newColumns.map((fc) => (headers[fc.column] === "Size" ? { ...fc, type: "dropdown" as const } : fc));
     const plan2 = planCsvImport(rows, mapping, { columns: ["To do"], tags: [], members: [], fields: [] }, { headers, columns });
     expect(plan2.newFields).toEqual(["Size", "Estimate", "Go-live", "Client"]);
-    const result = await writeCsvPlan(target.id, plan2, admin);
+    const result = await writeCsvPlan(target.id, plan2, admin, "Imported from CSV");
     expect(result.newFields).toBe(4);
     expect(result.createdFields.map((f) => [f.name, f.type])).toEqual([
       ["Size", "dropdown"],
@@ -290,7 +290,7 @@ describe("CSV import of custom fields", () => {
     // Between preview and import: the field is deleted and "Points" is added as text.
     await db.boardCustomField.delete({ where: { id: board.customFields[0].id } });
     await db.boardCustomField.create({ data: { boardId: board.id, name: "points", type: "text" } });
-    const result = await writeCsvPlan(board.id, plan, admin);
+    const result = await writeCsvPlan(board.id, plan, admin, "Imported from CSV");
     expect(result).toMatchObject({ cards: 1, newFields: 0 });
     const card = await db.taskCard.findFirstOrThrow({ where: { column: { boardId: board.id } }, include: { fieldValues: true } });
     expect(card.fieldValues).toEqual([]);

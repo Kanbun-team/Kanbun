@@ -149,7 +149,7 @@ test("exports a board as JSON and CSV, and the JSON imports as a new board", asy
   const csv = readFileSync(await csvDownload.path(), "utf8");
   const lines = csv.replace(/^﻿/, "").split("\r\n");
   // The custom fields the CSV import created come after the built-in columns.
-  expect(lines[0]).toBe("title,description,column,priority,deadline,tags,assignees,checklist,created,archived,Team,Points");
+  expect(lines[0]).toBe("title,description,column,priority,deadline,tags,assignees,checklist,created,archived,estimate_minutes,spent_minutes,Team,Points");
   expect(csv).toContain('"Plan, the launch"');
   expect(lines.find((l) => l.startsWith("Field card three,"))).toMatch(/,Ops,4\.5$/);
 

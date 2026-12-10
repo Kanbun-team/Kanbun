@@ -98,6 +98,29 @@ test("a board owner estimates, logs time and runs the timer", async ({ page }) =
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(panel.getByRole("listitem").filter({ hasText: "removed 1h 30m logged by Marta Nowak" })).toBeVisible();
   await expect(time3.locator("[data-time-summary]")).toHaveText("1m spent of 2h");
+  await page.keyboard.press("Escape");
+
+  // The list view has a sortable Time column with a total under it.
+  await page.goto(boardUrl);
+  const view = page.getByRole("radiogroup", { name: "View" });
+  await view.getByRole("radio", { name: "List" }).click();
+  const table = page.getByRole("table", { name: "Cards on this board" });
+  await expect(table.getByRole("row").filter({ hasText: first })).toContainText("1m / 2h");
+  await expect(table.locator("[data-time-total]")).toContainText("Total");
+  const timeHeader = table.getByRole("columnheader", { name: "Time", exact: true });
+  await timeHeader.getByRole("button").click();
+  await expect(timeHeader).toHaveAttribute("aria-sort", "ascending");
+  expect(await axeViolations(page)).toEqual([]);
+  // The view is remembered per browser: put it back for the next test.
+  await view.getByRole("radio", { name: "Board" }).click();
+
+  // The insights page sums the board up by column and by person.
+  await page.goto(`${boardUrl}/insights`);
+  const summary = page.getByRole("region", { name: "Time", exact: true });
+  await expect(summary.getByTestId("time-estimate")).toHaveText(/h/);
+  await expect(summary.getByRole("table", { name: "By column" })).toContainText("Backlog");
+  await expect(summary.getByRole("table", { name: "By person" })).toContainText("Marta Nowak");
+  expect(await axeViolations(page)).toEqual([]);
 });
 
 test("an observer sees the time read only", async ({ page, browser }) => {

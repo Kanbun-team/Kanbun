@@ -11,6 +11,7 @@ import { priorityLabel } from "@/lib/labels";
 import { relativeDeadline } from "@/lib/deadline";
 import { sortRows, type ListRow, type SortDirection, type SortKey } from "@/lib/board-views";
 import { formatFieldValue, type FieldDef } from "@/lib/custom-fields";
+import { summarizeTime, timePill } from "@/lib/time-tracking";
 import type { ColumnDTO } from "./types";
 
 // Tags have no natural order, so that column is not sortable.
@@ -26,12 +27,29 @@ const HEADERS: [SortKey | null, DictKey, string][] = [
 
 const NO_FIELDS: FieldDef[] = [];
 
+// Time spent against the estimate, like the card face pill: amber once the
+// estimate is passed, said in words for screen readers.
+function TimeCell({ time, locale }: { time: ListRow["card"]["time"]; locale: Locale }) {
+  const pill = timePill(time, locale);
+  return (
+    <td className="px-3.5 py-2 align-top whitespace-nowrap text-sm tabular-nums">
+      {pill && (
+        <span className={pill.over ? "text-warning font-medium" : "text-ink-muted"}>
+          {pill.text}
+          {pill.over && <span className="sr-only">, {t("timeOverEstimate", locale)}</span>}
+        </span>
+      )}
+    </td>
+  );
+}
+
 // Every card on the board (after filters) as a sortable table. Clicking a
 // title opens the card in the side panel, like on the board.
 export default function ListView({
   boardId,
   columns,
   fields = NO_FIELDS,
+  showTime = false,
   locale,
   filtering,
 }: {
@@ -40,6 +58,8 @@ export default function ListView({
   columns: ColumnDTO[];
   /** The board's custom fields: one column each, after the built-in ones. */
   fields?: FieldDef[];
+  /** Whether the board has time logged or estimates: adds the Time column and its totals. */
+  showTime?: boolean;
   locale: Locale;
   filtering: boolean;
 }) {
@@ -63,6 +83,13 @@ export default function ListView({
     );
   }
 
+  // The last card with time lost it while the list was sorted by time.
+  if (sort.key === "time" && !showTime) setSort({ key: "column", direction: "ascending" });
+  const totals = showTime
+    ? summarizeTime(rows.map(({ card, columnIndex }) => ({ columnId: String(columnIndex), spent: card.time?.spent ?? 0, estimate: card.time?.estimate ?? null })))
+    : null;
+  const totalText = totals && timePill({ spent: totals.spent, estimate: totals.estimate || null }, locale);
+
   if (rows.length === 0) {
     return filtering ? null : <p className="text-ink-muted px-1">{t("listEmpty", locale)}</p>;
   }
@@ -80,6 +107,7 @@ export default function ListView({
           <tr className="border-b border-line">
             {[
               ...HEADERS.map(([key, label, width]) => [key, t(label, locale), width] as const),
+              ...(showTime ? [["time" as SortKey, t("timeTitle", locale), "min-w-[8rem]"] as const] : []),
               ...fields.map((f) => [`field:${f.id}` as SortKey, f.name, "min-w-[8rem]"] as const),
             ].map(([key, label, width]) => {
               if (!key) {
@@ -195,6 +223,7 @@ export default function ListView({
                     </span>
                   )}
                 </td>
+                {showTime && <TimeCell time={card.time} locale={locale} />}
                 {fields.map((f) => (
                   <td
                     key={f.id}
@@ -211,6 +240,18 @@ export default function ListView({
             );
           })}
         </tbody>
+        {totals && totalText && (
+          <tfoot>
+            <tr className="border-t border-line" data-time-total>
+              <th scope="row" colSpan={HEADERS.length} className="px-3.5 py-2 font-medium text-sm text-left">
+                {/* Stays in view when the table is scrolled sideways to the Time column. */}
+                <span className="sticky left-3.5">{t("listTimeTotal", locale)}</span>
+              </th>
+              <td className="px-3.5 py-2 whitespace-nowrap text-sm font-medium tabular-nums">{totalText.text}</td>
+              {fields.length > 0 && <td colSpan={fields.length} />}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

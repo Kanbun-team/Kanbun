@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { PrismaClient } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { createTestDb } from "./test-db";
+import { parseCsv } from "@/lib/csv";
+import { guessMapping, planCsvImport } from "@/lib/transfer/csv-import";
+import { kanbunExportSchema } from "@/lib/transfer/format";
 
 // Time tracking (Phase 9 item 6, docs/TIME_TRACKING.md): who may set the
 // estimate, log time, run the timer and delete entries (server actions and
@@ -55,6 +58,8 @@ const cardRoute = await import("@/app/api/v1/cards/[cardId]/route");
 const boardCardsRoute = await import("@/app/api/v1/boards/[boardId]/cards/route");
 const { trashCard, restoreTrashItem } = await import("@/server/trash");
 const { loadSharedBoard } = await import("@/server/share-links");
+const { boardCardsCsv, exportBoard } = await import("@/server/transfer/export");
+const { importBoards, writeCsvPlan } = await import("@/server/transfer/import");
 
 let db: PrismaClient;
 let cleanup: () => Promise<void>;
@@ -452,5 +457,103 @@ describe("REST API", () => {
     expect((await del(created.id, "owner")).status).toBe(204);
     expect((await del(created.id, "owner")).status).toBe(404);
     expect(await db.taskTimeEntry.count({ where: { cardId } })).toBe(1);
+  });
+});
+
+describe("board summary and exports", () => {
+  /** An estimate and three entries on two cards, one of them archived, and a running timer. */
+  async function seedTime() {
+    await db.taskCard.update({ where: { id: cardId }, data: { estimateMinutes: 60 } });
+    await db.taskCard.update({ where: { id: otherCardId }, data: { archivedAt: new Date() } });
+    const at = new Date("2026-12-01T08:00:00.000Z");
+    const entry = (card: string, userId: string | null, minutes: number, note: string | null = null) => ({
+      cardId: card,
+      userId,
+      startedAt: at,
+      endedAt: new Date(at.getTime() + minutes * 60_000),
+      minutes,
+      note,
+    });
+    await db.taskTimeEntry.createMany({
+      data: [
+        entry(cardId, users.member.id, 90, "Wireframes"),
+        entry(cardId, null, 15),
+        entry(otherCardId, users.owner.id, 30),
+        { cardId, userId: users.owner.id, startedAt: at },
+      ],
+    });
+  }
+
+  it("totals the board by column and person, archived cards too, without running timers", async () => {
+    await seedTime();
+    const summary = await tracking.boardTimeSummary(boardId);
+    expect(summary).toMatchObject({ spent: 135, estimate: 60, cards: 2, over: 1 });
+    expect([...summary.byColumn]).toEqual([[todo, { spent: 135, estimate: 60 }]]);
+    expect(summary.byPerson.map((p) => [p.name, p.spent])).toEqual([
+      ["member", 90],
+      ["owner", 30],
+      [null, 15],
+    ]);
+  });
+
+  it("keeps estimates and finished entries through a JSON export and import", async () => {
+    await seedTime();
+    const exported = (await exportBoard(boardId))!;
+    const file = kanbunExportSchema.parse(JSON.parse(JSON.stringify(exported)));
+    const cards = file.boards[0].columns[0].cards;
+    expect(cards[0].estimateMinutes).toBe(60);
+    expect(cards[0].timeEntries?.map((e) => [e.user, e.minutes, e.note])).toEqual(
+      expect.arrayContaining([
+        ["member", 90, "Wireframes"],
+        [null, 15, null],
+      ])
+    );
+    expect(cards[0].timeEntries).toHaveLength(2);
+
+    // A person who is not a user here: the importer logs it, naming them.
+    cards[1].timeEntries![0].user = "stranger";
+    const originallyBy = (name: string, date: string) => `Originally by ${name} on ${date}`;
+    const [copy] = await importBoards(file.boards, { id: users.admin.id, username: "admin" }, originallyBy);
+    const imported = await db.taskCard.findMany({
+      where: { column: { boardId: copy.boardId } },
+      orderBy: { position: "asc" },
+      include: { timeEntries: { orderBy: { minutes: "asc" } } },
+    });
+    expect(imported.map((c) => c.estimateMinutes)).toEqual([60, null]);
+    expect(imported[0].timeEntries.map((e) => [e.userId, e.minutes, e.note])).toEqual([
+      [null, 15, null],
+      [users.member.id, 90, "Wireframes"],
+    ]);
+    expect(imported[1].timeEntries.map((e) => [e.userId, e.minutes, e.note])).toEqual([
+      [users.admin.id, 30, "Originally by stranger on 2026-12-01"],
+    ]);
+    expect(imported[0].timeEntries.every((e) => e.endedAt !== null)).toBe(true);
+  });
+
+  it("writes minutes to CSV and reads them back", async () => {
+    await seedTime();
+    // A custom field with a name the time columns could be confused with.
+    await db.boardCustomField.create({ data: { boardId, name: "Time spent", type: "text", position: 0 } });
+    const [headers, ...rows] = parseCsv(boardCardsCsv((await exportBoard(boardId))!));
+    expect(headers.slice(10)).toEqual(["estimate_minutes", "spent_minutes", "Time spent"]);
+    expect(rows.map((r) => r.slice(10, 12))).toEqual([
+      ["60", "105"],
+      ["", "30"],
+    ]);
+
+    const mapping = guessMapping(headers, ["Time spent"]);
+    expect([mapping.estimate, mapping.spent]).toEqual([10, 11]);
+    const plan = planCsvImport(rows, mapping, { columns: ["To do"], tags: [], members: [] });
+    await db.board.update({ where: { id: boardId }, data: { columns: { create: { name: "Imported", position: 2 } } } });
+    await writeCsvPlan(boardId, { ...plan, cards: plan.cards.map((c) => ({ ...c, column: "Imported" })) }, users.owner, "Imported from CSV");
+    const imported = await db.taskCard.findMany({
+      where: { column: { boardId, name: "Imported" } },
+      orderBy: { position: "asc" },
+      include: { timeEntries: true },
+    });
+    expect(imported.map((c) => [c.estimateMinutes, c.timeEntries.map((e) => [e.userId, e.minutes, e.note])])).toEqual([
+      [60, [[users.owner.id, 105, "Imported from CSV"]]],
+      [null, [[users.owner.id, 30, "Imported from CSV"]]],
+    ]);
   });
 });

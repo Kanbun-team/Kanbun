@@ -202,7 +202,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* [#36](https://github.com/Kanbun-team/Kanbun/pull/36) left these out until custom fields existed; now they have somewhere to go.
    - *Size:* M.
 
-6. [ ] **Time tracking.** An estimate and the time spent per card, a simple timer, and totals in the card meta, the list view and the board summary. Out of scope: invoicing and billing.
+6. [x] **Time tracking.** An estimate and the time spent per card, a simple timer, and totals in the card meta, the list view and the board summary. Out of scope: invoicing and billing.
    - *Why now:* small teams that bill or plan by the hour keep a second tool open just for this.
    - *Size:* M.
 
