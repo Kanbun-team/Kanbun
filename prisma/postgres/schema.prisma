@@ -848,7 +848,12 @@ model BoardMailbox {
   // is no cleartext mode: the password never crosses the wire unencrypted.
   security      String    @default("tls")
   username      String
+  // password | google | microsoft. The last two sign in with OAuth2: the
+  // provider's own IMAP server, no password ("" in passwordEnc).
+  authType      String    @default("password")
   passwordEnc   String
+  // The OAuth2 refresh token, encrypted; null for a password mailbox.
+  oauthTokenEnc String?
   folder        String    @default("INBOX")
   // Null when the column was deleted: polling stops until one is chosen.
   columnId      String?

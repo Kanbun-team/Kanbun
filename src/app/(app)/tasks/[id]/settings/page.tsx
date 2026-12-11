@@ -16,6 +16,8 @@ import EmailToCardSettings from "@/components/board/EmailToCardSettings";
 import InboundAddressSettings from "@/components/board/InboundAddressSettings";
 import { inboundAddress, inboundConfig } from "@/lib/inbound-email";
 import { DEFAULT_PORT, EMAIL_FAILURE_LIMIT, isMailboxSecurity } from "@/lib/email-to-card";
+import { isMailOauthProvider, mailOauthProviders } from "@/lib/mail-oauth";
+import { MAIL_OAUTH_RESULTS } from "@/server/mail-oauth-connect";
 import { CHAT_EVENTS, CHAT_FAILURE_LIMIT, CHAT_HISTORY, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, parseChatEvents } from "@/lib/chat-notifications";
 import AutomationSettings from "@/components/board/AutomationSettings";
 import { isAutomationTrigger, parseActions } from "@/lib/automations";
@@ -85,10 +87,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function BoardSettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ mailbox?: string }>;
 }) {
   const { id } = await params;
+  // Set by the callback of a mailbox sign-in (/api/mail-oauth/callback).
+  const { mailbox: signInResult } = await searchParams;
   let access;
   try {
     access = await loadBoardAccess(id, "view");
@@ -140,6 +146,7 @@ export default async function BoardSettingsPage({
           port: true,
           security: true,
           username: true,
+          authType: true,
           folder: true,
           columnId: true,
           enabled: true,
@@ -409,12 +416,15 @@ export default async function BoardSettingsPage({
         columns={board.columns}
         failureLimit={EMAIL_FAILURE_LIMIT}
         defaultPorts={DEFAULT_PORT}
+        providers={mailOauthProviders()}
+        signInResult={MAIL_OAUTH_RESULTS.find((r) => r === signInResult) ?? null}
         locale={locale}
         mailbox={
           board.mailbox
             ? {
                 ...board.mailbox,
                 security: isMailboxSecurity(board.mailbox.security) ? board.mailbox.security : "tls",
+                authType: isMailOauthProvider(board.mailbox.authType) ? board.mailbox.authType : "password",
                 lastCheckedAt: board.mailbox.lastCheckedAt?.toISOString() ?? null,
                 lastSuccessAt: board.mailbox.lastSuccessAt?.toISOString() ?? null,
               }

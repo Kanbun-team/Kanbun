@@ -4,7 +4,7 @@ A board can be given an email mailbox. Kanbun checks it every few minutes and tu
 
 There are two ways to get mail onto a board, and a board can use either or both:
 
-- **A mailbox (IMAP)**: Kanbun reads a mailbox you already have, the way a mail app does, so it works with any provider that offers IMAP (your own mail server, Fastmail, Gmail or Microsoft 365 with an app password, and so on). Described first below.
+- **A mailbox (IMAP)**: Kanbun reads a mailbox you already have, the way a mail app does, so it works with any provider that offers IMAP (your own mail server, Fastmail, Gmail, Microsoft 365, and so on). It signs in with a password, or [with OAuth2 for Gmail and Microsoft 365](#gmail-and-microsoft-365-oauth2). Described first below.
 - **[An address per board](#an-address-per-board)**: a mail service or your mail server delivers the mail to Kanbun, so no board needs a mailbox of its own.
 
 Email to card is off until a board owner sets it up.
@@ -26,6 +26,42 @@ Email to card is off until a board owner sets it up.
 Each board has at most one mailbox. **Turn off** stops checking it, **Delete** removes the settings (cards already made stay, and nothing on the mail server changes). To change the password, type a new one and save; leave the field empty to keep the stored one.
 
 The settings show when the mailbox was last checked, the last successful check, and the last error, if any.
+
+## Gmail and Microsoft 365 (OAuth2)
+
+Microsoft 365 no longer accepts a password for IMAP, and Gmail takes one only as an app password with two-step verification on. Instead, Kanbun can sign in at the provider: the person who sets the mailbox up allows access once on Google's or Microsoft's own page, and Kanbun never sees the password. Password sign-in stays for every other IMAP server.
+
+### Instance setup (once, by whoever runs Kanbun)
+
+Register Kanbun as an application at the provider, then set the variables below and restart. Each provider is offered only when both its client ID and secret are set. `NEXTAUTH_URL` has to be Kanbun's public address, because the redirect URI to register is built from it:
+
+```
+https://kanbun.example.com/api/mail-oauth/callback
+```
+
+| Variable | Value |
+|---|---|
+| `IMAP_GOOGLE_CLIENT_ID`, `IMAP_GOOGLE_CLIENT_SECRET` | The Google OAuth client. |
+| `IMAP_MICROSOFT_CLIENT_ID`, `IMAP_MICROSOFT_CLIENT_SECRET` | The Microsoft Entra app registration. |
+| `IMAP_MICROSOFT_TENANT` | Optional. Your directory (tenant) ID or domain for an app registered for your organisation only. Default `common`, for a multi-tenant registration. |
+
+**Google.** In the [Google Cloud console](https://console.cloud.google.com/), create a project, set up the OAuth consent screen with the scope `https://mail.google.com/`, and create an OAuth client of type **Web application** with the redirect URI above. Google treats this scope as [restricted](https://support.google.com/cloud/answer/13464325), which matters for how you publish the app:
+
+- With Google Workspace, set the user type to **Internal**. An app used only inside your organisation [needs no verification](https://support.google.com/cloud/answer/13464323).
+- Otherwise the user type is **External**. While its publishing status is **Testing**, Google makes the sign-in expire after **7 days**, and the mailbox switches off every week. Publish the app ("In production") to avoid that. An unverified app shows a warning when signing in and is limited to 100 users; [verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) lifts both, and is a long process for this scope.
+
+**Microsoft 365.** In the [Microsoft Entra admin center](https://entra.microsoft.com/), under **App registrations**, register an application with a **Web** redirect URI (above). Under **API permissions** add the delegated permissions `IMAP.AccessAsUser.All` and `offline_access`, and under **Certificates & secrets** create a client secret. Copy the secret's value, not its ID. Secrets expire (after 24 months at most), so note the date: when it passes, checks fail until you set a new one. Your organisation may require an administrator to consent to the app, and IMAP has to be enabled for the mailbox.
+
+### For a board
+
+In **Settings**, section **Email to card**, choose **Google** or **Microsoft 365** under **Sign-in**, enter the mailbox address, the folder and the column, and click **Sign in with …**. Sign in at the provider and allow access. Back in Kanbun, click **Test connection**, then **Turn on**.
+
+- The IMAP server is always the provider's own (`imap.gmail.com` or `outlook.office365.com`, port 993, TLS).
+- **A shared mailbox** (Microsoft 365): enter the shared mailbox's address and sign in with an account that has full access to it.
+- **The access covers the whole account**, not one folder. Use a mailbox meant only for the board, and keep in mind that board owners can change the folder.
+- Changing the folder or column needs no new sign-in; changing the address does.
+- If the sign-in expires or is revoked (the password was changed, access was removed, or the token went unused for too long), the mailbox switches off at once. Click **Sign in again**, then **Turn on**.
+- To withdraw access altogether, delete the mailbox in Kanbun and remove the app in the account's security settings at the provider.
 
 ## An address per board
 
@@ -121,13 +157,14 @@ Card text written by Kanbun itself ("From:", "(no subject)", "Attachments not ke
 
 ## Failures
 
-A check fails when Kanbun can not connect, the server refuses the sign-in, the folder does not exist, or the connection drops. Each failure is written to the admin audit log (`emailToCard.failure`, with the kind: `connection`, `auth`, `folder`, `password`) and shown in the settings. After a failure the next check waits longer (2, 4, 8 minutes and so on, at most an hour). After **10 failed checks in a row** the mailbox is switched off (`emailToCard.disable`, marked automatic); fix the settings, test, and turn it on again. A successful check resets the count.
+A check fails when Kanbun can not connect, the server refuses the sign-in, the folder does not exist, or the connection drops. For a mailbox signed in with OAuth2 it also fails when no access token can be got (kinds `oauth` and `expired`; the second switches the mailbox off at once). Each failure is written to the admin audit log (`emailToCard.failure`, with the kind: `connection`, `auth`, `folder`, `password`) and shown in the settings. After a failure the next check waits longer (2, 4, 8 minutes and so on, at most an hour). After **10 failed checks in a row** the mailbox is switched off (`emailToCard.disable`, marked automatic); fix the settings, test, and turn it on again. A successful check resets the count.
 
 If the target column is deleted, the mailbox switches off at once (there is nowhere to put cards); choose another column, save, and turn it on again. Changing `AUTH_SECRET` makes the stored password unreadable; checks then fail with "The password can not be read" until you enter it again.
 
 ## Security
 
 - **The password is a credential.** It is stored encrypted (AES-256-GCM with a key derived from `AUTH_SECRET`, its own key separate from other secrets) and never shown again: the settings page only knows that one is set. It is not part of the audit log, the REST API or board exports, and it is masked in error messages.
+- **So is an OAuth2 refresh token.** It is stored the same way under its own key, sent only to the provider's token endpoint, and removed when the mailbox is deleted or changed to a password. Access tokens are kept in memory only and sent only to the provider's own IMAP server. The sign-in is protected with `state` and PKCE in an encrypted, ten-minute cookie, and only the person who started it, still an owner of the board, can finish it.
 - **Inbound addresses.** The endpoint takes mail only with the instance secret (compared in constant time) or Mailgun's signature. A board's address is a random 100-bit name; anyone who knows it can add cards, and nothing else. It is stored as it is, so owners and admins can read it again; the audit log has only its first characters (`inboundEmail.create`, `.rotate`, `.update`, `.enable`, `.disable`, `.delete`). Deleting a board and restoring it keeps the address.
 - **Only board owners and admins** can see or change the settings, test the connection, or turn the mailbox on or off. Members, observers and guests can not. Email to card is not part of the REST API.
 - **Same network rules as webhooks.** The IMAP server must be a public address: loopback, private, link-local (including cloud metadata at `169.254.169.254`), carrier-grade NAT and other reserved addresses are refused, for IPv4 and IPv6. The host name is resolved and checked right before each connection, and Kanbun connects to the address it checked (the TLS certificate is still verified against the host name). A mail server on your own network needs `WEBHOOK_ALLOW_PRIVATE=1`; see [API.md](API.md#allowed-addresses) for what that allows.
@@ -146,4 +183,4 @@ The check runs as a background job. With several Kanbun instances (`REDIS_URL` s
 
 - An SMTP server inside Kanbun: an inbound address needs a mail service or a mail server in front of it.
 - A helpdesk: replying from the card by email, threading replies into an existing card, or tracking the sender as a contact.
-- OAuth2 sign-in for IMAP (Gmail and Microsoft 365 need an app password for now).
+- OAuth2 for other providers than Google and Microsoft 365, and reading Gmail through the Gmail API instead of IMAP.

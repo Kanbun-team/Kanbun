@@ -79,3 +79,40 @@ test("email to card: save a mailbox, test it, turn it on and off, delete it", as
   await expect(toast(page)).toContainText("Mailbox removed");
   await expect(section.getByRole("button", { name: "Test connection" })).toHaveCount(0);
 });
+
+// Sign-in with Google as far as it can go without Google: the browser leaves
+// with the right request and comes back refused. The exchange of the code and
+// polling with tokens are covered by src/server/__tests__/mail-oauth.test.ts.
+test("email to card: sign in with Google, cancelled at Google", async ({ page }) => {
+  let asked: URL | null = null;
+  await page.route("https://accounts.google.com/**", async (route) => {
+    asked = new URL(route.request().url());
+    const back = new URL(asked.searchParams.get("redirect_uri")!);
+    back.searchParams.set("error", "access_denied");
+    back.searchParams.set("state", asked.searchParams.get("state")!);
+    await route.fulfill({ contentType: "text/html", body: `<meta http-equiv="refresh" content="0;url=${back.toString().replace(/&/g, "&amp;")}">` });
+  });
+
+  await loginAs(page, "admin");
+  await openDemoBoard(page);
+  await page.goto(`${page.url()}/settings`);
+
+  const section = page.getByRole("region", { name: "Email to card" });
+  const form = section.getByRole("form", { name: "Email to card" });
+  await form.getByLabel("Sign-in").selectOption({ label: "Google" });
+  // No server or password to type: Google's own is used.
+  await expect(form.getByLabel("IMAP server")).toHaveCount(0);
+  await expect(form.getByLabel("Password")).toHaveCount(0);
+  await form.getByLabel("Mailbox address").fill("board@example.com");
+
+  const violations = await axeViolations(page);
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+
+  await form.getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(section.getByRole("status")).toHaveText("Sign-in was cancelled. Nothing changed.");
+  expect(asked!.searchParams.get("scope")).toBe("https://mail.google.com/");
+  expect(asked!.searchParams.get("login_hint")).toBe("board@example.com");
+  expect(asked!.searchParams.get("code_challenge_method")).toBe("S256");
+  await expect(page).toHaveURL(/\/settings#email-to-card$/);
+  await expect(section.getByRole("button", { name: "Test connection" })).toHaveCount(0);
+});
