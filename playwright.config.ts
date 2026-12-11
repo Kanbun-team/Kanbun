@@ -48,6 +48,9 @@ export default defineConfig({
         WEBHOOK_ALLOW_PRIVATE: "1",
         INBOUND_EMAIL_DOMAIN: "in.example.com",
         INBOUND_EMAIL_SECRET: "e2e-only-inbound-secret-not-for-production",
+        // Mailbox sign-in is offered; the test answers for Google itself.
+        IMAP_GOOGLE_CLIENT_ID: "e2e-client-id",
+        IMAP_GOOGLE_CLIENT_SECRET: "e2e-only-client-secret",
       },
     },
     {

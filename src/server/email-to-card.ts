@@ -10,8 +10,10 @@
 // flagged \Seen on the server. Nothing is ever sent back: no replies, no
 // bounces, no moves or deletes.
 //
-// The password is a credential: stored encrypted (secret-box, its own
-// purpose key) and decrypted only to sign in. The connection goes to an
+// A mailbox signs in with a password or, for Gmail and Microsoft 365, with
+// OAuth2 (src/server/mail-oauth.ts). Both the password and the refresh token
+// are credentials: stored encrypted (secret-box, their own purpose keys) and
+// decrypted only to sign in. The connection goes to an
 // address that was resolved and checked here (the SSRF guard: public
 // addresses only unless WEBHOOK_ALLOW_PRIVATE=1), with TLS verified against
 // the host name. A mailbox whose polls fail EMAIL_FAILURE_LIMIT times in a
@@ -40,6 +42,16 @@ import {
   nextCheckAt,
   type MailboxSecurity,
 } from "@/lib/email-to-card";
+import { MAIL_OAUTH_IMAP, MAIL_OAUTH_LABEL, isMailOauthProvider, mailOauthConfig } from "@/lib/mail-oauth";
+import {
+  MailOauthError,
+  cacheMailToken,
+  cachedMailToken,
+  decryptMailboxToken,
+  encryptMailboxToken,
+  forgetMailToken,
+  refreshMailToken,
+} from "@/server/mail-oauth";
 import { audit } from "@/server/audit";
 import { logActivity } from "@/server/activity";
 import { maxAttachmentBytes } from "@/server/attachment-storage";
@@ -65,7 +77,9 @@ export interface MailboxConnection {
   port: number;
   security: MailboxSecurity;
   username: string;
-  password: string;
+  /** One of the two: a password, or an OAuth2 access token. */
+  password?: string;
+  accessToken?: string;
   folder: string;
   /** Largest message (or literal) accepted from the server, in bytes. */
   maxBytes: number;
@@ -134,7 +148,7 @@ export const imapConnector: MailConnector = async (c) => {
     doSTARTTLS: c.security === "starttls" ? true : undefined,
     // Certificates are checked against the name that was typed, not the address.
     servername: isIP(c.host) ? undefined : c.host,
-    auth: { user: c.username, pass: c.password },
+    auth: c.accessToken ? { user: c.username, accessToken: c.accessToken } : { user: c.username, pass: c.password },
     logger: false,
     disableAutoIdle: true,
     clientInfo: { name: "Kanbun" },
@@ -384,7 +398,9 @@ const mailboxSelect = {
   port: true,
   security: true,
   username: true,
+  authType: true,
   passwordEnc: true,
+  oauthTokenEnc: true,
   folder: true,
   columnId: true,
   enabled: true,
@@ -409,21 +425,69 @@ export interface PollResult {
   error: string | null;
 }
 
-/** The connection details for a stored mailbox, or a reason it can not be used. */
-function connectionFor(m: LoadedMailbox): MailboxConnection | MailboxError {
-  const password = decryptMailboxPassword(m.passwordEnc);
-  if (password === null) {
-    return new MailboxError("The password can not be read (AUTH_SECRET changed?). Enter it again.", "password");
-  }
-  return {
-    host: m.host,
-    port: m.port,
-    security: isMailboxSecurity(m.security) ? m.security : "tls",
+/**
+ * The connection details for a stored mailbox, or a reason it can not be
+ * used. An OAuth2 mailbox gets an access token here, and keeps the new refresh
+ * token when the provider rotates it.
+ */
+async function connectionFor(db: Db, m: LoadedMailbox, fetcher?: typeof fetch): Promise<MailboxConnection | MailboxError> {
+  const common = {
     username: m.username,
-    password,
     folder: m.folder || DEFAULT_FOLDER,
     maxBytes: maxMessageBytes(maxAttachmentBytes()),
   };
+  if (!isMailOauthProvider(m.authType)) {
+    const password = decryptMailboxPassword(m.passwordEnc);
+    if (password === null) {
+      return new MailboxError("The password can not be read (AUTH_SECRET changed?). Enter it again.", "password");
+    }
+    return {
+      ...common,
+      host: m.host,
+      port: m.port,
+      security: isMailboxSecurity(m.security) ? m.security : "tls",
+      password,
+    };
+  }
+
+  const config = mailOauthConfig(m.authType);
+  if (!config) {
+    return new MailboxError(`Sign-in with ${MAIL_OAUTH_LABEL[m.authType]} is no longer set up on this instance.`, "oauth");
+  }
+  const stored = m.oauthTokenEnc ?? "";
+  const refreshToken = decryptMailboxToken(stored);
+  if (refreshToken === null) {
+    return new MailboxError("The saved sign-in can not be read (AUTH_SECRET changed?). Connect the mailbox again.", "expired");
+  }
+  let accessToken = cachedMailToken(m.id, stored);
+  if (!accessToken) {
+    let tokens;
+    try {
+      tokens = await refreshMailToken(config, refreshToken, fetcher);
+    } catch (err) {
+      if (!(err instanceof MailOauthError)) throw err;
+      return new MailboxError(err.message, err.kind === "client" ? "oauth" : err.kind);
+    }
+    let current = stored;
+    if (tokens.refreshToken && tokens.refreshToken !== refreshToken) {
+      current = encryptMailboxToken(tokens.refreshToken);
+      // Not when someone signed in again meanwhile: theirs is newer.
+      await db.boardMailbox.updateMany({ where: { id: m.id, oauthTokenEnc: stored }, data: { oauthTokenEnc: current } });
+    }
+    cacheMailToken(m.id, current, tokens);
+    accessToken = tokens.accessToken;
+  }
+  // The provider's own server, whatever the row says: the token goes nowhere else.
+  return { ...common, ...MAIL_OAUTH_IMAP[m.authType], accessToken };
+}
+
+/** The error text of a failed connection, without credentials. */
+function connectionError(err: unknown, conn: MailboxConnection, mailboxId: string): string {
+  if (conn.accessToken && (err as { authenticationFailed?: boolean } | null)?.authenticationFailed) {
+    forgetMailToken(mailboxId);
+    return "Sign-in failed: check that the address belongs to the account you signed in with, and that IMAP is on for it.";
+  }
+  return errorText(err, [conn.password ?? "", conn.accessToken ?? ""]);
 }
 
 function kindOf(err: unknown): string {
@@ -467,7 +531,10 @@ async function recordMessageProblem(db: Db, m: LoadedMailbox, kind: string, erro
  * conditional update on lastCheckedAt, so two workers never poll the same
  * mailbox at once. Never throws.
  */
-export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: MailConnector; now?: Date } = {}): Promise<PollResult | null> {
+export async function pollMailbox(
+  mailboxId: string,
+  opts: { db?: Db; connect?: MailConnector; now?: Date; fetch?: typeof fetch } = {}
+): Promise<PollResult | null> {
   const db = opts.db ?? prisma;
   const connect = opts.connect ?? imapConnector;
   const now = opts.now ?? new Date();
@@ -490,10 +557,12 @@ export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: 
     await switchOff(db, m, "no target column");
     return result;
   }
-  const conn = connectionFor(m);
+  const conn = await connectionFor(db, m, opts.fetch);
   if (conn instanceof MailboxError) {
     result.error = conn.message;
     await recordFailure(db, m, conn.kind, conn.message);
+    // Trying again can not help until someone signs in again.
+    if (conn.kind === "expired") await switchOff(db, m, "the sign-in expired or was revoked");
     return result;
   }
 
@@ -552,7 +621,7 @@ export async function pollMailbox(mailboxId: string, opts: { db?: Db; connect?: 
     }
     result.ok = true;
   } catch (err) {
-    result.error = errorText(err, [conn.password]);
+    result.error = connectionError(err, conn, m.id);
     await recordFailure(db, m, kindOf(err), result.error);
   } finally {
     await session?.close().catch(() => {});
@@ -589,7 +658,9 @@ export async function announceMailCards(db: Db, boardId: string, cards: { id: st
  * POLL_INTERVAL_MS, longer after failures), one after the other, and prunes
  * old dedupe records.
  */
-export async function runEmailToCard(opts: { db?: Db; connect?: MailConnector; now?: Date } = {}): Promise<void> {
+export async function runEmailToCard(
+  opts: { db?: Db; connect?: MailConnector; now?: Date; fetch?: typeof fetch } = {}
+): Promise<void> {
   const db = opts.db ?? prisma;
   const now = opts.now ?? new Date();
   const mailboxes = await db.boardMailbox.findMany({
@@ -612,19 +683,19 @@ export async function runEmailToCard(opts: { db?: Db; connect?: MailConnector; n
  */
 export async function testMailbox(
   mailboxId: string,
-  opts: { db?: Db; connect?: MailConnector } = {}
+  opts: { db?: Db; connect?: MailConnector; fetch?: typeof fetch } = {}
 ): Promise<{ ok: true; unseen: number } | { ok: false; error: string }> {
   const db = opts.db ?? prisma;
   const m = await db.boardMailbox.findUnique({ where: { id: mailboxId }, select: mailboxSelect });
   if (!m) return { ok: false, error: "The mailbox no longer exists." };
-  const conn = connectionFor(m);
+  const conn = await connectionFor(db, m, opts.fetch);
   if (conn instanceof MailboxError) return { ok: false, error: conn.message };
   let session: MailSession | null = null;
   try {
     session = await (opts.connect ?? imapConnector)(conn);
     return { ok: true, unseen: await session.countUnseen() };
   } catch (err) {
-    return { ok: false, error: errorText(err, [conn.password]) };
+    return { ok: false, error: connectionError(err, conn, m.id) };
   } finally {
     await session?.close().catch(() => {});
   }

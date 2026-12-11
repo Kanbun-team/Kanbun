@@ -44,6 +44,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - A message becomes the same card as from a mailbox, with attachments, column rules and notifications; the same message delivered again makes no second card. A deleted column sends cards to the first one. Up to 100 messages an hour per address.
   - Database migration for SQLite and PostgreSQL: `BoardInboundAddress` and `BoardInboundMessage`.
 
+- OAuth2 for IMAP, Phase 9 item 4 of the [roadmap](docs/ROADMAP.md) ([docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#gmail-and-microsoft-365-oauth2)), so email to card works with Gmail and Microsoft 365 without an app password:
+  - Off until the instance registers an app with the provider and sets `IMAP_GOOGLE_CLIENT_ID` and `IMAP_GOOGLE_CLIENT_SECRET`, or `IMAP_MICROSOFT_CLIENT_ID` and `IMAP_MICROSOFT_CLIENT_SECRET` (with an optional `IMAP_MICROSOFT_TENANT`). The redirect URI is `<NEXTAUTH_URL>/api/mail-oauth/callback`.
+  - Board settings, section **Email to card**, then gets a **Sign-in** choice. A Google or Microsoft 365 mailbox is signed in at the provider, shared Microsoft 365 mailboxes included; password mailboxes work as before.
+  - The refresh token is stored encrypted and never shown. A sign-in that expired or was revoked switches the mailbox off at once, with the reason.
+  - Database migration for SQLite and PostgreSQL: `BoardMailbox.authType` and `BoardMailbox.oauthTokenEnc`.
+
 ## [1.6.0] - 2026-12-07
 
 Phase 8 of the [roadmap](docs/ROADMAP.md): Connect. Calendar feeds, read-only share links, chat notifications for Slack, Discord and Mattermost, observer and guest roles, custom fields, Jira import and email to card.

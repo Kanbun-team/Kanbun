@@ -194,7 +194,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* named as the follow-up in [#37](https://github.com/Kanbun-team/Kanbun/pull/37); many self-hosted instances cannot give each board an IMAP mailbox.
    - *Size:* M.
 
-4. [ ] **OAuth2 for IMAP.** Gmail and Microsoft 365 mailboxes connect with OAuth instead of app passwords. Password sign-in stays for other IMAP servers.
+4. [x] **OAuth2 for IMAP.** Gmail and Microsoft 365 mailboxes connect with OAuth instead of app passwords. Password sign-in stays for other IMAP servers.
    - *Why now:* Microsoft 365 no longer accepts passwords for IMAP and Gmail only takes app passwords with two-step verification on, so [#37](https://github.com/Kanbun-team/Kanbun/pull/37) cannot reach the two most common mail providers without a workaround.
    - *Size:* M.
 

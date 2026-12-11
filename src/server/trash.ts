@@ -168,6 +168,9 @@ interface BoardSnapshot {
     security: string;
     username: string;
     passwordEnc: string;
+    /** Added in v1.7, absent before: "password". The token stays encrypted. */
+    authType?: string;
+    oauthTokenEnc?: string | null;
     folder: string;
     columnId: string | null;
     createdById: string | null;
@@ -530,6 +533,8 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
             security: board.mailbox.security,
             username: board.mailbox.username,
             passwordEnc: board.mailbox.passwordEnc,
+            authType: board.mailbox.authType,
+            oauthTokenEnc: board.mailbox.oauthTokenEnc,
             folder: board.mailbox.folder,
             columnId: board.mailbox.columnId,
             createdById: board.mailbox.createdById,
@@ -818,6 +823,8 @@ async function restoreMailbox(tx: Tx, b: BoardSnapshot) {
       security: m.security,
       username: m.username,
       passwordEnc: m.passwordEnc,
+      authType: m.authType ?? "password",
+      oauthTokenEnc: m.oauthTokenEnc ?? null,
       folder: m.folder,
       columnId: column,
       enabled: false,
