@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { exportBoardSchema } from "@/lib/transfer/format";
 import {
   detectJiraFormat,
+  jiraFieldInfo,
   JIRA_KEY_FIELD,
   JiraFormatError,
   jiraDateTime,
@@ -19,6 +20,7 @@ import { parseXml, XmlError } from "@/lib/transfer/safe-xml";
 
 const XML = readFileSync(path.join(__dirname, "fixtures", "jira-export.xml"), "utf8");
 const JSON_TEXT = readFileSync(path.join(__dirname, "fixtures", "jira-search.json"), "utf8");
+const AGILE = readFileSync(path.join(__dirname, "fixtures", "jira-agile.json"), "utf8");
 
 // marta and admin have Kanbun accounts; "former" is deactivated (an author, never assignable).
 const USERS: Record<string, string> = {
@@ -260,5 +262,111 @@ describe("Jira format errors", () => {
     expect(code(() => parseJiraFile("<rss><channel></rss>"))).toBe("invalidXml");
     expect(code(() => parseJiraFile("<html><body/></html>"))).toBe("notJira");
     expect(looksLikeJiraJson({ format: "kanbun-export" })).toBe(false);
+  });
+});
+
+describe("Jira agile data", () => {
+  it("reads epics, sprints, story points, components and versions from the JSON", () => {
+    const project = parseJiraFile(AGILE);
+    const byKey = Object.fromEntries(project.issues.map((i) => [i.key, i]));
+    // A Cloud parent of type Epic is the epic, not a parent of a subtask.
+    expect(byKey["SHOP-2"]).toMatchObject({
+      issueType: "Story",
+      parentKey: null,
+      isSubtask: false,
+      epicKey: "SHOP-1",
+      epicName: "Checkout redesign",
+      sprint: "Sprint 2",
+      storyPoints: 5,
+      components: ["Frontend"],
+      fixVersions: ["2.0", "2.1"],
+    });
+    // A parent outside the file with issue type Epic, and a future sprint.
+    expect(byKey["SHOP-3"]).toMatchObject({ epicKey: "SHOP-9", epicName: "Payments", sprint: "Sprint 3", storyPoints: 2.5 });
+    expect(byKey["SHOP-4"]).toMatchObject({ parentKey: "SHOP-2", isSubtask: true, epicKey: null });
+    // The Epic Link field (named through `names`) and an old Server sprint string.
+    expect(byKey["SHOP-5"]).toMatchObject({ epicKey: "SHOP-1", epicName: "Checkout redesign", sprint: "Sprint 1" });
+    // "Team size" is a number field, but not story points.
+    expect(byKey["SHOP-1"]).toMatchObject({ storyPoints: null, sprint: null, epicKey: null });
+  });
+
+  it("finds sprints by their shape without names, but no story points", () => {
+    const raw = JSON.parse(AGILE);
+    delete raw.names;
+    const byKey = Object.fromEntries(parseJiraFile(JSON.stringify(raw)).issues.map((i) => [i.key, i]));
+    expect(byKey["SHOP-2"]).toMatchObject({ sprint: "Sprint 2", storyPoints: null, epicKey: "SHOP-1" });
+    expect(byKey["SHOP-5"]).toMatchObject({ sprint: "Sprint 1", epicKey: null });
+  });
+
+  it("reads the same from the XML export, and turns children of an epic into cards", () => {
+    const xml = `<rss><channel>
+      <item><key>A-1</key><summary>Big thing</summary><type>Epic</type><status>Open</status></item>
+      <item><key>A-2</key><summary>Part</summary><type>Story</type><parent>A-1</parent><status>Open</status>
+        <component>API</component><component>Web</component><fixVersion>1.0</fixVersion>
+        <customfields>
+          <customfield id="customfield_10004" key="com.atlassian.jira.plugin.system.customfieldtypes:float">
+            <customfieldname>Story Points</customfieldname><customfieldvalues><customfieldvalue>3.0</customfieldvalue></customfieldvalues>
+          </customfield>
+          <customfield id="customfield_10101" key="com.pyxis.greenhopper.jira:gh-sprint">
+            <customfieldname>Sprint</customfieldname>
+            <customfieldvalues><customfieldvalue id="1">Sprint 1</customfieldvalue><customfieldvalue id="2">Sprint 2</customfieldvalue></customfieldvalues>
+          </customfield>
+        </customfields>
+      </item>
+      <item><key>A-3</key><summary>Other</summary><type>Task</type><status>Open</status>
+        <customfields><customfield id="customfield_10008" key="com.pyxis.greenhopper.jira:gh-epic-link">
+          <customfieldname>Epic Link</customfieldname><customfieldvalues><customfieldvalue>A-1</customfieldvalue></customfieldvalues>
+        </customfield></customfields>
+      </item>
+    </channel></rss>`;
+    const project = parseJiraFile(xml);
+    const [, part, other] = project.issues;
+    expect(part).toMatchObject({
+      issueType: "Story",
+      isSubtask: false,
+      parentKey: null,
+      epicKey: "A-1",
+      epicName: "Big thing",
+      components: ["API", "Web"],
+      fixVersions: ["1.0"],
+      storyPoints: 3,
+      sprint: "Sprint 2",
+    });
+    expect(other).toMatchObject({ epicKey: "A-1", epicName: "Big thing" });
+    const { board, stats } = mapJiraProject(project, opts);
+    expect(stats.cards).toBe(3);
+    expect(stats.checklistItems).toBe(0);
+    expect(board.fields).toEqual([{ name: JIRA_KEY_FIELD, type: "text" }]);
+  });
+
+  it("describes the fields and fills the chosen ones", () => {
+    const project = parseJiraFile(AGILE);
+    const info = Object.fromEntries(jiraFieldInfo(project).map((f) => [f.attr, f]));
+    // SHOP-4 is a checklist item, so it does not count.
+    expect(info.storyPoints).toEqual({ attr: "storyPoints", cards: 2, values: 2, type: "number", compatible: ["number", "text"] });
+    expect(info.issueType).toEqual({ attr: "issueType", cards: 4, values: 4, type: "dropdown", compatible: ["dropdown", "text"] });
+    expect(info.components).toMatchObject({ cards: 2, values: 2, type: "text", compatible: ["text"] });
+    expect(info.epic).toMatchObject({ cards: 3, values: 2, type: "dropdown" });
+
+    const { board } = mapJiraProject(project, {
+      ...opts,
+      fields: [
+        { attr: "epic", name: "Epic", type: "dropdown" },
+        { attr: "storyPoints", name: "Points", type: "text" },
+        { attr: "components", name: "Components", type: "text" },
+        { attr: "issueType", name: JIRA_KEY_FIELD, type: "text" }, // never over the key
+      ],
+    });
+    expect(exportBoardSchema.safeParse(board).success).toBe(true);
+    expect(board.fields).toEqual([
+      { name: JIRA_KEY_FIELD, type: "text" },
+      { name: "Epic", type: "dropdown", options: ["Checkout redesign", "Payments"] },
+      { name: "Points", type: "text", options: [] },
+      { name: "Components", type: "text", options: [] },
+    ]);
+    const cards = Object.fromEntries(board.columns.flatMap((c) => c.cards ?? []).map((c) => [c.id, c.fields]));
+    expect(cards["SHOP-2"]).toEqual({ [JIRA_KEY_FIELD]: "SHOP-2", Epic: "Checkout redesign", Points: "5", Components: "Frontend" });
+    expect(cards["SHOP-3"]).toEqual({ [JIRA_KEY_FIELD]: "SHOP-3", Epic: "Payments", Points: "2.5", Components: "Backend, Frontend" });
+    expect(cards["SHOP-1"]).toEqual({ [JIRA_KEY_FIELD]: "SHOP-1" });
   });
 });

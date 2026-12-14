@@ -1,0 +1,83 @@
+{
+  "expand": "schema,names",
+  "startAt": 0,
+  "maxResults": 50,
+  "total": 5,
+  "names": {
+    "summary": "Summary",
+    "customfield_10016": "Story point estimate",
+    "customfield_10020": "Sprint",
+    "customfield_10014": "Epic Link",
+    "customfield_10099": "Team size"
+  },
+  "issues": [
+    {
+      "key": "SHOP-1",
+      "self": "https://shop.atlassian.net/rest/api/3/issue/20001",
+      "fields": {
+        "summary": "Checkout redesign",
+        "issuetype": { "name": "Epic", "subtask": false, "hierarchyLevel": 1 },
+        "project": { "key": "SHOP", "name": "Web Shop" },
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "customfield_10099": 7
+      }
+    },
+    {
+      "key": "SHOP-2",
+      "self": "https://shop.atlassian.net/rest/api/3/issue/20002",
+      "fields": {
+        "summary": "Card form",
+        "issuetype": { "name": "Story", "subtask": false, "hierarchyLevel": 0 },
+        "parent": { "key": "SHOP-1", "fields": { "summary": "Checkout redesign", "issuetype": { "name": "Epic", "hierarchyLevel": 1 } } },
+        "project": { "key": "SHOP", "name": "Web Shop" },
+        "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+        "components": [{ "name": "Frontend" }],
+        "fixVersions": [{ "name": "2.0" }, { "name": "2.1" }],
+        "customfield_10016": 5,
+        "customfield_10020": [
+          { "id": 1, "name": "Sprint 1", "state": "closed", "boardId": 3 },
+          { "id": 2, "name": "Sprint 2", "state": "active", "boardId": 3 }
+        ]
+      }
+    },
+    {
+      "key": "SHOP-3",
+      "self": "https://shop.atlassian.net/rest/api/3/issue/20003",
+      "fields": {
+        "summary": "Payment errors",
+        "issuetype": { "name": "Bug", "subtask": false },
+        "parent": { "key": "SHOP-9", "fields": { "summary": "Payments", "issuetype": { "name": "Epic" } } },
+        "project": { "key": "SHOP", "name": "Web Shop" },
+        "status": { "name": "To Do", "statusCategory": { "key": "new" } },
+        "components": [{ "name": "Backend" }, { "name": "Frontend" }],
+        "fixVersions": [{ "name": "2.0" }],
+        "customfield_10016": 2.5,
+        "customfield_10020": [{ "id": 3, "name": "Sprint 3", "state": "future", "boardId": 3 }]
+      }
+    },
+    {
+      "key": "SHOP-4",
+      "self": "https://shop.atlassian.net/rest/api/3/issue/20004",
+      "fields": {
+        "summary": "Validate card number",
+        "issuetype": { "name": "Subtask", "subtask": true },
+        "parent": { "key": "SHOP-2", "fields": { "summary": "Card form", "issuetype": { "name": "Story" } } },
+        "project": { "key": "SHOP", "name": "Web Shop" },
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10016": 1
+      }
+    },
+    {
+      "key": "SHOP-5",
+      "self": "https://shop.atlassian.net/rest/api/3/issue/20005",
+      "fields": {
+        "summary": "Old ticket",
+        "issuetype": { "name": "Task", "subtask": false },
+        "project": { "key": "SHOP", "name": "Web Shop" },
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10014": "SHOP-1",
+        "customfield_10020": ["com.atlassian.greenhopper.service.sprint.Sprint@1a2b[id=1,rapidViewId=3,state=CLOSED,name=Sprint 1,startDate=2026-10-01]"]
+      }
+    }
+  ]
+}
