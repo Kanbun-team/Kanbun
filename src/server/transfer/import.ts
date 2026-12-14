@@ -91,7 +91,8 @@ async function createBoardRow(tx: Tx, board: ImportBoard, importer: Importer): P
  *
  * With `intoBoardId` the content is added to that existing board instead
  * (the caller checked the importer may manage it): columns, tags and custom
- * fields are matched by name (ignoring case) and created when missing, cards
+ * fields are matched by name (ignoring case) and created when missing (a
+ * dropdown of the board gains the options it lacks), cards
  * go to the end of their columns, and nobody is added to the board: people
  * who are not members already are left out (reported as unmatched). The
  * board's own settings (name, color, members) stay as they are.
@@ -175,7 +176,31 @@ export async function writeBoard(
   }
   for (const f of board.fields) {
     const key = f.name.trim().toLowerCase();
-    if (!key || fieldByName.has(key) || fieldRows >= MAX_FIELDS_PER_BOARD) continue;
+    const existing = key ? fieldByName.get(key) : undefined;
+    if (existing) {
+      // A dropdown of the board gains the options the file uses that it
+      // lacks (up to the limit), so those values are not dropped.
+      if (existing.type === "dropdown" && f.type === "dropdown") {
+        const have = new Set(existing.options.map((o) => o.name.toLowerCase()));
+        const missing = cleanOptionNames(f.options).filter((name) => !have.has(name.toLowerCase()));
+        const added = missing.slice(0, Math.max(0, MAX_FIELD_OPTIONS - existing.options.length));
+        if (added.length > 0) {
+          const ids = existing.options.map((o) => o.id);
+          const options = [
+            ...existing.options,
+            ...added.map((name) => {
+              const id = newOptionId(ids);
+              ids.push(id);
+              return { id, name };
+            }),
+          ];
+          await tx.boardCustomField.update({ where: { id: existing.id }, data: { options: JSON.stringify(options) } });
+          existing.options = options;
+        }
+      }
+      continue;
+    }
+    if (!key || fieldRows >= MAX_FIELDS_PER_BOARD) continue;
     const ids: string[] = [];
     const options =
       f.type === "dropdown"

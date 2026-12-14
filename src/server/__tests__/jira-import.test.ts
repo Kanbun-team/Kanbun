@@ -32,6 +32,7 @@ const { setLimiter, MemoryLimiter } = await import("@/lib/limiter");
 const FIXTURES = path.join(__dirname, "..", "..", "lib", "__tests__", "fixtures");
 const XML = readFileSync(path.join(FIXTURES, "jira-export.xml"), "utf8");
 const JSON_TEXT = readFileSync(path.join(FIXTURES, "jira-search.json"), "utf8");
+const AGILE = readFileSync(path.join(FIXTURES, "jira-agile.json"), "utf8");
 
 let db: PrismaClient;
 let cleanup: () => Promise<void>;
@@ -159,7 +160,11 @@ describe("Jira import", () => {
     });
     expect(board.name).toBe("Customer Portal");
     expect(board.columns.map((c) => c.name)).toEqual(["Selected for Development", "In Review", "Won't Do"]);
-    expect(board.customFields.map((f) => [f.name, f.type])).toEqual([["Jira key", "text"]]);
+    // The issue type goes into a new dropdown by default.
+    expect(board.customFields.map((f) => [f.name, f.type])).toEqual([
+      ["Jira key", "text"],
+      ["Issue type", "dropdown"],
+    ]);
     // The importer owns it; marta is assigned so she joins; admin only authored.
     expect(board.members.map((m) => [m.user.username, m.role]).sort()).toEqual([
       ["marta", "member"],
@@ -186,7 +191,8 @@ describe("Jira import", () => {
       ["PRJ-11 Reproduce", true],
       ["PRJ-12 Fix the cookie flag", false],
     ]);
-    expect(bug.fieldValues.map((v) => v.value)).toEqual(["PRJ-10"]);
+    expect(bug.fieldValues.map((v) => v.value)).toContain("PRJ-10");
+    expect(bug.fieldValues).toHaveLength(2);
     expect(bug.tags.map((t) => t.tag.name).sort()).toEqual(["bug", "safari"]);
     expect(bug.blocking).toHaveLength(1);
     expect(bug.comments.map((c) => [c.authorId, c.createdAt.toISOString()])).toEqual([
@@ -233,5 +239,89 @@ describe("Jira import", () => {
     expect((await post('{"format":"kanbun-export"}')).json).toMatchObject({ ok: false, error: "notJira" });
     expect((await post("")).json).toMatchObject({ ok: false, error: "empty" });
     expect(await db.board.count()).toBe(1);
+  });
+});
+
+describe("Jira import into custom fields", () => {
+  it("previews the Jira data with a suggestion per kind", async () => {
+    as("owner");
+    await db.boardCustomField.create({
+      data: { boardId, name: "sprint", type: "dropdown", options: JSON.stringify([{ id: "o1", name: "Sprint 1" }]), position: 0 },
+    });
+    await db.boardCustomField.create({ data: { boardId, name: "Epic", type: "number", options: "[]", position: 1 } });
+    const { status, json } = await post(AGILE, { boardId, preview: "1" });
+    expect(status).toBe(200);
+    const plan = Object.fromEntries(json.fields.map((f: { attr: string }) => [f.attr, f]));
+    expect(Object.keys(plan)).toEqual(["issueType", "epic", "sprint", "storyPoints", "components", "fixVersions"]);
+    // The board's "sprint" dropdown fits; its "Epic" is a number field, so a new field gets another name.
+    const sprintField = await db.boardCustomField.findFirstOrThrow({ where: { boardId, name: "sprint" } });
+    expect(plan.sprint).toMatchObject({ suggestion: sprintField.id, type: "dropdown", cards: 3 });
+    expect(plan.epic).toMatchObject({ suggestion: "new", newName: "Epic (Jira)", type: "dropdown", cards: 3 });
+    expect(plan.components).toMatchObject({ suggestion: "new", type: "text", compatible: ["text"] });
+    expect(json.fieldRoom).toBe(17);
+    expect(json.boardFields.map((f: { name: string }) => f.name)).toEqual(["sprint", "Epic"]);
+  });
+
+  it("fills new and existing fields, adding missing dropdown options", async () => {
+    as("owner");
+    const sprint = await db.boardCustomField.create({
+      data: { boardId, name: "Sprint", type: "dropdown", options: JSON.stringify([{ id: "o1", name: "sprint 1" }]), position: 0 },
+    });
+    const fields = { sprint: sprint.id, storyPoints: "new", issueType: "skip", epic: "new", components: "skip", fixVersions: "new" };
+    const { status } = await post(AGILE, { boardId, fields: JSON.stringify(fields) });
+    expect(status).toBe(200);
+    const defs = await db.boardCustomField.findMany({ where: { boardId }, orderBy: { position: "asc" } });
+    expect(defs.map((f) => [f.name, f.type])).toEqual([
+      ["Sprint", "dropdown"],
+      ["Jira key", "text"],
+      ["Epic", "dropdown"],
+      ["Story points", "number"],
+      ["Fix versions", "text"],
+    ]);
+    const sprintOptions = JSON.parse(defs[0].options) as { id: string; name: string }[];
+    expect(sprintOptions.map((o) => o.name)).toEqual(["sprint 1", "Sprint 2", "Sprint 3"]);
+
+    const valuesOf = async (title: string) => {
+      const card = await db.taskCard.findFirstOrThrow({ where: { title }, include: { fieldValues: { include: { field: true } } } });
+      return Object.fromEntries(card.fieldValues.map((v) => [v.field.name, v.value]));
+    };
+    const epicOptions = JSON.parse(defs[2].options) as { id: string; name: string }[];
+    const option = (list: { id: string; name: string }[], name: string) => list.find((o) => o.name === name)?.id;
+    expect(await valuesOf("Card form")).toEqual({
+      "Jira key": "SHOP-2",
+      Sprint: option(sprintOptions, "Sprint 2"),
+      Epic: option(epicOptions, "Checkout redesign"),
+      "Story points": "5",
+      "Fix versions": "2.0, 2.1",
+    });
+    // Sprint 1 matches the existing option ignoring case.
+    expect((await valuesOf("Old ticket")).Sprint).toBe("o1");
+    expect((await valuesOf("Payment errors"))["Story points"]).toBe("2.5");
+
+    const audit = await db.auditLog.findFirstOrThrow({ where: { action: "import.jira" } });
+    expect(JSON.parse(audit.details ?? "{}").fields).toContainEqual({ jira: "sprint", field: "Sprint", type: "dropdown" });
+  });
+
+  it("refuses field choices that do not fit", async () => {
+    as("owner");
+    const num = await db.boardCustomField.create({ data: { boardId, name: "Points", type: "number", options: "[]", position: 0 } });
+    const text = await db.boardCustomField.create({ data: { boardId, name: "Notes", type: "text", options: "[]", position: 18 } });
+    for (const fields of [
+      { sprint: num.id }, // a sprint does not go into a number field
+      { components: text.id, fixVersions: text.id }, // one field, two kinds
+      { sprint: "nope" },
+      { colour: "new" },
+    ]) {
+      const res = await post(AGILE, { boardId, fields: JSON.stringify(fields) });
+      expect([fields, res.status, res.json.error]).toEqual([fields, 400, "invalidFieldMap"]);
+    }
+    expect((await post(AGILE, { boardId, fields: "{" })).json.error).toBe("invalidFieldMap");
+    for (let i = 1; i < 17; i++) {
+      await db.boardCustomField.create({ data: { boardId, name: `F${i}`, type: "text", options: "[]", position: i } });
+    }
+    // 18 fields + Jira key: room for one more.
+    const res = await post(AGILE, { boardId, fields: JSON.stringify({ sprint: "new", epic: "new" }) });
+    expect(res.json).toMatchObject({ ok: false, error: "tooManyFields", max: 20 });
+    expect(await db.taskCard.count()).toBe(1);
   });
 });

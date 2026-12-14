@@ -198,7 +198,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* Microsoft 365 no longer accepts passwords for IMAP and Gmail only takes app passwords with two-step verification on, so [#37](https://github.com/Kanbun-team/Kanbun/pull/37) cannot reach the two most common mail providers without a workaround.
    - *Size:* M.
 
-5. [ ] **Jira import: more of the project.** Issue types, components, versions, sprints, epics and story points come along, mapped to new or existing custom fields in the import preview. Out of scope: a separate sprint or epic layer, a live sync, attachments and fetching from the Jira API directly.
+5. [x] **Jira import: more of the project.** Issue types, components, versions, sprints, epics and story points come along, mapped to new or existing custom fields in the import preview. Out of scope: a separate sprint or epic layer, a live sync, attachments and fetching from the Jira API directly.
    - *Why now:* [#36](https://github.com/Kanbun-team/Kanbun/pull/36) left these out until custom fields existed; now they have somewhere to go.
    - *Size:* M.
 

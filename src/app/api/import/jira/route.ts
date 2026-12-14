@@ -9,7 +9,18 @@ import { getLimiter } from "@/lib/limiter";
 import { can } from "@/lib/permissions";
 import { publishBoard, publishBoardList } from "@/lib/realtime";
 import { exportBoardSchema } from "@/lib/transfer/format";
-import { JiraFormatError, mapJiraProject, MAX_JIRA_ISSUES, parseJiraFile } from "@/lib/transfer/jira";
+import { FIELD_NAME_MAX, MAX_FIELDS_PER_BOARD, toFieldDefs, type FieldDef } from "@/lib/custom-fields";
+import {
+  JIRA_FIELD_ATTRS,
+  JIRA_FIELD_NAMES,
+  JIRA_KEY_FIELD,
+  JiraFormatError,
+  jiraFieldInfo,
+  mapJiraProject,
+  MAX_JIRA_ISSUES,
+  parseJiraFile,
+  type JiraFieldTarget,
+} from "@/lib/transfer/jira";
 import { audit } from "@/server/audit";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import { IMPORT_TX, writeBoard } from "@/server/transfer/import";
@@ -24,6 +35,9 @@ export const dynamic = "force-dynamic";
 //   ?preview=1     parse and map only; returns the counts, writes nothing
 //   ?boardId=<id>  add to that existing board (owners and admins of it)
 //                  instead of creating a new board (anyone but guests)
+//   ?fields=<json> where issue type, epic, sprint, story points, components
+//                  and fix versions go: {"sprint": "new" | "skip" | <field id>}.
+//                  Kinds left out get what the preview suggested.
 //
 // The browser previews first and then sends the same file again to import:
 // nothing about the preview is kept on the server. Both steps count towards
@@ -87,6 +101,7 @@ export async function POST(req: NextRequest) {
   }
   let boardMembers: Set<string> | null = null;
   let boardName: string | null = null;
+  let boardFields: FieldDef[] = [];
   const existingColumns = new Set<string>();
   if (boardId) {
     const board = await prisma.board.findUnique({
@@ -94,6 +109,7 @@ export async function POST(req: NextRequest) {
       select: {
         name: true,
         columns: { select: { name: true } },
+        customFields: { orderBy: { position: "asc" }, select: { id: true, name: true, type: true, options: true } },
         members: { where: { role: { not: "observer" } }, select: { userId: true } },
       },
     });
@@ -101,7 +117,70 @@ export async function POST(req: NextRequest) {
     boardName = board.name;
     boardMembers = new Set(board.members.map((m) => m.userId));
     for (const c of board.columns) existingColumns.add(c.name.toLowerCase());
+    boardFields = toFieldDefs(board.customFields);
   }
+
+  // Custom fields for issue type, epic, sprint and so on: a suggestion per
+  // kind (the board's field of the same name and a fitting type, else a new
+  // field while there is room, else nothing), then the caller's choice.
+  const fieldInfo = jiraFieldInfo(project);
+  const takenNames = new Set(boardFields.map((f) => f.name.trim().toLowerCase()));
+  const fieldRoom = Math.max(
+    0,
+    MAX_FIELDS_PER_BOARD - boardFields.length - (takenNames.has(JIRA_KEY_FIELD.toLowerCase()) ? 0 : 1)
+  );
+  takenNames.add(JIRA_KEY_FIELD.toLowerCase());
+  let roomLeft = fieldRoom;
+  const fieldPlan = fieldInfo.map((info) => {
+    const base = JIRA_FIELD_NAMES[info.attr];
+    let newName = base;
+    for (let n = 1; takenNames.has(newName.toLowerCase()); n++) {
+      newName = `${base} (Jira${n > 1 ? ` ${n}` : ""})`.slice(0, FIELD_NAME_MAX);
+    }
+    takenNames.add(newName.toLowerCase());
+    const same = boardFields.find(
+      (f) => f.name.trim().toLowerCase() === base.toLowerCase() && info.compatible.includes(f.type)
+    );
+    let suggestion: string = "skip";
+    if (same) suggestion = same.id;
+    else if (roomLeft > 0) {
+      suggestion = "new";
+      roomLeft -= 1;
+    }
+    return { ...info, newName, suggestion };
+  });
+
+  let chosen: Record<string, unknown> = {};
+  const fieldsParam = req.nextUrl.searchParams.get("fields");
+  if (fieldsParam) {
+    try {
+      const value: unknown = JSON.parse(fieldsParam);
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("not an object");
+      chosen = value as Record<string, unknown>;
+    } catch {
+      return fail("invalidFieldMap", 400);
+    }
+    if (Object.keys(chosen).some((k) => !(JIRA_FIELD_ATTRS as readonly string[]).includes(k))) {
+      return fail("invalidFieldMap", 400);
+    }
+  }
+  const targets: JiraFieldTarget[] = [];
+  const usedFields = new Set<string>();
+  let newFields = 0;
+  for (const plan of fieldPlan) {
+    const choice = chosen[plan.attr] ?? plan.suggestion;
+    if (choice === "skip") continue;
+    if (choice === "new") {
+      newFields += 1;
+      targets.push({ attr: plan.attr, name: plan.newName, type: plan.type });
+      continue;
+    }
+    const field = boardFields.find((f) => f.id === choice);
+    if (!field || !plan.compatible.includes(field.type) || usedFields.has(field.id)) return fail("invalidFieldMap", 400);
+    usedFields.add(field.id);
+    targets.push({ attr: plan.attr, name: field.name, type: field.type });
+  }
+  if (newFields > fieldRoom) return fail("tooManyFields", 400, { max: MAX_FIELDS_PER_BOARD });
 
   const locale = await getLocale();
   const fill = (key: Parameters<typeof t>[0], values: Record<string, string>) =>
@@ -122,6 +201,7 @@ export async function POST(req: NextRequest) {
       return can.isGuest(u.role) ? undefined : u.username;
     },
     fallbackName: t("jiraDefaultBoardName", locale),
+    fields: targets,
   });
   const parsed = exportBoardSchema.safeParse(mapped.board);
   if (!parsed.success) {
@@ -151,6 +231,9 @@ export async function POST(req: NextRequest) {
         tags: mapped.stats.tags,
       },
       columns,
+      fields: fieldPlan,
+      boardFields: boardFields.map((f) => ({ id: f.id, name: f.name, type: f.type })),
+      fieldRoom,
       unmatchedUsers: mapped.stats.unmatchedUsers,
     });
   }
@@ -178,6 +261,7 @@ export async function POST(req: NextRequest) {
       cards: result.stats.cards,
       columns: result.stats.columns,
       comments: result.stats.comments,
+      fields: targets.map((f) => ({ jira: f.attr, field: f.name, type: f.type })),
       unmatchedUsers: mapped.stats.unmatchedUsers.length,
     },
   });

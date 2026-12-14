@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { ExportBoard, ExportCard } from "./format";
+import { FIELD_NAME_MAX, FIELD_OPTION_MAX, FIELD_TEXT_MAX, MAX_FIELD_OPTIONS, type FieldType } from "@/lib/custom-fields";
+import type { ExportBoard, ExportCard, ExportField } from "./format";
 import { htmlToMarkdown, jiraTextToMarkdown } from "./jira-markup";
 import { childElement, childElements, parseXml, textOf, XmlError, type XmlElement } from "./safe-xml";
 
@@ -24,6 +25,11 @@ import { childElement, childElements, parseXml, textOf, XmlError, type XmlElemen
 //   passes; users are never created. Unmatched assignees and reporters are
 //   named in the card description, unmatched comment authors in the comment.
 // - The issue key goes into a "Jira key" text field and the description.
+// - Issue type, epic, sprint, story points, components and fix versions go
+//   into custom fields the caller chooses (jiraFieldInfo() describes them for
+//   the preview, `fields` in the map options says where each one goes).
+//   Epics stay cards of their own; an issue whose parent is an epic is not a
+//   subtask but gets the epic in its Epic field.
 
 export const JIRA_KEY_FIELD = "Jira key";
 export const MAX_JIRA_ISSUES = 10_000;
@@ -64,6 +70,16 @@ const jiraIssueSchema = z.object({
   blocks: z.array(z.string().max(100)).max(1000),
   url: z.string().max(2000).nullable(),
   project: z.string().max(500).nullable(),
+  issueType: z.string().max(200).nullable(),
+  components: z.array(z.string().max(500)).max(200),
+  fixVersions: z.array(z.string().max(500)).max(200),
+  /** The sprint the issue is in now: the active one, else the next, else the last closed one. */
+  sprint: z.string().max(500).nullable(),
+  /** Key of the issue's epic (Jira Cloud parent, or the Epic Link field). */
+  epicKey: z.string().max(100).nullable(),
+  /** The epic's summary, when the file has it. */
+  epicName: z.string().max(5000).nullable(),
+  storyPoints: z.number().finite().nullable(),
 });
 export type JiraIssue = z.infer<typeof jiraIssueSchema>;
 
@@ -123,8 +139,78 @@ function category(value: string | null | undefined): JiraStatusCategory | null {
   return null;
 }
 
+const ISSUE_KEY_RE = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
+const SPRINT_NAME_RE = /^sprints?$/i;
+const STORY_POINTS_RE = /^(story points?|story point estimate)$/i;
+const EPIC_LINK_RE = /^epic link$/i;
+const isEpicType = (type: string | null | undefined) => (type ?? "").trim().toLowerCase() === "epic";
+const isSubtaskType = (type: string | null | undefined) => /^sub-?task$/i.test((type ?? "").trim());
+
+/** Numbers as Jira writes them ("5", "2.5", 3) to a number, or null. */
+function numberOf(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && /^\s*[+-]?(\d+(\.\d*)?|\.\d+)\s*$/.test(value)) return Number(value);
+  return null;
+}
+
+interface SprintRef {
+  name: string;
+  state: string;
+}
+
+/**
+ * The sprint an issue is in now, from all the sprints it has been in: the
+ * active one, else the first future one, else the last one.
+ */
+function currentSprint(sprints: SprintRef[]): string | null {
+  const named = sprints.filter((s) => s.name.trim());
+  if (named.length === 0) return null;
+  const pick =
+    named.find((s) => s.state.toLowerCase() === "active") ??
+    named.find((s) => s.state.toLowerCase() === "future") ??
+    named[named.length - 1];
+  return pick.name.trim();
+}
+
+/**
+ * Sprints from a JSON custom field value: objects (`{name, state}`, Cloud and
+ * newer Server) or the old Server strings
+ * "com.atlassian.greenhopper.service.sprint.Sprint@1a2b[id=1,state=CLOSED,name=Sprint 1,...]".
+ * Null when the value does not look like sprints at all.
+ */
+function sprintsOf(value: unknown): SprintRef[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: SprintRef[] = [];
+  for (const v of value) {
+    if (typeof v === "string" && v.includes("greenhopper.service.sprint.Sprint")) {
+      const name = /[[,]name=([^,\]]*)/.exec(v)?.[1];
+      if (!name) return null;
+      out.push({ name, state: /[[,]state=([^,\]]*)/.exec(v)?.[1] ?? "" });
+    } else if (v && typeof v === "object" && typeof (v as { name?: unknown }).name === "string" && "state" in v && "id" in v) {
+      out.push({ name: (v as { name: string }).name, state: String((v as { state?: unknown }).state ?? "") });
+    } else return null;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // XML export
+
+interface XmlCustomField {
+  key: string;
+  name: string;
+  values: { text: string; state: string }[];
+}
+
+function xmlCustomFields(item: XmlElement): XmlCustomField[] {
+  return childElements(childElement(item, "customfields"), "customfield").map((cf) => ({
+    key: cf.attrs.key ?? "",
+    name: textOf(childElement(cf, "customfieldname")).trim(),
+    values: childElements(childElement(cf, "customfieldvalues"), "customfieldvalue")
+      .map((v) => ({ text: textOf(v).trim(), state: v.attrs.state ?? "" }))
+      .filter((v) => v.text),
+  }));
+}
 
 function xmlPerson(el: XmlElement | undefined): JiraPerson | null {
   if (!el) return null;
@@ -172,6 +258,11 @@ function parseXmlExport(text: string): JiraProject {
     projectName ??= textOf(project).trim() || null;
     const type = childElement(item, "type");
     const parent = text("parent");
+    const custom = xmlCustomFields(item);
+    const customValues = (match: (cf: XmlCustomField) => boolean) => custom.find(match)?.values ?? [];
+    const sprints = customValues((cf) => cf.key.endsWith(":gh-sprint") || SPRINT_NAME_RE.test(cf.name));
+    const epicLink = customValues((cf) => cf.key.endsWith(":gh-epic-link") || EPIC_LINK_RE.test(cf.name))[0]?.text ?? "";
+    const points = customValues((cf) => STORY_POINTS_RE.test(cf.name))[0]?.text;
     const blocks: string[] = [];
     for (const linkType of childElements(childElement(item, "issuelinks"), "issuelinktype")) {
       for (const outward of childElements(linkType, "outwardlinks")) {
@@ -213,9 +304,16 @@ function parseXmlExport(text: string): JiraProject {
       // Only web links back to Jira (the renderer would drop others anyway).
       url: /^https?:\/\/[^\s()<>]+$/i.test(text("link")) ? text("link") : null,
       project: textOf(project).trim() || null,
+      issueType: textOf(type).trim() || null,
+      components: childElements(item, "component").map((c) => textOf(c).trim()).filter(Boolean),
+      fixVersions: childElements(item, "fixVersion").map((c) => textOf(c).trim()).filter(Boolean),
+      sprint: currentSprint(sprints.map((v) => ({ name: v.text, state: v.state }))),
+      epicKey: ISSUE_KEY_RE.test(epicLink) ? epicLink : null,
+      epicName: null,
+      storyPoints: numberOf(points),
     };
   });
-  return { format: "xml", name: projectName, issues: validateIssues(issues) };
+  return { format: "xml", name: projectName, issues: resolveEpics(validateIssues(issues)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -271,8 +369,28 @@ const jsonIssueSchema = z
               .loose()
           )
           .nullish(),
-        parent: z.object({ key: z.string() }).loose().nullish(),
-        issuetype: z.object({ name: z.string().nullish(), subtask: z.boolean().nullish() }).loose().nullish(),
+        parent: z
+          .object({
+            key: z.string(),
+            fields: z
+              .object({
+                summary: z.string().nullish(),
+                issuetype: z
+                  .object({ name: z.string().nullish(), subtask: z.boolean().nullish(), hierarchyLevel: z.number().nullish() })
+                  .loose()
+                  .nullish(),
+              })
+              .loose()
+              .nullish(),
+          })
+          .loose()
+          .nullish(),
+        issuetype: z
+          .object({ name: z.string().nullish(), subtask: z.boolean().nullish(), hierarchyLevel: z.number().nullish() })
+          .loose()
+          .nullish(),
+        components: z.array(z.object({ name: z.string().nullish() }).loose()).nullish(),
+        fixVersions: z.array(z.object({ name: z.string().nullish() }).loose()).nullish(),
         project: z.object({ key: z.string().nullish(), name: z.string().nullish() }).loose().nullish(),
         issuelinks: z
           .array(
@@ -310,6 +428,13 @@ function browseUrl(self: string | null | undefined, key: string): string | null 
   }
 }
 
+/** The ids of the custom fields whose name (from `expand=names`) matches. */
+function fieldIds(names: Record<string, string>, re: RegExp): string[] {
+  return Object.entries(names)
+    .filter(([id, name]) => id.startsWith("customfield_") && re.test(name.trim()))
+    .map(([id]) => id);
+}
+
 function parseJsonExport(raw: unknown): JiraProject {
   const list = Array.isArray(raw) ? raw : (raw as { issues?: unknown }).issues;
   if (!Array.isArray(list)) throw new JiraFormatError("notJira", ['expected {"issues": [...]} or an array of issues']);
@@ -321,10 +446,46 @@ function parseJsonExport(raw: unknown): JiraProject {
       parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "file"}: ${i.message}`)
     );
   }
+  // Custom fields are known by name only with `expand=names`; sprints are
+  // also recognized by the shape of their value.
+  const rawNames = Array.isArray(raw) ? null : (raw as { names?: unknown }).names;
+  const names: Record<string, string> = {};
+  if (rawNames && typeof rawNames === "object") {
+    for (const [id, name] of Object.entries(rawNames)) if (typeof name === "string") names[id] = name;
+  }
+  const sprintIds = fieldIds(names, SPRINT_NAME_RE);
+  const pointIds = fieldIds(names, STORY_POINTS_RE);
+  const epicLinkIds = fieldIds(names, EPIC_LINK_RE);
+
   let projectName: string | null = null;
   const issues = parsed.data.map((issue) => {
     const f = issue.fields;
+    const custom = f as Record<string, unknown>;
     projectName ??= f.project?.name ?? null;
+
+    let sprints: SprintRef[] | null = null;
+    for (const id of sprintIds.length ? sprintIds : Object.keys(custom).filter((k) => k.startsWith("customfield_"))) {
+      sprints = sprintsOf(custom[id]);
+      if (sprints) break;
+    }
+    const storyPoints = pointIds.map((id) => numberOf(custom[id])).find((n) => n !== null) ?? null;
+    const epicLink = epicLinkIds.map((id) => custom[id]).find((v): v is string => typeof v === "string" && ISSUE_KEY_RE.test(v));
+
+    // In Jira Cloud an issue's parent is its epic, unless the issue is a
+    // subtask. A parent of type Epic (or one level up) is always an epic.
+    // An epic's own parent (an initiative, say) is not its epic.
+    const parentType = f.parent?.fields?.issuetype;
+    const ownLevel = f.issuetype?.hierarchyLevel;
+    const parentIsEpic =
+      !!f.parent &&
+      f.issuetype?.subtask !== true &&
+      !isEpicType(f.issuetype?.name) &&
+      !(typeof ownLevel === "number" && ownLevel >= 1) &&
+      (f.issuetype?.subtask === false ||
+        isEpicType(parentType?.name) ||
+        (typeof parentType?.hierarchyLevel === "number" && parentType.hierarchyLevel >= 1));
+    const parentKey = f.parent && !parentIsEpic ? f.parent.key : null;
+
     return {
       key: issue.key,
       summary: f.summary ?? "",
@@ -343,8 +504,8 @@ function parseJsonExport(raw: unknown): JiraProject {
         body: jiraTextToMarkdown(c.body),
         created: jiraDateTime(c.created),
       })),
-      parentKey: f.parent?.key ?? null,
-      isSubtask: !!f.issuetype?.subtask || !!f.parent?.key,
+      parentKey,
+      isSubtask: !!f.issuetype?.subtask || !!parentKey,
       subtasks: (f.subtasks ?? []).map((s) => ({
         key: s.key,
         summary: s.fields?.summary ?? null,
@@ -355,9 +516,35 @@ function parseJsonExport(raw: unknown): JiraProject {
         .map((l) => l.outwardIssue!.key),
       url: browseUrl(issue.self, issue.key),
       project: f.project?.name ?? null,
+      issueType: f.issuetype?.name?.trim() || null,
+      components: (f.components ?? []).map((c) => (c.name ?? "").trim()).filter(Boolean),
+      fixVersions: (f.fixVersions ?? []).map((c) => (c.name ?? "").trim()).filter(Boolean),
+      sprint: sprints ? currentSprint(sprints) : null,
+      epicKey: parentIsEpic ? f.parent!.key : (epicLink ?? null),
+      epicName: parentIsEpic ? (f.parent!.fields?.summary?.trim() || null) : null,
+      storyPoints,
     };
   });
-  return { format: "json", name: projectName, issues: validateIssues(issues) };
+  return { format: "json", name: projectName, issues: resolveEpics(validateIssues(issues)) };
+}
+
+/**
+ * Epics in the file: an issue whose parent is an Epic issue in the file is
+ * not a subtask (the XML export can not tell), and an epic's name is its
+ * summary when the issue's own data did not carry it.
+ */
+function resolveEpics(issues: JiraIssue[]): JiraIssue[] {
+  const byKey = new Map(issues.map((i) => [i.key, i]));
+  for (const issue of issues) {
+    const parent = issue.parentKey ? byKey.get(issue.parentKey) : undefined;
+    if (parent && isEpicType(parent.issueType) && !isSubtaskType(issue.issueType)) {
+      issue.epicKey ??= parent.key;
+      issue.parentKey = null;
+      issue.isSubtask = false;
+    }
+    if (issue.epicKey && !issue.epicName) issue.epicName = byKey.get(issue.epicKey)?.summary.trim() || null;
+  }
+  return issues;
 }
 
 function validateIssues(issues: unknown[]): JiraIssue[] {
@@ -436,8 +623,43 @@ export interface JiraMapText {
   assigneeLine: (name: string) => string;
 }
 
+/** Jira data that can go into a custom field, in the order the preview lists them. */
+export const JIRA_FIELD_ATTRS = ["issueType", "epic", "sprint", "storyPoints", "components", "fixVersions"] as const;
+export type JiraFieldAttr = (typeof JIRA_FIELD_ATTRS)[number];
+
+/** The name a new field gets (English, like "Jira key"; owners can rename it). */
+export const JIRA_FIELD_NAMES: Record<JiraFieldAttr, string> = {
+  issueType: "Issue type",
+  epic: "Epic",
+  sprint: "Sprint",
+  storyPoints: "Story points",
+  components: "Components",
+  fixVersions: "Fix versions",
+};
+
+export interface JiraFieldInfo {
+  attr: JiraFieldAttr;
+  /** Cards (not subtasks turned into checklist items) with a value. */
+  cards: number;
+  /** Distinct values. */
+  values: number;
+  /** The type a new field gets: a dropdown when one value per card and at most 50 of them, else text. */
+  type: FieldType;
+  /** Types of existing fields the values can go into. */
+  compatible: FieldType[];
+}
+
+/** Where one kind of Jira data goes: a field by name (new or existing on the board) and its type. */
+export interface JiraFieldTarget {
+  attr: JiraFieldAttr;
+  name: string;
+  type: FieldType;
+}
+
 export interface JiraMapOptions {
   text: JiraMapText;
+  /** Custom fields to fill; Jira data not named here is left out. */
+  fields?: JiraFieldTarget[];
   /** Username of the user who may be assigned for this email (board member, or any member user for a new board). */
   assignable: (email: string) => string | undefined;
   /** Username of any user with this email, for authorship (reporter, comments). */
@@ -459,13 +681,9 @@ export interface JiraMapStats {
 const personLabel = (p: JiraPerson) => (p.email && p.email !== p.name ? `${p.name} <${p.email}>` : p.name);
 const CATEGORY_RANK: Record<string, number> = { new: 0, indeterminate: 1, done: 2 };
 
-/** Maps parsed Jira issues onto a Kanbun board (export shape). */
-export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { board: ExportBoard; stats: JiraMapStats } {
-  const unmatched = new Set<string>();
+/** Issues that become cards, and subtasks (checklist items) by parent key. */
+function splitIssues(project: JiraProject) {
   const byKey = new Map(project.issues.map((i) => [i.key, i]));
-  const isDone = (i: JiraIssue) => i.statusCategory === "done";
-
-  // Subtasks with their parent in the file become checklist items.
   const childrenOf = new Map<string, JiraIssue[]>();
   for (const issue of project.issues) {
     if (issue.parentKey && issue.isSubtask && byKey.has(issue.parentKey)) {
@@ -475,6 +693,103 @@ export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { bo
     }
   }
   const cardIssues = project.issues.filter((i) => !(i.parentKey && i.isSubtask && byKey.has(i.parentKey)));
+  return { byKey, childrenOf, cardIssues };
+}
+
+/**
+ * Names for the epics in the file: the summary, or the key when there is
+ * none; with the key in front when two epics share a summary. Clipped to
+ * fit a dropdown option.
+ */
+function epicLabels(issues: JiraIssue[]): Map<string, string> {
+  const summaries = new Map<string, string>();
+  for (const i of issues) if (i.epicKey && !summaries.has(i.epicKey)) summaries.set(i.epicKey, (i.epicName ?? "").trim());
+  const count = new Map<string, number>();
+  for (const s of summaries.values()) if (s) count.set(s.toLowerCase(), (count.get(s.toLowerCase()) ?? 0) + 1);
+  const out = new Map<string, string>();
+  for (const [key, summary] of summaries) {
+    const label = !summary ? key : (count.get(summary.toLowerCase()) ?? 0) > 1 ? `${key} ${summary}` : summary;
+    out.set(key, clip(label, FIELD_OPTION_MAX).trim());
+  }
+  return out;
+}
+
+/** An issue's values for one kind of data: names, a number (story points) or nothing. */
+function attrValue(issue: JiraIssue, attr: JiraFieldAttr, epics: Map<string, string>): string[] | number | null {
+  switch (attr) {
+    case "issueType":
+      return issue.issueType ? [issue.issueType] : null;
+    case "epic":
+      return issue.epicKey ? [epics.get(issue.epicKey) ?? issue.epicKey] : null;
+    case "sprint":
+      return issue.sprint ? [issue.sprint] : null;
+    case "storyPoints":
+      return issue.storyPoints;
+    case "components":
+      return issue.components.length ? issue.components : null;
+    case "fixVersions":
+      return issue.fixVersions.length ? issue.fixVersions : null;
+  }
+}
+
+/** Distinct names, first spelling kept, compared ignoring case after clipping to an option. */
+function distinctNames(values: string[]): string[] {
+  const seen = new Map<string, string>();
+  for (const v of values) {
+    const name = clip(v.trim(), FIELD_OPTION_MAX).trim();
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  }
+  return Array.from(seen.values());
+}
+
+/** What the file holds for each kind of Jira data that can go into a custom field (only kinds with values). */
+export function jiraFieldInfo(project: JiraProject): JiraFieldInfo[] {
+  const { cardIssues } = splitIssues(project);
+  const epics = epicLabels(project.issues);
+  const out: JiraFieldInfo[] = [];
+  for (const attr of JIRA_FIELD_ATTRS) {
+    let cards = 0;
+    let multi = false;
+    const names: string[] = [];
+    const numbers = new Set<number>();
+    for (const issue of cardIssues) {
+      const v = attrValue(issue, attr, epics);
+      if (v === null) continue;
+      cards += 1;
+      if (typeof v === "number") numbers.add(v);
+      else {
+        if (distinctNames(v).length > 1) multi = true;
+        names.push(...v);
+      }
+    }
+    if (cards === 0) continue;
+    if (attr === "storyPoints") {
+      out.push({ attr, cards, values: numbers.size, type: "number", compatible: ["number", "text"] });
+      continue;
+    }
+    const values = distinctNames(names).length;
+    const dropdown = !multi && values <= MAX_FIELD_OPTIONS;
+    out.push({ attr, cards, values, type: dropdown ? "dropdown" : "text", compatible: multi ? ["text"] : ["dropdown", "text"] });
+  }
+  return out;
+}
+
+/** Maps parsed Jira issues onto a Kanbun board (export shape). */
+export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { board: ExportBoard; stats: JiraMapStats } {
+  const unmatched = new Set<string>();
+  const { byKey, childrenOf, cardIssues } = splitIssues(project);
+  const isDone = (i: JiraIssue) => i.statusCategory === "done";
+  const epics = epicLabels(project.issues);
+  const targets = (opts.fields ?? []).filter((f) => f.name.trim() && f.name.trim().toLowerCase() !== JIRA_KEY_FIELD.toLowerCase());
+  /** A card's value for a target field, in the form the importer takes. */
+  const targetValue = (issue: JiraIssue, target: JiraFieldTarget): string | number | null => {
+    const v = attrValue(issue, target.attr, epics);
+    if (v === null) return null;
+    if (typeof v === "number") return target.type === "number" ? v : target.type === "text" ? String(v) : null;
+    if (target.type === "dropdown") return distinctNames(v).length === 1 ? distinctNames(v)[0] : null;
+    if (target.type === "text") return clip(distinctNames(v).join(", "), FIELD_TEXT_MAX);
+    return null;
+  };
 
   // Columns: statuses by category, then by first appearance.
   const statuses = new Map<string, { name: string; rank: number; first: number }>();
@@ -494,6 +809,15 @@ export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { bo
   });
   const columnOrder = Array.from(statuses.entries()).sort((a, b) => a[1].rank - b[1].rank || a[1].first - b[1].first);
   const cardsByStatus = new Map<string, ExportCard[]>(columnOrder.map(([k]) => [k, []]));
+
+  const cardFields = (issue: JiraIssue) => {
+    const fields: Record<string, string | number> = { [JIRA_KEY_FIELD]: clip(issue.key, 500) };
+    for (const target of targets) {
+      const value = targetValue(issue, target);
+      if (value !== null && value !== "") fields[clip(target.name.trim(), FIELD_NAME_MAX)] = value;
+    }
+    return fields;
+  };
 
   const tagNames = new Map<string, string>();
   const stats: JiraMapStats = { columns: columnOrder.length, cards: 0, comments: 0, checklistItems: 0, tags: 0, unmatchedUsers: [] };
@@ -575,7 +899,7 @@ export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { bo
       checklist,
       comments,
       blocks: issue.blocks.filter((k) => byKey.has(k) && k !== issue.key),
-      fields: { [JIRA_KEY_FIELD]: clip(issue.key, 500) },
+      fields: cardFields(issue),
     });
     stats.cards += 1;
     stats.comments += comments.length;
@@ -587,7 +911,21 @@ export function mapJiraProject(project: JiraProject, opts: JiraMapOptions): { bo
   const board: ExportBoard = {
     name: clip((project.name ?? "").trim() || opts.fallbackName || "Jira import", 120),
     tags: [],
-    fields: [{ name: JIRA_KEY_FIELD, type: "text" }],
+    fields: [
+      { name: JIRA_KEY_FIELD, type: "text" },
+      ...targets.map((target): ExportField => {
+        const options =
+          target.type === "dropdown"
+            ? distinctNames(
+                cardIssues.flatMap((issue) => {
+                  const v = targetValue(issue, target);
+                  return typeof v === "string" ? [v] : [];
+                })
+              ).slice(0, MAX_FIELD_OPTIONS)
+            : [];
+        return { name: clip(target.name.trim(), FIELD_NAME_MAX), type: target.type, options };
+      }),
+    ],
     columns: columnOrder.map(([key, s]) => ({ name: s.name, cards: cardsByStatus.get(key) ?? [] })),
   };
   if (board.columns.length === 0) board.columns.push({ name: "Imported", cards: [] });

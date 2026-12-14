@@ -49,6 +49,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Board settings, section **Email to card**, then gets a **Sign-in** choice. A Google or Microsoft 365 mailbox is signed in at the provider, shared Microsoft 365 mailboxes included; password mailboxes work as before.
   - The refresh token is stored encrypted and never shown. A sign-in that expired or was revoked switches the mailbox off at once, with the reason.
   - Database migration for SQLite and PostgreSQL: `BoardMailbox.authType` and `BoardMailbox.oauthTokenEnc`.
+- Jira import keeps more of the project, Phase 9 item 5 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT_JIRA.md](docs/IMPORT_JIRA.md#custom-fields)):
+  - Issue type, epic, sprint, story points, components and fix versions are read from both exports. The preview has a **Custom fields** section that lists the ones the file has, with the number of cards, and for each one where it goes: a new field (a dropdown when every card has at most one value and there are at most 50, text otherwise, a number for story points), a field of the board with a fitting type, or nowhere. A board field of the same name is picked for you when its type fits; otherwise a new field, while the board has room for one.
+  - Epics stay cards; the cards under an epic get the epic's summary in the Epic field. The sprint is the one the issue is in now (active, else the next, else the last closed one). Several components or versions go into a text field, separated by commas.
+  - Story points and the Epic Link field are found by their names, which the JSON only has with `expand=names` in the search; sprints are also recognized without it.
+  - `POST /api/import/jira` takes the choice as `?fields={"sprint":"new","epic":"<field id>","components":"skip"}`; kinds left out get the suggestion. A choice that does not fit answers `400 invalidFieldMap`, too many new fields `400 tooManyFields`. `import.jira` in the audit log records which field each kind went into.
+
+### Fixed
+
+- Jira import: in Jira Cloud JSON, a story or task whose parent is its epic was taken for a subtask, so it became a checklist item of the epic when the epic was in the file. It is now a card of its own.
 
 ## [1.6.0] - 2026-12-07
 
