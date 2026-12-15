@@ -54,6 +54,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Epics stay cards; the cards under an epic get the epic's summary in the Epic field. The sprint is the one the issue is in now (active, else the next, else the last closed one). Several components or versions go into a text field, separated by commas.
   - Story points and the Epic Link field are found by their names, which the JSON only has with `expand=names` in the search; sprints are also recognized without it.
   - `POST /api/import/jira` takes the choice as `?fields={"sprint":"new","epic":"<field id>","components":"skip"}`; kinds left out get the suggestion. A choice that does not fit answers `400 invalidFieldMap`, too many new fields `400 tooManyFields`. `import.jira` in the audit log records which field each kind went into.
+- SCIM 2.0 provisioning, Phase 9 item 7 of the [roadmap](docs/ROADMAP.md), part 1: users ([docs/SCIM.md](docs/SCIM.md)):
+  - Off until the instance sets `SCIM_TOKEN` (32 characters or more). Okta, Microsoft Entra ID, Authentik or another SCIM client then manages users at `<NEXTAUTH_URL>/api/scim/v2`: create, read, filter, replace, patch, deactivate and delete, with `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. Groups and board membership follow in part 2.
+  - The instance role comes from `roles` (`admin`, `member`, `guest`) or from `userType` (`Guest`, `Member`). Without either, Kanbun keeps the role it has. The last active admin can not be deactivated or demoted.
+  - A deactivated or deleted user is signed out and deactivated; cards, comments and history stay, and the same account comes back when the identity provider creates it again.
+  - Existing accounts are taken over instead of duplicated: by username, by the email of their linked single sign-on and, with `SCIM_MATCH_EMAIL`, by the email in Settings.
+  - The first single sign-on of a provisioned user links by `externalId` or verified email, without `OIDC_ALLOW_SIGNUP`. `SCIM_TRUST_EMAIL` is for providers that do not say whether an email is verified (Microsoft Entra ID).
+  - Admin, Users shows a **SCIM** badge and the `userName` of accounts the identity provider manages. Changes are in the audit log with `via: scim`; taking over an account is `scim.link`.
+  - Database migration for SQLite and PostgreSQL: the `ScimUser` table.
 
 ### Fixed
 

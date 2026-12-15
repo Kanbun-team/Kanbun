@@ -36,10 +36,11 @@ Restart Kanbun after changing these variables.
 Kanbun stores each linked IdP account as a (provider, subject) pair, where the subject is the IdP's stable `sub` claim. At an SSO login, the first matching rule wins:
 
 1. **Already linked**: the IdP account signs in as the user it is linked to.
-2. **Verified email** (only with `OIDC_MATCH_EMAIL=true`): if the IdP says the email is verified (`email_verified: true`) and exactly one Kanbun user has that email address (Settings, Notifications, compared without case), the account is linked to that user and signed in. Unverified emails are never used. This is off by default because the Kanbun side of the match is not verified: a member who typed a colleague's address into their own Settings would receive that colleague's first SSO login, and with `OIDC_ADMIN_GROUP` their admin role. Without it, existing users link their IdP account once in **Settings, Connected accounts**.
-3. **Username** (only with `OIDC_MATCH_USERNAME=true`): `preferred_username` equal to a Kanbun username links that user.
-4. **Sign-up** (only with `OIDC_ALLOW_SIGNUP=true`): a new member account is created. The username comes from `preferred_username` or the part of the email before `@` (with `-2`, `-3`, ... added when taken), the display name from `name`, and the verified email is saved. These accounts have no password.
-5. Otherwise the login is refused with "There is no Kanbun account for this single sign-on user".
+2. **Provisioned over SCIM** (only with [SCIM](SCIM.md) on): the login belongs to a user the IdP manages, by `externalId`, verified email or username (see [Signing in](SCIM.md#signing-in)).
+3. **Verified email** (only with `OIDC_MATCH_EMAIL=true`): if the IdP says the email is verified (`email_verified: true`) and exactly one Kanbun user has that email address (Settings, Notifications, compared without case), the account is linked to that user and signed in. Unverified emails are never used. This is off by default because the Kanbun side of the match is not verified: a member who typed a colleague's address into their own Settings would receive that colleague's first SSO login, and with `OIDC_ADMIN_GROUP` their admin role. Without it, existing users link their IdP account once in **Settings, Connected accounts**.
+4. **Username** (only with `OIDC_MATCH_USERNAME=true`): `preferred_username` equal to a Kanbun username links that user.
+5. **Sign-up** (only with `OIDC_ALLOW_SIGNUP=true`): a new member account is created. The username comes from `preferred_username` or the part of the email before `@` (with `-2`, `-3`, ... added when taken), the display name from `name`, and the verified email is saved. These accounts have no password.
+6. Otherwise the login is refused with "There is no Kanbun account for this single sign-on user".
 
 A user who already has a different IdP account linked is never linked automatically, and two users with the same email are not linked either ("not linked" error). Deactivated users can not sign in with SSO, whether linked or matched.
 

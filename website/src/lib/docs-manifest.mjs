@@ -39,6 +39,7 @@ export const LISTED = [
   },
   { source: "docs/SCALING.md", slug: "scaling", label: "PostgreSQL and Redis", group: "Run Kanbun" },
   { source: "docs/SSO.md", slug: "sso", label: "Single sign-on and 2FA", group: "Run Kanbun" },
+  { source: "docs/SCIM.md", slug: "scim", label: "SCIM provisioning", group: "Run Kanbun" },
   { source: "docs/IMPORT-EXPORT.md", slug: "import-export", label: "Import, export and backup", group: "Run Kanbun" },
   { source: "docs/OFFLINE.md", slug: "offline", label: "Offline and installing", group: "Run Kanbun" },
   { source: "docs/PERFORMANCE.md", slug: "performance", label: "Performance", group: "Run Kanbun" },

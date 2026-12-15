@@ -42,6 +42,7 @@ export default async function AdminUsersPage() {
         select: { lastSeenAt: true },
       },
       identities: { where: { provider: SSO_PROVIDER_ID }, select: { email: true }, take: 1 },
+      scim: { select: { userName: true, deletedAt: true } },
     },
   });
 
@@ -151,6 +152,11 @@ export default async function AdminUsersPage() {
                       {t("adminSsoBadge", locale)}
                     </span>
                   )}
+                  {u.scim && !u.scim.deletedAt && (
+                    <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-control border border-line-strong text-ink-muted" title={t("adminScimManaged", locale).replace("{userName}", u.scim.userName)}>
+                      {t("adminScimBadge", locale)}
+                    </span>
+                  )}
                   {twoFactor && (
                     <span className="hidden sm:inline text-xs px-2 py-0.5 rounded-control border border-success/50 text-success" title={t("admin2faOn", locale)}>
                       {t("admin2faBadge", locale)}
@@ -243,6 +249,13 @@ export default async function AdminUsersPage() {
                             : t("adminSsoNotLinked", locale)}
                         </li>
                         {!hasUsablePassword(u.passwordHash) && <li>{t("adminNoPassword", locale)}</li>}
+                        {u.scim && (
+                          <li className="break-words">
+                            {u.scim.deletedAt
+                              ? t("adminScimRemoved", locale)
+                              : t("adminScimManaged", locale).replace("{userName}", u.scim.userName)}
+                          </li>
+                        )}
                         <li>{twoFactor ? t("admin2faOn", locale) : t("admin2faOff", locale)}</li>
                       </ul>
                       {(twoFactor || u.totpSecret) && (
