@@ -122,6 +122,8 @@ export interface SsoDecisionInput {
   linked: SsoCandidate | null;
   /** The signed-in user who asked to link from Settings. */
   linkTo: SsoCandidate | null;
+  /** Users the IdP manages over SCIM that this login belongs to (scimSsoMatches in src/server/scim.ts). */
+  scimMatches?: SsoCandidate[];
   /** Users whose email equals the claim (only looked up for a verified email with matchEmail). */
   emailMatches: SsoCandidate[];
   /** The user whose username equals preferred_username (only with matchUsername). */
@@ -153,10 +155,11 @@ export function syncedRole(
  * 1. Linking from Settings: link the signed-in user, unless this IdP account
  *    belongs to someone else or the user already linked another one.
  * 2. An IdP account that is already linked signs in as its user.
- * 3. With OIDC_MATCH_EMAIL, a verified email equal to exactly one user's
+ * 3. The one user the IdP created or manages over SCIM is linked.
+ * 4. With OIDC_MATCH_EMAIL, a verified email equal to exactly one user's
  *    email links that user.
- * 4. With OIDC_MATCH_USERNAME, preferred_username equal to a username links it.
- * 5. Otherwise a new member is created when sign-up is allowed.
+ * 5. With OIDC_MATCH_USERNAME, preferred_username equal to a username links it.
+ * 6. Otherwise a new member is created when sign-up is allowed.
  * Deactivated users are always refused, and a user who already has a
  * different IdP account linked is never auto-linked.
  */
@@ -184,6 +187,11 @@ export function decideSsoSignIn(input: SsoDecisionInput): SsoDecision {
     if (u.linkedSubject) return { kind: "deny", error: "SsoNotLinked" };
     return { kind: "link", userId: u.id, role: role(u), auto: true };
   };
+
+  if (input.scimMatches?.length) {
+    if (input.scimMatches.length > 1) return { kind: "deny", error: "SsoNotLinked" };
+    return autoLink(input.scimMatches[0]);
+  }
 
   if (config.matchEmail && claims.email && claims.emailVerified && input.emailMatches.length > 0) {
     if (input.emailMatches.length > 1) return { kind: "deny", error: "SsoNotLinked" };

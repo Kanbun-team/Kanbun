@@ -18,6 +18,7 @@ import {
   type SsoCandidate,
 } from "@/lib/sso";
 import { audit } from "@/server/audit";
+import { scimSsoMatches } from "@/server/scim";
 
 export const LINK_COOKIE = "kanbun_sso_link";
 const LINK_TTL_MS = 10 * 60 * 1000;
@@ -144,6 +145,11 @@ export async function handleSsoSignIn(
       })
     : null;
   const linked = linkedIdentity ? await candidate({ id: linkedIdentity.userId }) : null;
+  const scimIds =
+    !linkTo && !linked && claims
+      ? await scimSsoMatches(claims, { emailStated: profile?.email_verified != null, matchUsername: config.matchUsername })
+      : [];
+  const scimMatches = (await Promise.all(scimIds.map((id) => candidate({ id })))).filter((c): c is SsoCandidate => !!c);
   const emailMatches =
     !linkTo && !linked && config.matchEmail && claims?.email && claims.emailVerified
       ? await emailCandidates(claims.email)
@@ -159,6 +165,7 @@ export async function handleSsoSignIn(
     config,
     linked,
     linkTo,
+    scimMatches,
     emailMatches,
     usernameMatch,
     activeAdminCount,

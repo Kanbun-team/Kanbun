@@ -44,13 +44,15 @@ Guests can still use everything a member or observer can on their boards, set up
 - **Board roles:** board owners and admins change them in board settings, section **Members**: pick **Owner**, **Member** or **Observer** next to a person and click **Change** (guests are offered **Member** and **Observer** only). **Add** invites an existing account as a member or an observer.
 - **Guests:** admins mark or unmark a guest in **Admin → Users** by changing the role to **Guest** or back to **Member**. A user who becomes a guest stops being owner on every board (they stay on as a member). **Create user** can create a guest directly and invite them to one board as a member or observer.
 
+- **From the identity provider:** with [SCIM](SCIM.md) the IdP can set the instance role, guests included.
+
 Existing data keeps working: every board member from before this change is still a member, and unknown roles are read as member.
 
 ## Audit log
 
 | Action | When |
 | --- | --- |
-| `user.role` | An admin changes someone's instance role (including marking or unmarking a guest) |
+| `user.role` | An admin, or the identity provider over SCIM, changes someone's instance role (including marking or unmarking a guest) |
 | `board.memberAdd` | Someone who is not a guest is added to a board (with their board role) |
 | `board.guestInvite` | A guest is added to a board (with their board role) |
 | `board.memberRole` | A board role changes, including the owner rows a new guest loses |

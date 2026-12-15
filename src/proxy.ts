@@ -56,8 +56,10 @@ export function proxy(req: NextRequest) {
 // api/inbound receives mail from mail services, which authenticate with the
 // instance's inbound secret (src/server/inbound-http.ts); the proxy must not
 // buffer those uploads either.
+// api/scim is where the identity provider manages users, with the instance's
+// SCIM_TOKEN (src/server/scim-http.ts).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/|api/scim/).*)",
   ],
 };

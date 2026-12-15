@@ -11,6 +11,7 @@ import { LOCALE_COOKIE } from "@/lib/get-locale";
 import { safeAction } from "@/server/safe-action";
 import { ActionError } from "@/lib/action-result";
 import { audit } from "@/server/audit";
+import { afterRoleChange } from "@/server/user-role";
 import { AVATAR_URL_MAX, safeAvatarUrl } from "@/lib/avatar";
 import { ROLES } from "@/lib/labels";
 import { can } from "@/lib/permissions";
@@ -193,34 +194,7 @@ export async function adminUpdateUserAction(formData: FormData) {
         displayName: data.displayName ?? undefined,
       },
     });
-    if (before.role !== updated.role) {
-      // A guest is never a board owner: owned boards become member boards
-      // (each change is audited like any other board role change).
-      const demoted = can.isGuest(updated.role)
-        ? await prisma.boardMember.findMany({
-            where: { userId: updated.id, role: "owner" },
-            select: { boardId: true, board: { select: { name: true } } },
-          })
-        : [];
-      if (demoted.length) {
-        await prisma.boardMember.updateMany({ where: { userId: updated.id, role: "owner" }, data: { role: "member" } });
-      }
-      await audit({
-        action: "user.role",
-        actor: actorOf(me),
-        target: { type: "user", id: updated.id, name: updated.username },
-        details: { from: before.role, to: updated.role },
-      });
-      for (const m of demoted) {
-        await audit({
-          action: "board.memberRole",
-          actor: actorOf(me),
-          target: { type: "board", id: m.boardId, name: m.board.name },
-          details: { user: updated.username, from: "owner", to: "member" },
-        });
-      }
-      publishBoardList();
-    }
+    await afterRoleChange(updated, before.role, actorOf(me));
     revalidatePath("/admin/users");
   });
 }
@@ -292,6 +266,9 @@ export async function adminSetUserActiveAction(formData: FormData) {
         ? { deactivatedAt: null }
         : { deactivatedAt: new Date(), sessionVersion: { increment: 1 } },
     });
+    // Brought back by hand after the identity provider deleted the account:
+    // from now on it is an ordinary Kanbun account again (docs/SCIM.md).
+    if (active) await prisma.scimUser.deleteMany({ where: { userId, deletedAt: { not: null } } });
     await audit({
       action: active ? "user.activate" : "user.deactivate",
       actor: actorOf(me),

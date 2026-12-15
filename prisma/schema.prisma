@@ -65,6 +65,7 @@ model User {
   mailboxes         BoardMailbox[]       @relation("BoardMailboxCreator")
   inboundAddresses  BoardInboundAddress[] @relation("BoardInboundAddressCreator")
   identities        UserIdentity[]
+  scim              ScimUser?
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
   calendarFeeds     CalendarFeed[]
@@ -85,6 +86,31 @@ model UserIdentity {
 
   @@unique([provider, subject])
   @@index([userId])
+}
+
+// What the identity provider sent over SCIM (docs/SCIM.md) for a user it
+// manages. Kept apart from the User fields, which people can edit themselves:
+// single sign-on links by these values, so they must only come from the IdP.
+model ScimUser {
+  userId      String    @id
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userName    String
+  // userName in lower case: SCIM user names are unique ignoring case.
+  userNameKey String    @unique
+  externalId  String?
+  displayName String?
+  givenName   String?
+  familyName  String?
+  // Lower case.
+  email       String?
+  // Set by a SCIM DELETE: the account is deactivated, not removed, and SCIM
+  // no longer shows it until it is created again under the same userName.
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([externalId])
+  @@index([email])
 }
 
 // Single-use 2FA recovery codes, stored as keyed hashes.

@@ -65,6 +65,7 @@ export type AuditAction =
   | "sso.login"
   | "sso.link"
   | "sso.unlink"
+  | "scim.link"
   | "2fa.enable"
   | "2fa.disable"
   | "2fa.reset"
