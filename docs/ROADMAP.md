@@ -206,7 +206,7 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* small teams that bill or plan by the hour keep a second tool open just for this.
    - *Size:* M.
 
-7. [ ] **SCIM provisioning.** The identity provider (Okta, Entra ID, Authentik) creates, updates and deactivates users, guests included, and then groups and board membership. *Done so far:* users and guests ([SCIM.md](SCIM.md)). *Left:* groups and board membership.
+7. [x] **SCIM provisioning.** Done. The identity provider (Okta, Entra ID, Authentik) creates, updates and deactivates users, guests included, and sends groups, which an admin links to boards so that their members join and leave with the group ([SCIM.md](SCIM.md)).
    - *Why now:* deferred in [#34](https://github.com/Kanbun-team/Kanbun/pull/34); with guests in place, an enterprise license needs people to come and go without an admin doing it by hand.
    - *Size:* L, likely 2 PRs.
 

@@ -381,9 +381,11 @@ export async function updateBoardMemberAction(formData: FormData) {
     if (!canManageBoard(access)) throw new ActionError("forbidden");
     const before = await prisma.boardMember.findUnique({
       where: { boardId_userId: { boardId: data.boardId, userId: data.userId } },
-      select: { role: true, user: { select: { role: true } } },
+      select: { role: true, viaGroup: true, user: { select: { role: true } } },
     });
     if (!before) throw new ActionError("notFound");
+    // The identity provider's groups decide about these people (docs/SCIM.md).
+    if (before.viaGroup) throw new ActionError("groupMember");
     // Guests are members or observers, never owners.
     if (!boardRoleAllowedFor(before.user.role, data.role)) throw new ActionError("guestRole");
     const updated = await prisma.boardMember.update({
@@ -409,6 +411,11 @@ export async function removeBoardMemberAction(formData: FormData) {
     const userId = String(formData.get("userId") ?? "");
     const access = await loadBoardAccess(boardId);
     if (!canManageBoard(access)) throw new ActionError("forbidden");
+    const member = await prisma.boardMember.findUnique({
+      where: { boardId_userId: { boardId, userId } },
+      select: { viaGroup: true },
+    });
+    if (member?.viaGroup) throw new ActionError("groupMember");
     const removed = await prisma.boardMember.delete({
       where: { boardId_userId: { boardId, userId } },
       select: { role: true, user: { select: { username: true } } },

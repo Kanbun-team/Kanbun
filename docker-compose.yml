@@ -29,7 +29,7 @@ services:
       # Optional email address per board (docs/EMAIL_TO_CARD.md):
       # INBOUND_EMAIL_DOMAIN: "in.example.com"
       # INBOUND_EMAIL_SECRET: "at-least-24-random-characters"
-      # Optional SCIM provisioning of users (docs/SCIM.md):
+      # Optional SCIM provisioning of users and groups (docs/SCIM.md):
       # SCIM_TOKEN: "at-least-32-random-characters"
     volumes:
       - kanbun-data:/data

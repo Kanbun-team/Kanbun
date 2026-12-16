@@ -50,3 +50,55 @@ test("the identity provider creates and deactivates a guest", async ({ page, pla
   await expect(page.getByRole("row").filter({ hasText: userName.split("@")[0] }).first()).toContainText("scim");
   await Promise.all([idp.dispose(), anonymous.dispose()]);
 });
+
+test("a group's members join and leave the board it is linked to", async ({ page, playwright, baseURL }) => {
+  const idp = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { authorization: `Bearer ${TOKEN}`, "content-type": "application/scim+json" },
+  });
+  const stamp = Date.now();
+  const boardName = "Hiring";
+  const groupName = `Marketing ${stamp}`;
+  const post = async (path: string, data: object) => {
+    const res = await idp.post(`/api/scim/v2${path}`, { data: JSON.stringify(data) });
+    expect(res.status()).toBe(201);
+    return (await res.json()).id as string;
+  };
+  const ada = await post("/Users", { userName: `ada.${stamp}`, displayName: `Ada ${stamp}` });
+  const group = await post("/Groups", { displayName: groupName, members: [{ value: ada }] });
+
+  await loginAs(page, "admin");
+  const board = (await page.getByRole("link", { name: /Hiring/ }).first().getAttribute("href"))!;
+
+  await page.goto("/admin/users");
+  await page.getByRole("navigation", { name: "Admin sections" }).getByRole("link", { name: "Groups" }).click();
+  const section = page.getByRole("region", { name: groupName });
+  await expect(section.getByText(`Ada ${stamp}`)).toBeVisible();
+  await expect(section.getByText("Not linked to a board.")).toBeVisible();
+  await section.getByRole("combobox", { name: "Board", exact: true }).selectOption({ label: boardName });
+  await section.getByRole("combobox", { name: "Board role" }).selectOption("observer");
+  await section.getByRole("button", { name: "Link to board" }).click();
+  await expect(section.getByRole("combobox", { name: `Role of ${groupName} on ${boardName}` })).toHaveValue("observer");
+  const violations = await axeViolations(page);
+  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+
+  await page.goto(`${board}/settings`);
+  const member = page.getByRole("listitem").filter({ hasText: `@ada.${stamp}` });
+  await expect(member.getByText(`Through group: ${groupName}`)).toBeVisible();
+  await expect(member.getByText("Observer", { exact: true })).toBeVisible();
+  await expect(member.getByRole("button")).toHaveCount(0);
+
+  const left = await idp.patch(`/api/scim/v2/Groups/${group}`, {
+    data: JSON.stringify({ Operations: [{ op: "remove", path: `members[value eq "${ada}"]` }] }),
+  });
+  expect(left.status()).toBe(204);
+  await page.reload();
+  await expect(page.getByText(boardName).first()).toBeVisible();
+  await expect(member).toHaveCount(0);
+
+  await page.goto("/admin/groups");
+  await section.getByRole("button", { name: "Unlink" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Unlink" }).click();
+  await expect(section.getByText("Not linked to a board.")).toBeVisible();
+  await idp.dispose();
+});

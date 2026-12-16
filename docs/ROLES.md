@@ -44,7 +44,7 @@ Guests can still use everything a member or observer can on their boards, set up
 - **Board roles:** board owners and admins change them in board settings, section **Members**: pick **Owner**, **Member** or **Observer** next to a person and click **Change** (guests are offered **Member** and **Observer** only). **Add** invites an existing account as a member or an observer.
 - **Guests:** admins mark or unmark a guest in **Admin → Users** by changing the role to **Guest** or back to **Member**. A user who becomes a guest stops being owner on every board (they stay on as a member). **Create user** can create a guest directly and invite them to one board as a member or observer.
 
-- **From the identity provider:** with [SCIM](SCIM.md) the IdP can set the instance role, guests included.
+- **From the identity provider:** with [SCIM](SCIM.md) the IdP can set the instance role, guests included, and groups linked to a board in **Admin → Groups** decide who is on it and with which role. People added by hand are not affected.
 
 Existing data keeps working: every board member from before this change is still a member, and unknown roles are read as member.
 
@@ -58,10 +58,12 @@ Existing data keeps working: every board member from before this change is still
 | `board.memberRole` | A board role changes, including the owner rows a new guest loses |
 | `board.memberRemove` | Someone is removed from a board |
 
+Changes that follow from a SCIM group have `via: group` in the details ([SCIM.md](SCIM.md#audit-log)).
+
 ## Share links, calendar feeds, chat notifications
 
 - **Share links** are turned on by board owners and admins only, so neither observers nor guests can share a board outside the instance.
 - **Calendar feeds:** observers can subscribe to the board feed; a guest's personal feed only has cards on their own boards. Access is checked on every fetch.
 - **Chat notifications** and **webhooks** are configured by board owners and admins only. A comment by an observer is posted like any other comment.
 
-Out of scope: custom permission matrices and SCIM provisioning (OIDC already covers sign-in).
+Out of scope: custom permission matrices.

@@ -113,6 +113,10 @@ export default async function BoardSettingsPage({
         },
         orderBy: { addedAt: "asc" },
       },
+      scimGroups: {
+        select: { group: { select: { displayName: true, members: { select: { userId: true } } } } },
+        orderBy: { group: { displayNameKey: "asc" } },
+      },
       tags: { orderBy: { position: "asc" } },
       customFields: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
@@ -269,6 +273,9 @@ export default async function BoardSettingsPage({
             const guest = can.isGuest(m.user.role);
             // Guests are members or observers, never owners (docs/ROLES.md).
             const roles = guest ? GUEST_BOARD_ROLES : BOARD_ROLES;
+            const groups = m.viaGroup
+              ? board.scimGroups.filter((g) => g.group.members.some((x) => x.userId === m.userId)).map((g) => g.group.displayName)
+              : null;
             const current = guest && m.role === "owner" ? "member" : asBoardRole(m.role);
             return (
               <li key={m.userId} className="py-2 flex flex-wrap items-center gap-3">
@@ -279,12 +286,21 @@ export default async function BoardSettingsPage({
                     @{m.user.username}
                     {m.user.deactivatedAt && `, ${t("userDeactivated", locale).toLowerCase()}`}
                   </div>
+                  {groups && (
+                    <div className="text-xs text-ink-muted break-words">
+                      {t("boardMemberViaGroup", locale).replace("{groups}", groups.join(", "))}
+                    </div>
+                  )}
                 </div>
                 {guest && (
                   <span className="text-xs px-2 py-0.5 rounded-control font-medium bg-warning/10 text-warning">
                     {t("roleGuest", locale)}
                   </span>
                 )}
+                {groups ? (
+                  <span className="text-sm text-ink-muted">{boardRoleLabel(current, locale)}</span>
+                ) : (
+                <>
                 <ActionForm action={updateBoardMemberAction} success={t("savedToast", locale)} className="flex items-center gap-1.5">
                   <input type="hidden" name="boardId" value={board.id} />
                   <input type="hidden" name="userId" value={m.userId} />
@@ -317,6 +333,8 @@ export default async function BoardSettingsPage({
                     {t("boardRemoveMember", locale)}
                   </button>
                 </ActionForm>
+                </>
+                )}
               </li>
             );
           })}
@@ -338,6 +356,7 @@ export default async function BoardSettingsPage({
         </ActionForm>
         <p className="text-xs text-ink-muted">
           {t("boardRolesHelp", locale)}
+          {board.members.some((m) => m.viaGroup) && ` ${t("boardMemberViaGroupHelp", locale)}`}
         </p>
       </section>
 

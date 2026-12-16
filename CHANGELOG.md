@@ -55,13 +55,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Story points and the Epic Link field are found by their names, which the JSON only has with `expand=names` in the search; sprints are also recognized without it.
   - `POST /api/import/jira` takes the choice as `?fields={"sprint":"new","epic":"<field id>","components":"skip"}`; kinds left out get the suggestion. A choice that does not fit answers `400 invalidFieldMap`, too many new fields `400 tooManyFields`. `import.jira` in the audit log records which field each kind went into.
 - SCIM 2.0 provisioning, Phase 9 item 7 of the [roadmap](docs/ROADMAP.md), part 1: users ([docs/SCIM.md](docs/SCIM.md)):
-  - Off until the instance sets `SCIM_TOKEN` (32 characters or more). Okta, Microsoft Entra ID, Authentik or another SCIM client then manages users at `<NEXTAUTH_URL>/api/scim/v2`: create, read, filter, replace, patch, deactivate and delete, with `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. Groups and board membership follow in part 2.
+  - Off until the instance sets `SCIM_TOKEN` (32 characters or more). Okta, Microsoft Entra ID, Authentik or another SCIM client then manages users at `<NEXTAUTH_URL>/api/scim/v2`: create, read, filter, replace, patch, deactivate and delete, with `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. Groups are part 2, below.
   - The instance role comes from `roles` (`admin`, `member`, `guest`) or from `userType` (`Guest`, `Member`). Without either, Kanbun keeps the role it has. The last active admin can not be deactivated or demoted.
   - A deactivated or deleted user is signed out and deactivated; cards, comments and history stay, and the same account comes back when the identity provider creates it again.
   - Existing accounts are taken over instead of duplicated: by username, by the email of their linked single sign-on and, with `SCIM_MATCH_EMAIL`, by the email in Settings.
   - The first single sign-on of a provisioned user links by `externalId` or verified email, without `OIDC_ALLOW_SIGNUP`. `SCIM_TRUST_EMAIL` is for providers that do not say whether an email is verified (Microsoft Entra ID).
   - Admin, Users shows a **SCIM** badge and the `userName` of accounts the identity provider manages. Changes are in the audit log with `via: scim`; taking over an account is `scim.link`.
   - Database migration for SQLite and PostgreSQL: the `ScimUser` table.
+- SCIM groups and board membership, Phase 9 item 7 of the [roadmap](docs/ROADMAP.md), part 2 ([docs/SCIM.md](docs/SCIM.md#groups-and-boards)):
+  - `/Groups` in the SCIM endpoint: create, read, filter, replace, patch and delete, in the forms Okta, Microsoft Entra ID and Authentik send.
+  - New page **Admin, Groups** (shown when SCIM is on): link a group to boards as owner, member or observer. Its members are added to those boards, get the highest role of their groups, and are removed when they leave the group. Guests never become owners.
+  - People added to a board by hand keep their place and role. Board settings show who is there through which group; board owners can not change or remove those people.
+  - Links survive the trash: a restored board gets the people who are in its groups by then.
+  - Changes are in the audit log: `scimGroup.*`, and the usual board member entries with `via: group`.
+  - Database migration for SQLite and PostgreSQL: the `ScimGroup`, `ScimGroupMember` and `ScimGroupBoard` tables and `BoardMember.viaGroup`.
 
 ### Fixed
 
