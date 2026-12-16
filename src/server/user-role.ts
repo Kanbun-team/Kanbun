@@ -2,12 +2,14 @@ import { prisma } from "@/lib/db-local";
 import { can } from "@/lib/permissions";
 import { publishBoardList } from "@/lib/realtime";
 import { audit } from "@/server/audit";
+import { syncUserGroupBoards } from "@/server/group-boards";
 
 /**
  * What follows a change of someone's instance role, already saved: the audit
  * entry, and for a new guest the boards they owned. A guest is never a board
  * owner, so owned boards become member boards (each audited like any other
- * board role change). Server-only.
+ * board role change). Then their SCIM groups, whose board roles depend on
+ * whether they are a guest. Server-only.
  */
 export async function afterRoleChange(
   user: { id: string; username: string; role: string },
@@ -39,5 +41,6 @@ export async function afterRoleChange(
       details: { user: user.username, from: "owner", to: "member", ...extra },
     });
   }
+  await syncUserGroupBoards(user.id, actor);
   publishBoardList();
 }

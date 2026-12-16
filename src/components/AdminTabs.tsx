@@ -7,16 +7,18 @@ import { t, type Locale } from "@/lib/i18n";
 // Sub-navigation for the admin area. Each admin page adds one entry here.
 const TABS = [
   { href: "/admin/users", key: "adminUsers" },
+  // Only with SCIM: see the admin layout.
+  { href: "/admin/groups", key: "adminGroups" },
   { href: "/admin/audit", key: "adminAudit" },
   { href: "/admin/data", key: "adminData" },
 ] as const;
 
-export default function AdminTabs({ locale }: { locale: Locale }) {
+export default function AdminTabs({ locale, showGroups }: { locale: Locale; showGroups: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label={t("adminNavLabel", locale)} className="border-b border-line overflow-x-auto">
       <ul className="flex gap-1 -mb-px">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => showGroups || tab.key !== "adminGroups").map((tab) => {
           const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           return (
             <li key={tab.href}>

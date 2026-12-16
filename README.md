@@ -53,7 +53,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - First-run setup in the browser and built-in board templates (Simple, Software, Personal).
 - Deactivate users instead of deleting them: they can no longer sign in, but their work stays.
 - Single sign-on with any OpenID Connect provider (Authentik, Keycloak, Google Workspace) alongside passwords, and optional two-factor authentication (TOTP with recovery codes) for password accounts. See [docs/SSO.md](docs/SSO.md).
-- SCIM 2.0 provisioning: Okta, Microsoft Entra ID, Authentik or another identity provider creates, updates and deactivates accounts, guests included. Leaving people are signed out and deactivated, their cards and comments stay. See [docs/SCIM.md](docs/SCIM.md).
+- SCIM 2.0 provisioning: Okta, Microsoft Entra ID, Authentik or another identity provider creates, updates and deactivates accounts, guests included. Leaving people are signed out and deactivated, their cards and comments stay. Link its groups to boards and people join and leave them with their group. See [docs/SCIM.md](docs/SCIM.md).
 - Runs on SQLite by default; PostgreSQL and Redis let several instances run behind a load balancer. See [docs/SCALING.md](docs/SCALING.md).
 - Security headers with a nonce-based Content Security Policy, rate-limited sign-in, and an operator checklist in [SECURITY.md](SECURITY.md).
 - Import boards from Trello, Jira (XML or JSON, with a preview, see [docs/IMPORT_JIRA.md](docs/IMPORT_JIRA.md)) or Kanbun JSON, import cards from CSV with a preview, export a board as JSON or CSV, and (admins) export everything or download a one-click backup. Optional scheduled backups write the same archive daily or weekly to a folder or the S3 bucket and keep the last N. See [docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md) and [Backup and restore](#backup-and-restore).
@@ -205,7 +205,7 @@ You will be prompted for username, display name, and password. The script create
 - `IMAP_GOOGLE_CLIENT_ID`, `IMAP_GOOGLE_CLIENT_SECRET`, `IMAP_MICROSOFT_CLIENT_ID`, `IMAP_MICROSOFT_CLIENT_SECRET`, `IMAP_MICROSOFT_TENANT` - optional, let email to card sign in to Gmail and Microsoft 365 with OAuth2. See [docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#gmail-and-microsoft-365-oauth2).
 - `INBOUND_EMAIL_DOMAIN`, `INBOUND_EMAIL_SECRET` - optional, give boards their own email address; `INBOUND_EMAIL_MAILGUN_SIGNING_KEY` for Mailgun's signature instead of credentials in the URL. See [docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#an-address-per-board).
 - `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_NAME` - optional single sign-on with an OpenID Connect provider (Authentik, Keycloak, Google Workspace, ...). Further options: `OIDC_SCOPES`, `OIDC_ALLOW_SIGNUP`, `OIDC_ADMIN_GROUP`, `OIDC_MATCH_USERNAME`, `OIDC_MATCH_EMAIL`, `OIDC_DISABLE_PASSWORD`. See [docs/SSO.md](docs/SSO.md).
-- `SCIM_TOKEN` - optional, lets an identity provider manage users at `/api/scim/v2` with this bearer token (32 characters or more). Further options: `SCIM_MATCH_EMAIL`, `SCIM_TRUST_EMAIL`. See [docs/SCIM.md](docs/SCIM.md).
+- `SCIM_TOKEN` - optional, lets an identity provider manage users and groups at `/api/scim/v2` with this bearer token (32 characters or more). Further options: `SCIM_MATCH_EMAIL`, `SCIM_TRUST_EMAIL`. See [docs/SCIM.md](docs/SCIM.md).
 
 ### Attachments in S3
 

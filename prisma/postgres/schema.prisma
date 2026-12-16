@@ -70,6 +70,7 @@ model User {
   inboundAddresses  BoardInboundAddress[] @relation("BoardInboundAddressCreator")
   identities        UserIdentity[]
   scim              ScimUser?
+  scimGroups ScimGroupMember[]
   recoveryCodes     TotpRecoveryCode[]
   automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
   calendarFeeds     CalendarFeed[]
@@ -117,6 +118,47 @@ model ScimUser {
   @@index([email])
 }
 
+// Groups the identity provider sends over SCIM (docs/SCIM.md). An admin links
+// them to boards; their members are then kept on those boards.
+model ScimGroup {
+  id             String   @id @default(cuid())
+  displayName    String
+  // displayName in lower case: admins tell groups apart by name.
+  displayNameKey String   @unique
+  externalId     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  members ScimGroupMember[]
+  boards  ScimGroupBoard[]
+
+  @@index([externalId])
+}
+
+model ScimGroupMember {
+  groupId String
+  userId  String
+
+  group ScimGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+}
+
+model ScimGroupBoard {
+  groupId String
+  boardId String
+  // Board role of the group's members: owner, member or observer.
+  role    String @default("member")
+
+  group ScimGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  board Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, boardId])
+  @@index([boardId])
+}
+
 // Single-use 2FA recovery codes, stored as keyed hashes.
 model TotpRecoveryCode {
   id        String    @id @default(cuid())
@@ -149,6 +191,7 @@ model Board {
   category   BoardCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   members BoardMember[]
+  scimGroups ScimGroupBoard[]
   columns BoardColumn[]
   tags    BoardTag[]
 
@@ -184,6 +227,9 @@ model BoardMember {
   userId  String
   role    String   @default("member")
   addedAt DateTime @default(now())
+  // On the board only through a SCIM group: its role follows the group, and
+  // it goes when the last such group does. Rows added by hand are never touched.
+  viaGroup Boolean @default(false)
 
   board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)

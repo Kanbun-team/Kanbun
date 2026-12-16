@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { ScimError, applyPatch, pageOf, parseFilter, parseUser, scimConfig, shownName } from "@/lib/scim";
+import {
+  ScimError,
+  applyMemberOps,
+  applyPatch,
+  pageOf,
+  parseFilter,
+  parseGroup,
+  parseGroupPatch,
+  parseUser,
+  scimConfig,
+  shownName,
+  wantsMembers,
+} from "@/lib/scim";
 
 const errorOf = (fn: () => unknown) => {
   try {
@@ -168,5 +180,40 @@ describe("shownName", () => {
     expect(shownName({ ...none, givenName: "Ada", familyName: "Lovelace" })).toBe("Ada Lovelace");
     expect(shownName(none)).toBe("ada@x.y");
     expect(shownName({ ...none, displayName: "x".repeat(80) })).toHaveLength(64);
+  });
+});
+
+describe("groups", () => {
+  const ops = (...Operations: unknown[]) => parseGroupPatch({ Operations });
+
+  it("reads a group, telling no members apart from members not sent", () => {
+    expect(parseGroup({ displayName: " Ops " })).toEqual({ displayName: "Ops", externalId: null, members: [] });
+    expect(parseGroup({ displayName: "Ops", members: [] }).members).toEqual([{ op: "set", ids: [] }]);
+    expect(errorOf(() => parseGroup({ displayName: " " }))).toEqual({ status: 400, type: "invalidValue" });
+    expect(errorOf(() => parseGroup([]))).toEqual({ status: 400, type: "invalidSyntax" });
+  });
+
+  it("applies member operations in order", () => {
+    const { members } = ops(
+      { op: "add", path: "members", value: [{ value: "c" }, { value: "d" }] },
+      { op: "remove", path: 'members[value eq "a"]' },
+      { op: "remove", path: "urn:ietf:params:scim:schemas:core:2.0:Group:members", value: [{ value: "c" }] },
+    );
+    expect([...applyMemberOps(["a", "b"], members)]).toEqual(["b", "d"]);
+    expect(ops({ op: "replace", value: { displayName: "X", externalId: "e", other: 1 } })).toEqual({ displayName: "X", externalId: "e", members: [] });
+  });
+
+  it("refuses what it can not read instead of removing the wrong people", () => {
+    expect(errorOf(() => ops({ op: "remove", path: 'members[display eq "Ann"]' }))).toEqual({ status: 400, type: "invalidPath" });
+    expect(errorOf(() => ops({ op: "remove", path: "displayName" }))).toEqual({ status: 400, type: "invalidValue" });
+    expect(errorOf(() => ops({ op: "replace", path: "id", value: "x" }))).toEqual({ status: 400, type: "mutability" });
+  });
+
+  it("knows when members are not wanted", () => {
+    const wants = (q: string) => wantsMembers(new URLSearchParams(q));
+    expect(wants("")).toBe(true);
+    expect(wants("excludedAttributes=members")).toBe(false);
+    expect(wants("attributes=id,displayName")).toBe(false);
+    expect(wants("attributes=members.value")).toBe(true);
   });
 });

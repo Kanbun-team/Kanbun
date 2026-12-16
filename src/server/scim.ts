@@ -22,6 +22,7 @@ import {
 } from "@/lib/scim";
 import { SSO_PROVIDER_ID, baseUsername, usernameCandidates, type SsoClaims } from "@/lib/sso";
 import { audit } from "@/server/audit";
+import { leaveScimGroups } from "@/server/scim-groups";
 import { afterRoleChange } from "@/server/user-role";
 
 /** Who the audit log names for what the identity provider does. */
@@ -280,7 +281,7 @@ export async function patchScimUser(id: string, body: unknown): Promise<ScimUser
 }
 
 /**
- * Deactivates the account and hides it from SCIM. It is never removed: their
+ * Deactivates the account, hides it from SCIM and takes it out of its groups. It is never removed: their
  * cards, comments and history stay, and an admin can delete it in Kanbun.
  */
 export async function deleteScimUser(id: string): Promise<void> {
@@ -290,6 +291,7 @@ export async function deleteScimUser(id: string): Promise<void> {
   void _role;
   await save(user, { ...current, active: false });
   await prisma.scimUser.updateMany({ where: { userId: id }, data: { deletedAt: new Date() } });
+  await leaveScimGroups(id);
 }
 
 // ---------------------------------------------------------------------------

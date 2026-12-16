@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   "backupFailed",
   "backupBusy",
   "guestRole",
+  "groupMember",
   "fieldExists",
   "mailboxHost",
   "unknown",

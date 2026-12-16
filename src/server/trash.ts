@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db-local";
 import { ActionError } from "@/lib/action-result";
 import { isStoredValueValid, toFieldDefs } from "@/lib/custom-fields";
 import { removeAttachmentFiles } from "@/server/attachment-storage";
+import { announceBoardChanges, syncGroupBoards, type BoardChange } from "@/server/group-boards";
 
 // Deleting a card, column or board stores its whole subtree as a JSON
 // snapshot in TrashItem and then removes the live rows. Restoring recreates
@@ -103,7 +104,9 @@ interface BoardSnapshot {
   createdAt: string;
   createdById: string | null;
   categoryId: string | null;
-  members: { userId: string; role: string; addedAt: string }[];
+  members: { userId: string; role: string; addedAt: string; viaGroup?: boolean }[];
+  /** SCIM groups the board was linked to. Missing in older snapshots. */
+  scimGroups?: { groupId: string; role: string }[];
   tags: { id: string; name: string; color: string; position: number; createdAt: string }[];
   columns: ColumnSnapshot[];
   /** Missing in snapshots taken before watchers existed. */
@@ -434,6 +437,7 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
       where: { id: boardId },
       include: {
         members: true,
+        scimGroups: true,
         tags: true,
         watchers: { select: { userId: true } },
         cardTemplates: true,
@@ -462,7 +466,8 @@ export async function trashBoard(boardId: string, userId: string): Promise<strin
       createdAt: board.createdAt.toISOString(),
       createdById: board.createdById,
       categoryId: board.categoryId,
-      members: board.members.map((m) => ({ userId: m.userId, role: m.role, addedAt: m.addedAt.toISOString() })),
+      members: board.members.map((m) => ({ userId: m.userId, role: m.role, addedAt: m.addedAt.toISOString(), viaGroup: m.viaGroup })),
+      scimGroups: board.scimGroups.map((g) => ({ groupId: g.groupId, role: g.role })),
       tags: board.tags.map((t) => ({
         id: t.id,
         name: t.name,
@@ -902,7 +907,8 @@ async function restoreAutomations(tx: Tx, b: BoardSnapshot) {
 
 /** Restores a trash item and deletes it. Returns the board id it belongs to. */
 export async function restoreTrashItem(item: { id: string; kind: string; boardId: string; payload: string }): Promise<string> {
-  return prisma.$transaction(async (tx) => {
+  let groupChanges: BoardChange[] = [];
+  const restored = await prisma.$transaction(async (tx) => {
     let boardId: string;
     if (item.kind === "card") {
       const card = JSON.parse(item.payload) as CardSnapshot;
@@ -941,6 +947,10 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
         [b.createdById, ...b.members.map((m) => m.userId), ...(b.watcherIds ?? [])],
         (ids) => tx.user.findMany({ where: { id: { in: ids } }, select: { id: true } })
       );
+      const scimGroups = await existingIds(
+        (b.scimGroups ?? []).map((g) => g.groupId),
+        (ids) => tx.scimGroup.findMany({ where: { id: { in: ids } }, select: { id: true } })
+      );
       const category = b.categoryId
         ? await tx.boardCategory.findUnique({ where: { id: b.categoryId }, select: { id: true } })
         : null;
@@ -963,8 +973,9 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
           members: {
             create: b.members
               .filter((m) => users.has(m.userId))
-              .map((m) => ({ userId: m.userId, role: m.role, addedAt: new Date(m.addedAt) })),
+              .map((m) => ({ userId: m.userId, role: m.role, addedAt: new Date(m.addedAt), viaGroup: m.viaGroup ?? false })),
           },
+          scimGroups: { create: (b.scimGroups ?? []).filter((g) => scimGroups.has(g.groupId)) },
           watchers: {
             create: (b.watcherIds ?? []).filter((id) => users.has(id)).map((userId) => ({ userId })),
           },
@@ -1003,8 +1014,12 @@ export async function restoreTrashItem(item: { id: string; kind: string; boardId
       await restoreMailbox(tx, b);
       await restoreInboundAddress(tx, b);
       await restoreAutomations(tx, b);
+      // Groups may have changed, or gone, while the board was in the trash.
+      groupChanges = await syncGroupBoards(tx, { boardIds: [b.id] });
     }
     await tx.trashItem.delete({ where: { id: item.id } });
     return boardId;
   });
+  await announceBoardChanges(groupChanges, null);
+  return restored;
 }

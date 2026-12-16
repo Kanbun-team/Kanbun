@@ -6,6 +6,7 @@
 import type { Role } from "@/lib/labels";
 
 export const USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User";
+export const GROUP_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:Group";
 export const LIST_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:ListResponse";
 export const PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp";
 export const ERROR_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:Error";
@@ -69,10 +70,11 @@ export class ScimError extends Error {
 
 export const FILTER_ATTRS = ["id", "userName", "externalId", "email", "displayName", "active"] as const;
 export type FilterAttr = (typeof FILTER_ATTRS)[number];
-export interface FilterTerm {
-  attr: FilterAttr;
+export interface FilterTerm<A extends string = FilterAttr> {
+  attr: A;
   value: string | boolean;
 }
+export type GroupFilterAttr = "id" | "displayName" | "externalId" | "member";
 
 const FILTER_NAMES: Record<string, FilterAttr> = {
   id: "id",
@@ -85,24 +87,39 @@ const FILTER_NAMES: Record<string, FilterAttr> = {
   active: "active",
 };
 
+const GROUP_FILTER_NAMES: Record<string, GroupFilterAttr> = {
+  id: "id",
+  displayname: "displayName",
+  externalid: "externalId",
+  members: "member",
+  "members.value": "member",
+};
+
 const TERM_RE =
   /^\s*([A-Za-z][\w:.$-]*(?:\[[^\]]*\](?:\.\w+)?)?)\s+([A-Za-z]{2})\s+("(?:[^"\\]|\\.)*"|true|false)\s*(?:(and)\s+(?=\S)|$)/i;
 
-const withoutSchema = (name: string) =>
-  name.toLowerCase().startsWith(`${USER_SCHEMA.toLowerCase()}:`) ? name.slice(USER_SCHEMA.length + 1) : name;
+function withoutSchema(name: string): string {
+  const schema = [USER_SCHEMA, GROUP_SCHEMA].find((s) => name.toLowerCase().startsWith(`${s.toLowerCase()}:`));
+  return schema ? name.slice(schema.length + 1) : name;
+}
 
-export function parseFilter(filter: string | null): FilterTerm[] {
+export const parseFilter = (filter: string | null) =>
+  filterTerms(filter, FILTER_NAMES, "userName, externalId, id, emails.value, displayName, active");
+export const parseGroupFilter = (filter: string | null) =>
+  filterTerms(filter, GROUP_FILTER_NAMES, "displayName, externalId, id, members.value");
+
+function filterTerms<A extends string>(filter: string | null, names: Record<string, A>, supported: string): FilterTerm<A>[] {
   if (!filter?.trim()) return [];
-  const terms: FilterTerm[] = [];
+  const terms: FilterTerm<A>[] = [];
   let rest = filter;
   let more = true;
   while (more) {
     const m = TERM_RE.exec(rest);
-    const attr = m && FILTER_NAMES[withoutSchema(m[1]).toLowerCase()];
+    const attr = m && names[withoutSchema(m[1]).toLowerCase()];
     if (!m || !attr || m[2].toLowerCase() !== "eq" || terms.length >= 10) {
       throw new ScimError(
         400,
-        'Only filters of the form attribute eq "value", joined with "and", are supported, for: userName, externalId, id, emails.value, displayName, active.',
+        `Only filters of the form attribute eq "value", joined with "and", are supported, for: ${supported}.`,
         "invalidFilter",
       );
     }
@@ -335,20 +352,16 @@ function patchPath(doc: Doc, op: Op, path: string, value: unknown) {
   // Anything else is an attribute Kanbun does not keep.
 }
 
-/** `current` is the user as stored, without active and role: those only change when an operation names them. */
-export function applyPatch(current: Omit<ScimAttrs, "active" | "role">, body: unknown): ScimAttrs {
+/**
+ * Calls `apply` for every attribute the PatchOp names. An operation without a
+ * path has an object of attributes as its value.
+ */
+function eachOperation(body: unknown, maxOps: number, apply: (op: Op, path: string, value: unknown) => void) {
   const ops = isObject(body) ? get(body, "Operations") : undefined;
   if (!Array.isArray(ops) || ops.length === 0) {
     throw new ScimError(400, "The body must be a PatchOp with Operations.", "invalidSyntax");
   }
-  if (ops.length > MAX_PATCH_OPS) throw new ScimError(400, `At most ${MAX_PATCH_OPS} operations per request.`, "invalidValue");
-  const doc: Doc = {
-    userName: current.userName,
-    externalId: current.externalId,
-    displayName: current.displayName,
-    name: { givenName: current.givenName, familyName: current.familyName },
-    emails: current.email ? [{ value: current.email, type: "work", primary: true }] : [],
-  };
+  if (ops.length > maxOps) throw new ScimError(400, `At most ${maxOps} operations per request.`, "invalidValue");
   for (const raw of ops) {
     const op = isObject(raw) ? String(get(raw, "op") ?? "").toLowerCase() : "";
     if (!isObject(raw) || (op !== "add" && op !== "replace" && op !== "remove")) {
@@ -357,16 +370,133 @@ export function applyPatch(current: Omit<ScimAttrs, "active" | "role">, body: un
     const path = get(raw, "path");
     const value = get(raw, "value");
     if (typeof path === "string" && path.trim()) {
-      patchPath(doc, op, path, value);
+      apply(op, path, value);
     } else if (op === "remove") {
       throw new ScimError(400, "A remove operation needs a path.", "noTarget");
     } else if (isObject(value)) {
-      for (const [key, v] of Object.entries(value)) if (key !== "schemas" && key !== "id") patchPath(doc, op, key, v);
+      for (const [key, v] of Object.entries(value)) if (key !== "schemas" && key !== "id") apply(op, key, v);
     } else {
       throw new ScimError(400, "An operation without a path needs an object as its value.", "invalidValue");
     }
   }
+}
+
+/** `current` is the user as stored, without active and role: those only change when an operation names them. */
+export function applyPatch(current: Omit<ScimAttrs, "active" | "role">, body: unknown): ScimAttrs {
+  const doc: Doc = {
+    userName: current.userName,
+    externalId: current.externalId,
+    displayName: current.displayName,
+    name: { givenName: current.givenName, familyName: current.familyName },
+    emails: current.email ? [{ value: current.email, type: "work", primary: true }] : [],
+  };
+  eachOperation(body, MAX_PATCH_OPS, (op, path, value) => patchPath(doc, op, path, value));
   return parseUser(doc);
+}
+
+// ---------------------------------------------------------------------------
+// Groups
+// ---------------------------------------------------------------------------
+
+/** Changes to a member list, in order. Ids are those of Kanbun users. */
+export interface MemberOp {
+  op: "add" | "remove" | "set";
+  ids: string[];
+}
+
+/** What a request says about a group. What it does not mention is undefined. */
+export interface GroupChange {
+  displayName?: string;
+  externalId?: string | null;
+  members: MemberOp[];
+}
+
+/** A whole Group resource. */
+export interface NewGroup extends GroupChange {
+  displayName: string;
+  externalId: string | null;
+}
+
+function memberIds(value: unknown): string[] {
+  return entries(value).flatMap((e) => text(get(e, "value"), "members.value") ?? []);
+}
+
+function groupName(value: unknown): string {
+  const name = text(value, "displayName");
+  if (!name) throw new ScimError(400, "displayName is required.", "invalidValue");
+  return name;
+}
+
+/**
+ * Reads a Group resource (POST, PUT). A body without `members` leaves the
+ * members as they are: taking everyone off their boards needs an explicit [].
+ */
+export function parseGroup(body: unknown): NewGroup {
+  if (!isObject(body)) throw new ScimError(400, "The body must be a Group resource.", "invalidSyntax");
+  const members = get(body, "members");
+  return {
+    displayName: groupName(get(body, "displayName")),
+    externalId: text(get(body, "externalId"), "externalId"),
+    members: members === undefined || members === null ? [] : [{ op: "set", ids: memberIds(members) }],
+  };
+}
+
+/** Reads a PatchOp for a group. Authentik sends one operation per member, so only the body size limits them. */
+export function parseGroupPatch(body: unknown): GroupChange {
+  const change: GroupChange = { members: [] };
+  eachOperation(body, Infinity, (op, path, value) => {
+    const m = PATH_RE.exec(withoutSchema(path.trim()));
+    if (!m) {
+      if (/^urn:/i.test(path.trim())) return;
+      throw new ScimError(400, `The path "${path.slice(0, 80)}" is not valid.`, "invalidPath");
+    }
+    const [, attr, filter, sub] = m;
+    switch (attr.toLowerCase()) {
+      case "displayname":
+        change.displayName = groupName(op === "remove" ? null : value);
+        return;
+      case "externalid":
+        change.externalId = op === "remove" ? null : text(value, "externalId");
+        return;
+      case "id":
+        throw new ScimError(400, "id can not be changed.", "mutability");
+      case "members": {
+        if (filter) {
+          const f = ENTRY_FILTER_RE.exec(filter);
+          if (!f || f[1].toLowerCase() !== "value" || f[2] === undefined) {
+            throw new ScimError(400, `The path filter "${filter.slice(0, 80)}" is not supported.`, "invalidPath");
+          }
+          if (op === "remove" && !sub) change.members.push({ op: "remove", ids: [f[2]] });
+          return; // members[…].display and the like
+        }
+        if (sub) return;
+        if (op !== "remove") change.members.push({ op: op === "add" ? "add" : "set", ids: memberIds(value) });
+        // Entra ID names whom to remove in the value; without one it means everyone.
+        else if (value === undefined || value === null) change.members.push({ op: "set", ids: [] });
+        else change.members.push({ op: "remove", ids: memberIds(value) });
+      }
+      // Anything else is an attribute Kanbun does not keep.
+    }
+  });
+  return change;
+}
+
+/** The member list after the changes. */
+export function applyMemberOps(current: Iterable<string>, ops: MemberOp[]): Set<string> {
+  let members = new Set(current);
+  for (const { op, ids } of ops) {
+    if (op === "set") members = new Set(ids);
+    else for (const id of ids) if (op === "add") members.add(id); else members.delete(id);
+  }
+  return members;
+}
+
+/** Whether the client wants the member list: `excludedAttributes=members` and `attributes=` leave it out. */
+export function wantsMembers(params: URLSearchParams): boolean {
+  const names = (key: string) =>
+    (params.get(key) ?? "").split(",").map((n) => withoutSchema(n.trim()).toLowerCase().split(".")[0]).filter(Boolean);
+  const only = names("attributes");
+  return only.length ? only.includes("members") : !names("excludedAttributes").includes("members");
 }
 
 // ---------------------------------------------------------------------------
@@ -412,6 +542,34 @@ export function userResource(u: ScimUserRow, base: string) {
   };
 }
 
+export interface ScimGroupRow {
+  id: string;
+  displayName: string;
+  externalId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  /** Left out when the client did not ask for them. */
+  members?: { id: string; name: string }[];
+}
+
+export function groupResource(g: ScimGroupRow, base: string) {
+  return {
+    schemas: [GROUP_SCHEMA],
+    id: g.id,
+    ...(g.externalId ? { externalId: g.externalId } : {}),
+    displayName: g.displayName,
+    ...(g.members
+      ? { members: g.members.map((m) => ({ value: m.id, display: m.name, type: "User", $ref: `${base}/Users/${m.id}` })) }
+      : {}),
+    meta: {
+      resourceType: "Group",
+      created: g.createdAt.toISOString(),
+      lastModified: g.updatedAt.toISOString(),
+      location: `${base}/Groups/${g.id}`,
+    },
+  };
+}
+
 export function listResponse(resources: unknown[], totalResults: number, startIndex: number) {
   return { schemas: [LIST_SCHEMA], totalResults, startIndex, itemsPerPage: resources.length, Resources: resources };
 }
@@ -447,6 +605,15 @@ export function resourceTypes(base: string) {
       endpoint: "/Users",
       schema: USER_SCHEMA,
       meta: { resourceType: "ResourceType", location: `${base}/ResourceTypes/User` },
+    },
+    {
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:ResourceType"],
+      id: "Group",
+      name: "Group",
+      description: "Groups that an admin can link to boards",
+      endpoint: "/Groups",
+      schema: GROUP_SCHEMA,
+      meta: { resourceType: "ResourceType", location: `${base}/ResourceTypes/Group` },
     },
   ];
 }
@@ -499,6 +666,26 @@ export function schemas(base: string) {
         attr("userType", "Guest or Member, used when roles is not sent.", { canonicalValues: ["Guest", "Member"] }),
       ],
       meta: { resourceType: "Schema", location: `${base}/Schemas/${USER_SCHEMA}` },
+    },
+    {
+      schemas: ["urn:ietf:params:scim:schemas:core:2.0:Schema"],
+      id: GROUP_SCHEMA,
+      name: "Group",
+      description: "Groups that an admin can link to boards",
+      attributes: [
+        attr("displayName", "The group's name.", { required: true, uniqueness: "server" }),
+        attr("externalId", "The identity provider's own id of the group.", { caseExact: true }),
+        attr("members", "Users in the group. Nested groups are ignored.", {
+          type: "complex",
+          multiValued: true,
+          subAttributes: [
+            attr("value", "The user's id.", { caseExact: true, mutability: "immutable" }),
+            attr("display", "The user's name.", { mutability: "readOnly" }),
+            attr("type", "Always User.", { mutability: "immutable", canonicalValues: ["User"] }),
+          ],
+        }),
+      ],
+      meta: { resourceType: "Schema", location: `${base}/Schemas/${GROUP_SCHEMA}` },
     },
   ];
 }

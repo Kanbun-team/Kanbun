@@ -101,9 +101,9 @@ describe("endpoint", () => {
     const config = await call("GET", "/ServiceProviderConfig");
     expect(config.headers.get("content-type")).toContain("application/scim+json");
     expect(config.body).toMatchObject({ patch: { supported: true }, filter: { supported: true }, bulk: { supported: false } });
-    expect((await call("GET", "/ResourceTypes")).body.Resources.map((r) => r.id)).toEqual(["User"]);
+    expect((await call("GET", "/ResourceTypes")).body.Resources.map((r) => r.id)).toEqual(["User", "Group"]);
     expect((await call("GET", "/Schemas/urn:ietf:params:scim:schemas:core:2.0:User")).body.name).toBe("User");
-    expect((await call("GET", "/Groups")).status).toBe(404);
+    expect((await call("GET", "/Bulk")).status).toBe(404);
     expect((await call("DELETE", "/Users")).status).toBe(405);
     expect((await call("POST", "/Users", "{")).body).toMatchObject({ status: "400", scimType: "invalidSyntax" });
     expect((await call("POST", "/Users", ada, { "content-type": "text/plain" })).status).toBe(415);

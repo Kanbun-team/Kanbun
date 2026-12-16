@@ -1,20 +1,25 @@
-// /api/scim/v2/*: where an identity provider creates, changes and deactivates
-// users (docs/SCIM.md). There is no session: the IdP sends the instance's
+// /api/scim/v2/*: where an identity provider manages users and
+// groups (docs/SCIM.md). There is no session: the IdP sends the instance's
 // SCIM_TOKEN as a bearer token. Off, and answering 404, until that is set.
 
 import {
   ERROR_SCHEMA,
   MIN_TOKEN_LENGTH,
   ScimError,
+  groupResource,
   listResponse,
   pageOf,
   parseFilter,
+  parseGroup,
+  parseGroupFilter,
+  parseGroupPatch,
   parseUser,
   resourceTypes,
   schemas,
   scimConfig,
   serviceProviderConfig,
   userResource,
+  wantsMembers,
   type ScimConfig,
 } from "@/lib/scim";
 import { secretMatches } from "@/lib/inbound-email";
@@ -29,9 +34,12 @@ import {
   patchScimUser,
   replaceScimUser,
 } from "@/server/scim";
+import { changeScimGroup, createScimGroup, deleteScimGroup, getScimGroup, listScimGroups } from "@/server/scim-groups";
 import { readTextLimited } from "@/server/transfer/http";
 
 const MAX_BODY_BYTES = 256_000;
+/** A group can be sent with all its members: room for about 20,000. */
+const MAX_GROUP_BODY_BYTES = 4_000_000;
 /** Wrong tokens per client address per minute before answering 429. */
 const AUTH_FAILURES_PER_MINUTE = 30;
 const AUTH_WINDOW_MS = 60_000;
@@ -63,12 +71,12 @@ async function refused(req: Request, config: ScimConfig): Promise<Response | nul
   return failure(401, "Missing or wrong bearer token.", undefined, { "WWW-Authenticate": 'Bearer realm="kanbun-scim"' });
 }
 
-async function readBody(req: Request): Promise<unknown> {
+async function readBody(req: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (type !== "application/scim+json" && type !== "application/json") {
     throw new ScimError(415, "Send the body as application/scim+json.");
   }
-  const text = await readTextLimited(req, MAX_BODY_BYTES);
+  const text = await readTextLimited(req, maxBytes);
   if (text === null) throw new ScimError(413, "The body is too large.");
   try {
     return JSON.parse(text);
@@ -108,6 +116,39 @@ async function users(req: Request, id: string | undefined, base: string, config:
   }
 }
 
+async function groups(req: Request, id: string | undefined, base: string): Promise<Response> {
+  const params = new URL(req.url).searchParams;
+  const body = () => readBody(req, MAX_GROUP_BODY_BYTES);
+  if (id === undefined) {
+    if (req.method === "GET") {
+      const page = pageOf(params);
+      const { total, rows } = await listScimGroups(parseGroupFilter(params.get("filter")), page, wantsMembers(params));
+      return reply(200, listResponse(rows.map((g) => groupResource(g, base)), total, page.startIndex));
+    }
+    if (req.method === "POST") {
+      const group = groupResource(await createScimGroup(parseGroup(await body())), base);
+      return reply(201, group, { Location: group.meta.location });
+    }
+    return notAllowed("GET, POST");
+  }
+  switch (req.method) {
+    case "GET":
+      return reply(200, groupResource(await getScimGroup(id, wantsMembers(params)), base));
+    case "PUT":
+      await changeScimGroup(id, parseGroup(await body()));
+      return reply(200, groupResource(await getScimGroup(id), base));
+    case "PATCH":
+      // No body: a large group is patched one member at a time.
+      await changeScimGroup(id, parseGroupPatch(await body()));
+      return reply(204, null);
+    case "DELETE":
+      await deleteScimGroup(id);
+      return reply(204, null);
+    default:
+      return notAllowed("GET, PUT, PATCH, DELETE");
+  }
+}
+
 /** A list of documents, or the one with the id in the path. */
 function documents(req: Request, docs: { id: string }[], id: string | undefined): Response {
   if (req.method !== "GET") return notAllowed("GET");
@@ -137,6 +178,8 @@ export async function handleScim(path: string[], req: Request): Promise<Response
       switch (resource?.toLowerCase()) {
         case "users":
           return await users(req, id, base, config);
+        case "groups":
+          return await groups(req, id, base);
         case "serviceproviderconfig":
           if (id !== undefined) break;
           return req.method === "GET" ? reply(200, serviceProviderConfig(base)) : notAllowed("GET");
