@@ -17,6 +17,7 @@ export interface CardMenuHandlers {
   setPriority: (card: CardDTO, priority: string) => void;
   setCover: (card: CardDTO, color: string | null) => void;
   setDeadline: (card: CardDTO) => void;
+  duplicate: (card: CardDTO) => void;
   saveAsTemplate: (card: CardDTO) => void;
   archive: (card: CardDTO) => void;
   remove: (card: CardDTO) => void;
@@ -158,6 +159,7 @@ export default function CardMenu({
               </MenuItem>
             ))}
           </Submenu>
+          <MenuItem onAction={() => handlers.duplicate(card)}>{t("cardDuplicate", locale)}</MenuItem>
           {canManage && <MenuItem onAction={() => handlers.saveAsTemplate(card)}>{t("cardSaveAsTemplate", locale)}</MenuItem>}
           <MenuSeparator />
           <MenuItem onAction={() => handlers.archive(card)}>{t("cardArchive", locale)}</MenuItem>

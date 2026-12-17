@@ -14,6 +14,8 @@ export type ActivityData = {
   createdBySchedule: { column: string; template: string; columnId?: string };
   /** Made from an email by the board's mailbox (v1.6, no actor). `from` is the sender. */
   createdByEmail: { column: string; columnId?: string; from?: string };
+  /** A duplicate (v1.8). `title` is the original card's title at the time. */
+  createdFromCard: { column: string; columnId?: string; title: string };
   moved: { from: string; to: string; fromId?: string; toId?: string };
   renamed: { from: string; to: string };
   priority: { from: string; to: string };
@@ -60,6 +62,7 @@ const TEMPLATES: Record<ActivityType, DictKey> = {
   createdFromTemplate: "activityCreatedFromTemplate",
   createdBySchedule: "activityCreatedBySchedule",
   createdByEmail: "activityCreatedByEmail",
+  createdFromCard: "activityCreatedFromCard",
   moved: "activityMoved",
   renamed: "activityRenamed",
   priority: "activityPriority",
@@ -145,6 +148,9 @@ export function describeActivity(
       case "createdFromTemplate":
       case "createdBySchedule":
         values = { column: str(data, "column"), template: str(data, "template") };
+        break;
+      case "createdFromCard":
+        values = { column: str(data, "column"), title: str(data, "title") };
         break;
       case "createdByEmail":
         values = { column: str(data, "column"), from: str(data, "from") };

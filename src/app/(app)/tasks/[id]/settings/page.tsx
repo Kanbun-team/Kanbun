@@ -41,6 +41,7 @@ import {
 } from "@/server/tasks-actions";
 import { boardPageTitle } from "@/server/page-title";
 import { updateAutoArchiveAction } from "@/server/archive-actions";
+import { copyBoardAction } from "@/server/copy-actions";
 import { AUTO_ARCHIVE_MAX_DAYS, AUTO_ARCHIVE_MIN_DAYS } from "@/lib/card-archive";
 
 export const dynamic = "force-dynamic";
@@ -225,6 +226,33 @@ export default async function BoardSettingsPage({
           <button className={buttonClass("danger")}>{t("delete", locale)}</button>
         </ActionForm>
       </div>
+
+      <ActionForm
+        action={copyBoardAction}
+        id="copy-board"
+        aria-labelledby="copy-board-title"
+        className={`${card} space-y-3 scroll-mt-20`}
+      >
+        <h2 id="copy-board-title" className="text-md font-semibold">
+          {t("boardCopyTitle", locale)}
+        </h2>
+        <p className="text-sm text-ink-muted max-w-prose">{t("boardCopyBody", locale)}</p>
+        <input type="hidden" name="boardId" value={board.id} />
+        <label className="block space-y-1">
+          <span className={label}>{t("boardCopyName", locale)}</span>
+          <input
+            name="name"
+            defaultValue={t("boardCopyDefaultName", locale).replace("{name}", () => board.name).slice(0, 120)}
+            required
+            maxLength={120}
+          />
+        </label>
+        <label className="flex items-center gap-2 min-h-6 w-fit cursor-pointer text-sm">
+          <input type="checkbox" name="withCards" />
+          {t("boardCopyWithCards", locale)}
+        </label>
+        <button className={buttonClass("secondary")}>{t("boardCopyTitle", locale)}</button>
+      </ActionForm>
 
       <ActionForm
         action={updateAutoArchiveAction}

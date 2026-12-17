@@ -2,6 +2,22 @@
 
 Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
 
+## Copying a card or a board
+
+To copy something inside the same Kanbun you do not need a file.
+
+**A card:** **Duplicate card** in the card menu, the open card or the command palette (everyone who can edit the board). The copy goes right below the card.
+
+**A board:** board settings, section **Copy board** (board owners and admins, not guests). Choose a name and whether the cards come along.
+
+| | Duplicated card | Copied board |
+| --- | --- | --- |
+| Copied | Title, description, priority, cover, deadline, estimate, tags, custom field values, assignees, checklist with people and due dates | Description, color, category, columns and WIP limits, tags, custom fields, card templates, automation rules, auto-archive |
+| Cards | | Only with **Copy the cards too**: everything in the left column, plus the blockers between the copied cards. Archived cards stay behind |
+| Checklist ticks | Every item is open again | Kept as they are |
+| People | Assignees who are still on the board | Only you, as owner. Nobody else is assigned, and a rule that only assigned other people is left out |
+| Never copied | Comments, history, attachments, logged time, watchers, blockers | Comments, history, attachments, logged time, saved filters, repeating schedules, webhooks, chat notifications, mailboxes, the board's email address, share link, calendar feeds, SCIM group links |
+
 ## Importing a board (Trello or Kanbun JSON)
 
 Open **Boards > New board > Import** (or go to `/tasks/import`) and choose a `.json` file. The file becomes a new board owned by you. Kanbun recognizes the format from the content. Files up to 20 MB are accepted (`IMPORT_MAX_MB` changes the limit). The import runs in one database transaction: if anything fails, nothing is created.
