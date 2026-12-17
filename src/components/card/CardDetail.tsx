@@ -24,8 +24,9 @@ import Comments from "@/components/Comments";
 import { CardPresence } from "@/components/presence/Presence";
 import CardWatchToggle from "@/components/card/CardWatchToggle";
 import { deleteCardAction } from "@/server/tasks-actions";
+import { duplicateCardAction } from "@/server/copy-actions";
 import { archiveCardAction, restoreArchivedCardAction } from "@/server/archive-actions";
-import { Archive, ArchiveRestore, Eye } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Eye } from "lucide-react";
 import { SharedCardBody } from "@/components/share/SharedBoardView";
 import { parseMentions } from "@/lib/notifications";
 import { activityRule, parseActivityData } from "@/lib/activity";
@@ -222,8 +223,17 @@ export default async function CardDetail({
               &larr; {board.name}, {card.column.name}
             </Link>
           )}
-          <div className="flex items-center gap-1 ml-auto">
+          <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
             <CardWatchToggle cardId={card.id} userId={me.id} />
+            {!readOnly && !card.archivedAt && (
+              <ActionForm action={duplicateCardAction} success={t("cardDuplicatedToast", locale).replace("{title}", () => card.title)}>
+                <input type="hidden" name="cardId" value={card.id} />
+                <button className={buttonClass("ghost", "sm")}>
+                  <Copy size={16} aria-hidden />
+                  {t("cardDuplicate", locale)}
+                </button>
+              </ActionForm>
+            )}
             {!readOnly && !card.archivedAt && (
               <ActionForm
                 action={archiveCardAction}

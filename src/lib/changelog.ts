@@ -25,6 +25,42 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // Unreleased (v1.8, Phase 10): the release commit sets the date.
+    date: "2026-12-17",
+    title: {
+      en: "Version 1.8", it: "Versione 1.8", pl: "Wersja 1.8", de: "Version 1.8", fr: "Version 1.8",
+      es: "Versión 1.8", pt: "Versão 1.8", nl: "Versie 1.8", cs: "Verze 1.8", uk: "Версія 1.8", vi: "Phiên bản 1.8",
+    },
+    items: [
+      {
+        en: "Duplicate a card from its menu, the open card or the command palette: the copy goes right below it, with its tags, fields, assignees and checklist, every item open again.",
+        it: "Duplica una card dal suo menu, dalla card aperta o dalla palette dei comandi: la copia va subito sotto, con tag, campi, assegnatari e checklist, con ogni voce di nuovo aperta.",
+        pl: "Duplikowanie karty z jej menu, otwartej karty lub palety poleceń: kopia trafia tuż pod oryginał, z tagami, polami, przypisanymi osobami i listą kontrolną, w której wszystkie pozycje są znów otwarte.",
+        de: "Dupliziere eine Karte über ihr Menü, die geöffnete Karte oder die Befehlspalette: Die Kopie landet direkt darunter, mit Tags, Feldern, Zugewiesenen und Checkliste, in der alle Punkte wieder offen sind.",
+        fr: "Duplique une carte depuis son menu, la carte ouverte ou la palette de commandes : la copie se place juste en dessous, avec ses étiquettes, champs, personnes assignées et sa checklist, dont tous les éléments sont à nouveau ouverts.",
+        es: "Duplica una tarjeta desde su menú, la tarjeta abierta o la paleta de comandos: la copia queda justo debajo, con sus etiquetas, campos, personas asignadas y lista de comprobación, con todos los elementos abiertos de nuevo.",
+        pt: "Duplique um cartão pelo menu, pelo cartão aberto ou pela paleta de comandos: a cópia fica logo abaixo, com etiquetas, campos, responsáveis e checklist, com todos os itens abertos de novo.",
+        nl: "Dupliceer een kaart via het menu, de geopende kaart of het opdrachtenpalet: de kopie komt er direct onder, met tags, velden, toegewezen personen en checklist, waarvan elk item weer open staat.",
+        cs: "Duplikování karty z její nabídky, otevřené karty nebo palety příkazů: kopie se zařadí hned pod ni, se štítky, poli, přiřazenými lidmi a kontrolním seznamem, ve kterém jsou všechny položky znovu otevřené.",
+        uk: "Дублюйте картку з її меню, відкритої картки або палітри команд: копія з'являється одразу під нею, з мітками, полями, виконавцями та чеклістом, у якому всі пункти знову відкриті.",
+        vi: "Nhân bản thẻ từ menu của thẻ, thẻ đang mở hoặc bảng lệnh: bản sao nằm ngay bên dưới, với nhãn, trường, người được giao và danh sách việc, mọi mục đều mở lại.",
+      },
+      {
+        en: "Copy a board from its settings: a new board with the same columns, tags, custom fields, card templates and automations, with or without the cards.",
+        it: "Copia una bacheca dalle sue impostazioni: una nuova bacheca con le stesse colonne, tag, campi personalizzati, modelli di card e automazioni, con o senza le card.",
+        pl: "Kopiowanie tablicy w jej ustawieniach: nowa tablica z tymi samymi kolumnami, tagami, polami niestandardowymi, szablonami kart i automatyzacjami, z kartami lub bez nich.",
+        de: "Kopiere ein Board in seinen Einstellungen: ein neues Board mit denselben Spalten, Tags, benutzerdefinierten Feldern, Kartenvorlagen und Automatisierungen, mit oder ohne Karten.",
+        fr: "Copie un tableau depuis ses paramètres : un nouveau tableau avec les mêmes colonnes, étiquettes, champs personnalisés, modèles de carte et automatisations, avec ou sans les cartes.",
+        es: "Copia un tablero desde sus ajustes: un tablero nuevo con las mismas columnas, etiquetas, campos personalizados, plantillas de tarjeta y automatizaciones, con o sin las tarjetas.",
+        pt: "Copie um quadro nas configurações dele: um novo quadro com as mesmas colunas, etiquetas, campos personalizados, modelos de cartão e automações, com ou sem os cartões.",
+        nl: "Kopieer een bord via de instellingen: een nieuw bord met dezelfde kolommen, tags, aangepaste velden, kaartsjablonen en automatiseringen, met of zonder de kaarten.",
+        cs: "Kopírování nástěnky v jejím nastavení: nová nástěnka se stejnými sloupci, štítky, vlastními poli, šablonami karet a automatizacemi, s kartami nebo bez nich.",
+        uk: "Копіюйте дошку в її налаштуваннях: нова дошка з тими самими колонками, мітками, власними полями, шаблонами карток і автоматизаціями, з картками або без них.",
+        vi: "Sao chép bảng trong cài đặt của bảng: một bảng mới với cùng các cột, nhãn, trường tùy chỉnh, mẫu thẻ và tự động hóa, kèm hoặc không kèm thẻ.",
+      },
+    ],
+  },
+  {
     // v1.7.0 (Phase 9: Settle), released 17 December 2026.
     date: "2026-12-17",
     title: {

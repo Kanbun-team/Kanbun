@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Copy a card and a board, Phase 10 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md#copying-a-card-or-a-board)):
+  - **Duplicate card** in the card menu, the card panel and the command palette, for everyone who can edit the board. The copy goes right below the card, with its description, priority, cover, deadline, estimate, tags, custom fields, assignees and checklist, every item open again. Comments, history, attachments, logged time and blockers stay with the original. The column's automation rules run on the copy, like on any new card, and its assignees are notified.
+  - **Copy board** in board settings, for board owners and admins: a new board with the same columns and WIP limits, tags, custom fields, card templates, automation rules and auto-archive setting. **Copy the cards too** brings the cards that are not archived, with their checklists and the blockers between them. Only the person copying is on the new board, so other people are no longer assigned and rules that only assigned others are left out.
+  - Webhooks, chat notifications, mailboxes, email addresses, share links, SCIM group links and repeating schedules are never copied.
+  - The card history says which card a copy was made from; copying a board is in the audit log (`board.copy`).
+
 ## [1.7.0] - 2026-12-17
 
 Phase 9 of the [roadmap](docs/ROADMAP.md): Settle. Custom fields on the card face, in CSV import and in the REST API, time tracking, an email address per board, OAuth2 sign-in for Gmail and Microsoft 365 mailboxes, a Jira import that keeps epics, sprints and story points, and SCIM provisioning of users and groups.

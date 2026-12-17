@@ -16,6 +16,7 @@ export type AuditAction =
   | "user.activate"
   | "user.passwordReset"
   | "user.delete"
+  | "board.copy"
   | "board.delete"
   | "board.restore"
   | "board.memberAdd"
