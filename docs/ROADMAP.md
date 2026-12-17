@@ -212,6 +212,30 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* deferred in [#34](https://github.com/Kanbun-team/Kanbun/pull/34); with guests in place, an enterprise license needs people to come and go without an admin doing it by hand.
    - *Size:* L, likely 2 PRs.
 
+## Phase 10: Move in (v1.8): planned
+
+Phase 9 finished the connections Phase 8 started. What is left between a team and Kanbun is the move itself: the boards they already have elsewhere, and setting up the tenth board as quickly as the first. Phase 10 is about arriving: copy what already works, bring a board over from PLANKA or WeKan, tidy up many cards at once, and let an assistant do the repetitive part through the API's own permissions. Everything stays in the AGPL community edition, single sign-on included. Not in this phase: attachments larger than `ATTACHMENT_MAX_MB`, a live sync with another tool, a Gantt view, boards linked to each other, card numbers and a Git integration (no demand found in the trackers read for this plan).
+
+1. [ ] **Copy a card and a board.** "Duplicate" on a card puts a copy below it, with its description, tags, checklist (unticked), custom fields, estimate and assignees. "Copy board" makes a new board with the same columns, tags, custom fields, card templates and rules, with or without the cards. Never copied: comments, history, time entries, attachments, secrets (webhooks, mailboxes, share links) and, for a board, its people.
+   - *Why now:* PLANKA users have asked for it since 2021 ([#149](https://github.com/plankanban/planka/issues/149), [#1422](https://github.com/plankanban/planka/issues/1422) for a board's skeleton), and Vikunja added task duplication in 2.2. In Kanbun the only way is a JSON export and import.
+   - *Size:* M.
+
+2. [ ] **Import from PLANKA.** Boards from a PLANKA v2 instance, after a preview like the Jira import's: lists, cards, labels, task lists, comments, due dates, custom fields and members matched by email. The access it needs is used for that one import and never stored.
+   - *Why now:* PLANKA 2.2 (August 2026) removed OIDC from its Community edition and deactivates accounts that signed in with it ([#1754](https://github.com/plankanban/planka/issues/1754)); people in that thread say they are looking for another tool. Kanbun has OIDC in the community edition. Vikunja already imports from PLANKA.
+   - *Size:* L, may be split into 2 PRs.
+
+3. [ ] **Several cards at once.** Select cards on the board and in the list view, with the mouse, the keyboard or a long press, then move, assign, tag, set the priority or deadline, archive or delete them in one step that can be undone.
+   - *Why now:* an imported board needs tidying, and doing that card by card is the slowest thing left in the app. Bulk edit is among the most wanted open requests in Vikunja ([#114](https://github.com/go-vikunja/vikunja/issues/114), open since 2022).
+   - *Size:* L, likely 2 PRs (board, then list view).
+
+4. [ ] **Import from WeKan.** WeKan's board JSON export into a new board: lists, swimlanes (as tags), cards, labels, checklists, comments, custom fields and due dates, with the same preview.
+   - *Why now:* WeKan is the other long-standing self-hosted board, its export is a plain file, and most of the work is shared with item 2.
+   - *Size:* M.
+
+5. [ ] **MCP server.** An endpoint for the Model Context Protocol over the existing REST API, so an assistant can find, create, move and comment on cards. It signs in with a personal access token, so it can do what that token can and nothing more: read-only tokens only read. Off until an admin turns it on. Out of scope: an AI feature inside Kanbun, or sending board data anywhere by itself.
+   - *Why now:* asked for in PLANKA ([#1247](https://github.com/plankanban/planka/issues/1247)); Vikunja shipped one in 2026 and gets steady requests for it.
+   - *Size:* M.
+
 ## Quality bar for every release
 
 - Lint, typecheck, unit tests, Playwright e2e with `axe`, and i18n completeness pass in CI.
