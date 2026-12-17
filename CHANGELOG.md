@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-17
+
+Phase 9 of the [roadmap](docs/ROADMAP.md): Settle. Custom fields on the card face, in CSV import and in the REST API, time tracking, an email address per board, OAuth2 sign-in for Gmail and Microsoft 365 mailboxes, a Jira import that keeps epics, sprints and story points, and SCIM provisioning of users and groups.
+
 ### Added
 
 - Custom fields on the card face, Phase 9 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/CUSTOM_FIELDS.md](docs/CUSTOM_FIELDS.md#on-the-card-face)):
@@ -43,7 +47,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Board settings, section **Email address**, for owners and admins: create the address, choose the column, replace it, turn it off or delete it. All of it is in the audit log.
   - A message becomes the same card as from a mailbox, with attachments, column rules and notifications; the same message delivered again makes no second card. A deleted column sends cards to the first one. Up to 100 messages an hour per address.
   - Database migration for SQLite and PostgreSQL: `BoardInboundAddress` and `BoardInboundMessage`.
-
 - OAuth2 for IMAP, Phase 9 item 4 of the [roadmap](docs/ROADMAP.md) ([docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#gmail-and-microsoft-365-oauth2)), so email to card works with Gmail and Microsoft 365 without an app password:
   - Off until the instance registers an app with the provider and sets `IMAP_GOOGLE_CLIENT_ID` and `IMAP_GOOGLE_CLIENT_SECRET`, or `IMAP_MICROSOFT_CLIENT_ID` and `IMAP_MICROSOFT_CLIENT_SECRET` (with an optional `IMAP_MICROSOFT_TENANT`). The redirect URI is `<NEXTAUTH_URL>/api/mail-oauth/callback`.
   - Board settings, section **Email to card**, then gets a **Sign-in** choice. A Google or Microsoft 365 mailbox is signed in at the provider, shared Microsoft 365 mailboxes included; password mailboxes work as before.
@@ -505,7 +508,8 @@ Phase 1 of the [roadmap](docs/ROADMAP.md): foundations and trust.
 - Dual licensing: AGPL-3.0 with commercial option, CLA in place.
 - Resilient session handling: stale/invalid JWT cookies are cleared via `/api/auth/clear` instead of crashing.
 
-[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.3.0...v1.4.0

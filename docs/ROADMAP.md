@@ -178,7 +178,9 @@ Phase 7 finished the product around the board: a website, a way in for contribut
    - *Why now:* Trello's email-to-board is how a lot of intake still arrives, and newer self-hosted tools advertise the same path. Kanbun can already send email; it cannot yet receive the work.
    - *Size:* M.
 
-## Phase 9: Settle (v1.7): planned
+## Phase 9: Settle (v1.7): done
+
+Shipped in v1.7.0 (17 December 2026). What landed: custom fields on the card face, in CSV import and in the REST API, time tracking, an email address per board, OAuth2 sign-in for Gmail and Microsoft 365 mailboxes, a Jira import that keeps epics, sprints and story points, and SCIM provisioning of users and groups.
 
 Phase 8 connected Kanbun to the outside world: calendars, share links, chat channels, guests, custom fields, a way in from Jira and email to card. Each of those shipped as a first version with a follow-up named in its pull request. Phase 9 makes those connections part of daily work: custom fields you can see on the card and reach from the API and CSV, email that does not need a mailbox of your own, a Jira import that keeps more of the project, time spent on a card, and users that the identity provider keeps in step. Everything stays in the AGPL community edition; there are still no Pro plugins. Not in this phase: LDAP (use OIDC through Authentik or Keycloak), CalDAV (the iCal subscription feeds already exist), a Gantt or timeline view, a Microsoft Teams webhook and more custom field types.
 
