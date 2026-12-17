@@ -63,6 +63,7 @@ import { createCardFromTemplateAction, saveCardAsTemplateAction } from "@/server
 import { useUi } from "@/components/ui/UiProvider";
 import { useArchiveUndo, useUndo } from "@/components/ui/useUndo";
 import { archiveCardAction } from "@/server/archive-actions";
+import { duplicateCardAction } from "@/server/copy-actions";
 import { useRuleUndo } from "@/components/ui/useRuleUndo";
 import { buttonClass } from "@/components/ui/button";
 import CardFace from "./CardFace";
@@ -521,6 +522,17 @@ export default function Board({
       updateCard(card, { coverColor: color });
     },
     setDeadline: (card) => openDeadlinePicker(card),
+    duplicate: async (card) => {
+      if (!offline.guard()) return;
+      const fd = new FormData();
+      fd.set("cardId", card.id);
+      const result = ui.report(await duplicateCardAction(fd));
+      if (result.ok) markLocalCards([result.data.cardId]);
+      if (result.ok && !offerRuleUndo(result.data.automation)) {
+        ui.toast({ message: tr("cardDuplicatedToast", { title: card.title }) });
+      }
+      router.refresh();
+    },
     saveAsTemplate: async (card) => {
       if (!offline.guard()) return;
       const fd = new FormData();

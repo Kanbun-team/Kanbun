@@ -22,6 +22,7 @@ import {
   CalendarDays,
   CalendarX,
   Check,
+  Copy,
   Eye,
   EyeOff,
   FileText,
@@ -58,6 +59,7 @@ import {
   updateCardAction,
 } from "@/server/tasks-actions";
 import { toggleCardWatchAction } from "@/server/watch-actions";
+import { duplicateCardAction } from "@/server/copy-actions";
 import { archiveCardAction, restoreArchivedCardAction } from "@/server/archive-actions";
 import { PRIORITIES, priorityLabel } from "@/lib/labels";
 import { deadlineKey } from "@/lib/board-views";
@@ -530,6 +532,17 @@ function PaletteBody({ locale, onClose, onShortcuts }: { locale: Locale; onClose
     items.push(
       watchItem,
       copyItem,
+      {
+        id: "duplicate",
+        label: t("cardDuplicate", locale),
+        icon: <Copy size={16} aria-hidden />,
+        run: () =>
+          change(async () => {
+            const result = await duplicateCardAction(fd({ cardId: card.id }));
+            if (result.ok) markLocalCards([result.data.cardId]);
+            return result;
+          }, tr("cardDuplicatedToast", { title: card.title })),
+      },
       {
         id: "archive",
         label: t("cardArchive", locale),

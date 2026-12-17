@@ -47,6 +47,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Notifications for assignments, @mentions, blocked cards and watched cards and boards, each set to in-app, in-app + email (optional SMTP) or off, with an optional daily digest.
 - Trash with undo: deleted cards, columns and boards can be restored for 30 days.
 - Card archive: archive finished cards (with undo) or let a board archive the cards that have been in its last column for N days. Archived cards leave the board and its counts but stay in search, insights, exports and the API, and can be restored from the board's archive at any time.
+- Duplicate a card, or copy a whole board's setup (columns, tags, custom fields, templates, rules) into a new board, with or without its cards.
 - Card templates (title, description, priority, tags, checklist) and repeating cards ("Every Monday", "Monthly on the 1st") per board.
 - Simple automations per board, written in plain language: "When a card enters Done: mark the checklist done, remove tag Blocked", or "When a card's deadline passes: move to Overdue". Rules can assign or unassign, add or remove a tag, set the priority, set or clear the deadline (today + N days) and complete the checklist. Every change shows in the card history under the rule's name and can be undone.
 - REST API with personal access tokens (read or read and write, optional expiry) for boards, columns, cards, comments, checklists, attachments, tags, automation rules and search, an OpenAPI 3.1 description, and signed outgoing webhooks per board. See [docs/API.md](docs/API.md).
