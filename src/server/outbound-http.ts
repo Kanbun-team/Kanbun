@@ -92,3 +92,93 @@ export function postJson(rawUrl: string, body: string, headers: Record<string, s
 export function isHopeless(status: number | null): boolean {
   return status !== null && status >= 400 && status < 500 && ![408, 429].includes(status);
 }
+
+export interface JsonResult {
+  /** HTTP status, null when no answer came (refused address, timeout, network). */
+  status: number | null;
+  /** The parsed body when the answer was JSON, else null. */
+  json: unknown;
+  /** Short reason when there was no answer, the body was too large or not JSON. */
+  error: string | null;
+  /** The reason as a code: "blocked", "url", "timeout", "network", "tooLarge", "notJson". */
+  code: "blocked" | "url" | "timeout" | "network" | "tooLarge" | "notJson" | null;
+}
+
+/**
+ * Sends one request to an address a user typed in (the PLANKA import, see
+ * docs/IMPORT_PLANKA.md) and reads a JSON answer, with the same guard as
+ * postJson: http(s) only, public addresses only (unless
+ * WEBHOOK_ALLOW_PRIVATE=1), checked inside the DNS lookup, no redirects.
+ * The answer is read up to `maxBytes`. Never throws.
+ */
+export function requestJson(
+  rawUrl: string,
+  init: { method?: "GET" | "POST" | "DELETE"; headers?: Record<string, string>; body?: unknown; maxBytes: number; timeoutMs?: number }
+): Promise<JsonResult> {
+  const allowPrivate = allowPrivateTargets();
+  const check = checkWebhookUrl(rawUrl, allowPrivate);
+  if (!check.ok) {
+    return Promise.resolve({ status: null, json: null, error: `URL not allowed (${check.reason}).`, code: check.reason === "private" ? "blocked" : "url" });
+  }
+  const url = check.url;
+  const client = url.protocol === "https:" ? https : http;
+  const body = init.body === undefined ? undefined : JSON.stringify(init.body);
+  const timeoutMs = init.timeoutMs ?? TIMEOUT_MS;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (r: JsonResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(r);
+    };
+    const req = client.request(
+      url,
+      {
+        method: init.method ?? "GET",
+        lookup: guardedLookup(allowPrivate),
+        headers: {
+          Accept: "application/json",
+          ...(body !== undefined ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } : {}),
+          ...init.headers,
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const type = String(res.headers["content-type"] ?? "");
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on("data", (chunk: Buffer) => {
+          total += chunk.byteLength;
+          if (total > init.maxBytes) {
+            done({ status, json: null, error: "The answer is too large.", code: "tooLarge" });
+            res.destroy();
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          // Redirects are not followed, and an HTML page is not an API answer.
+          if (!/\bjson\b/i.test(type)) return done({ status, json: null, error: `HTTP ${status}, not JSON.`, code: "notJson" });
+          try {
+            done({ status, json: JSON.parse(Buffer.concat(chunks).toString("utf8")), error: null, code: null });
+          } catch {
+            done({ status, json: null, error: `HTTP ${status}, unreadable JSON.`, code: "notJson" });
+          }
+        });
+        res.on("error", (err) => done({ status, json: null, error: err.message.slice(0, 300), code: "network" }));
+      }
+    );
+    const timer = setTimeout(() => {
+      done({ status: null, json: null, error: `Timed out after ${Math.round(timeoutMs / 1000)} seconds.`, code: "timeout" });
+      req.destroy();
+    }, timeoutMs);
+    req.on("error", (err) => {
+      const blocked = (err as NodeJS.ErrnoException).code === "EBLOCKED";
+      done({ status: null, json: null, error: err.message.slice(0, 300), code: blocked ? "blocked" : "network" });
+    });
+    req.end(body);
+  });
+}

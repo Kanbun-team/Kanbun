@@ -220,7 +220,7 @@ Phase 9 finished the connections Phase 8 started. What is left between a team an
    - *Why now:* PLANKA users have asked for it since 2021 ([#149](https://github.com/plankanban/planka/issues/149), [#1422](https://github.com/plankanban/planka/issues/1422) for a board's skeleton), and Vikunja added task duplication in 2.2. In Kanbun the only way is a JSON export and import.
    - *Size:* M.
 
-2. [ ] **Import from PLANKA.** Boards from a PLANKA v2 instance, after a preview like the Jira import's: lists, cards, labels, task lists, comments, due dates, custom fields and members matched by email. The access it needs is used for that one import and never stored.
+2. [x] **Import from PLANKA.** Done ([IMPORT_PLANKA.md](IMPORT_PLANKA.md)). Boards from a PLANKA 2 instance, after a preview like the Jira import's: lists, cards, labels, task lists (with their assignees), comments, due dates, custom fields (as text fields), link attachments and members, matched by email where PLANKA shows it and by username otherwise. Sign in with a password (and the two-factor code PLANKA 2.2 added) or a PLANKA API key; the access is sealed into a 30-minute pass held by the browser, never stored, and Kanbun signs out of PLANKA after the import. Same address rules as webhooks. Not imported: cards in PLANKA's archive and trash, and attached files.
    - *Why now:* PLANKA 2.2 (August 2026) removed OIDC from its Community edition and deactivates accounts that signed in with it ([#1754](https://github.com/plankanban/planka/issues/1754)); people in that thread say they are looking for another tool. Kanbun has OIDC in the community edition. Vikunja already imports from PLANKA.
    - *Size:* L, may be split into 2 PRs.
 
