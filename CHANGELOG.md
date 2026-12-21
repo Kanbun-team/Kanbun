@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - **Copy board** in board settings, for board owners and admins: a new board with the same columns and WIP limits, tags, custom fields, card templates, automation rules and auto-archive setting. **Copy the cards too** brings the cards that are not archived, with their checklists and the blockers between them. Only the person copying is on the new board, so other people are no longer assigned and rules that only assigned others are left out.
   - Webhooks, chat notifications, mailboxes, email addresses, share links, SCIM group links and repeating schedules are never copied.
   - The card history says which card a copy was made from; copying a board is in the audit log (`board.copy`).
+- Import from PLANKA, Phase 10 item 2 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT_PLANKA.md](docs/IMPORT_PLANKA.md)):
+  - **Boards, Import**, section **Import from PLANKA**: sign in to a PLANKA 2 instance with an email or username and password (and the two-factor code, when the account has one) or a PLANKA API key, pick a board, see a preview, and import it into a new board or a board you manage. PLANKA 1 is refused with a hint to update it.
+  - Active and closed lists become columns; labels become tags in the closest palette color; task lists become the checklist, with their assignees; comments keep their author when matched, else "Originally by"; due dates, card creators and mentions are kept. Custom fields become text fields (shown on cards when PLANKA shows them on the card front), link attachments go to the end of the description, a stopwatch's total becomes one time entry.
+  - People are matched by email where PLANKA shows it (to PLANKA admins), otherwise by username; never created. On a new board, PLANKA editors become members and viewers observers. Not imported: cards in PLANKA's archive and trash, and attached files (the preview counts them).
+  - The access is never stored: PLANKA's token is sealed into a pass that the browser holds for 30 minutes and that only the same Kanbun user can use, and Kanbun deletes its PLANKA token after the import or on **Disconnect**. PLANKA's terms are left for you to accept in PLANKA.
+  - Requests to PLANKA follow the webhook address rules (`WEBHOOK_ALLOW_PRIVATE` for a PLANKA on your own network), with a timeout, no redirects and `IMPORT_MAX_MB` per board. Up to 5,000 cards. Each import is in the audit log (`import.planka`), with the host but never the token.
 
 ## [1.7.0] - 2026-12-17
 
