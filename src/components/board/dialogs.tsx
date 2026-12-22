@@ -123,6 +123,7 @@ const SHORTCUTS: [string[], DictKey][] = [
   [["E"], "shortcutEdit"],
   [["A"], "shortcutAssign"],
   [["D"], "shortcutDeadline"],
+  [["X"], "shortcutSelect"],
   [["Enter"], "shortcutOpen"],
   [["Space"], "shortcutLift"],
   [["Shift", "↑", "↓"], "shortcutLaneMove"],

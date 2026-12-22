@@ -227,6 +227,7 @@ Phase 9 finished the connections Phase 8 started. What is left between a team an
 3. [ ] **Several cards at once.** Select cards on the board and in the list view, with the mouse, the keyboard or a long press, then move, assign, tag, set the priority or deadline, archive or delete them in one step that can be undone.
    - *Why now:* an imported board needs tidying, and doing that card by card is the slowest thing left in the app. Bulk edit is among the most wanted open requests in Vikunja ([#114](https://github.com/go-vikunja/vikunja/issues/114), open since 2022).
    - *Size:* L, likely 2 PRs (board, then list view).
+   - *Status:* part 1, the board, is done ([docs/BULK_EDIT.md](BULK_EDIT.md)): Ctrl/Cmd/Shift and a click, `x`, **Select** in the card menu and **Select all cards** in the column menu. A long press became the card menu's **Select**, because holding a card already starts a drag on phones. Next: the list view.
 
 4. [ ] **Import from WeKan.** WeKan's board JSON export into a new board: lists, swimlanes (as tags), cards, labels, checklists, comments, custom fields and due dates, with the same preview.
    - *Why now:* WeKan is the other long-standing self-hosted board, its export is a plain file, and most of the work is shared with item 2.

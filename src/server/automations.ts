@@ -64,7 +64,7 @@ interface RuleRow {
 }
 
 /** The card and its board, as the planner and the history need them. */
-interface Env {
+export interface Env {
   boardId: string;
   cardId: string;
   title: string;
@@ -76,7 +76,11 @@ interface Env {
   users: Map<string, string>;
 }
 
-async function loadEnv(tx: Tx, cardId: string, now: Date): Promise<Env | null> {
+/** Columns, tags and members of a board, shared by the cards of one bulk edit. */
+export type BoardContextCache = Map<string, Promise<[{ id: string; name: string }[], { id: string; name: string }[], MemberRow[]]>>;
+type MemberRow = { userId: string; user: { username: string; displayName: string | null; deactivatedAt: Date | null } };
+
+export async function loadEnv(tx: Tx, cardId: string, now: Date, cache?: BoardContextCache): Promise<Env | null> {
   const card = await tx.taskCard.findUnique({
     where: { id: cardId },
     select: {
@@ -93,14 +97,21 @@ async function loadEnv(tx: Tx, cardId: string, now: Date): Promise<Env | null> {
   });
   if (!card) return null;
   const boardId = card.column.boardId;
-  const [columns, tags, members] = await Promise.all([
-    tx.boardColumn.findMany({ where: { boardId }, select: { id: true, name: true } }),
-    tx.boardTag.findMany({ where: { boardId }, select: { id: true, name: true } }),
-    tx.boardMember.findMany({
-      where: { boardId },
-      select: { userId: true, user: { select: { username: true, displayName: true, deactivatedAt: true } } },
-    }),
-  ]);
+  const load = () =>
+    Promise.all([
+      tx.boardColumn.findMany({ where: { boardId }, select: { id: true, name: true } }),
+      tx.boardTag.findMany({ where: { boardId }, select: { id: true, name: true } }),
+      tx.boardMember.findMany({
+        where: { boardId },
+        select: { userId: true, user: { select: { username: true, displayName: true, deactivatedAt: true } } },
+      }),
+    ]);
+  let pending = cache?.get(boardId);
+  if (!pending) {
+    pending = load();
+    cache?.set(boardId, pending);
+  }
+  const [columns, tags, members] = await pending;
   const users = new Map(members.map((m) => [m.userId, m.user.displayName ?? m.user.username]));
   // Assignees who are no longer members still need a name in the history.
   const others = card.assignees.map((a) => a.userId).filter((id) => !users.has(id));
@@ -230,6 +241,13 @@ async function writeChanges(
   // Always touch the card, so API clients polling updatedSince see the change.
   await tx.taskCard.update({ where: { id: env.cardId }, data: { ...fields, updatedAt: now } });
   await logActivity(entries, tx);
+}
+
+/** Writes a person's own changes (a bulk edit) to the card and the history. */
+export async function applyChanges(tx: Tx, env: Env, changes: AutomationChange[], actorId: string): Promise<string[]> {
+  if (changes.length === 0) return [];
+  await writeChanges(tx, env, changes, actorId, undefined);
+  return fieldsOf(changes);
 }
 
 /**
@@ -425,6 +443,93 @@ export async function runDeadlineRules(
 // Undo
 // ---------------------------------------------------------------------------
 
+/**
+ * Reverts `changes` (what a rule run or a bulk edit did to one card), newest
+ * first, as far as the card still shows them: a tag someone removed by hand
+ * since is not added back, a priority someone changed since is kept. Written
+ * to the history as the actor's own changes.
+ */
+export async function revertChanges(
+  tx: Tx,
+  env: Env,
+  changes: AutomationChange[],
+  actorId: string | null
+): Promise<{ fields: string[]; move: RuleRun["move"]; wrote: boolean }> {
+  let move: RuleRun["move"] = null;
+  const card = await tx.taskCard.findUniqueOrThrow({
+    where: { id: env.cardId },
+    select: { priority: true, deadline: true, columnId: true },
+  });
+  const inverse: AutomationChange[] = [];
+  let reopen: string[] = [];
+  let moveBack: { toColumnId: string; position: number | undefined; from: string } | null = null;
+  for (const c of [...changes].reverse()) {
+    switch (c.kind) {
+      case "assigneeAdd":
+        if (env.card.assigneeIds.includes(c.userId)) inverse.push({ kind: "assigneeRemove", userId: c.userId });
+        break;
+      case "assigneeRemove":
+        if (env.ctx.memberIds.has(c.userId) && !env.card.assigneeIds.includes(c.userId)) {
+          inverse.push({ kind: "assigneeAdd", userId: c.userId });
+        }
+        break;
+      case "tagAdd":
+        if (env.card.tagIds.includes(c.tagId)) inverse.push({ kind: "tagRemove", tagId: c.tagId });
+        break;
+      case "tagRemove":
+        if (env.ctx.tagIds.has(c.tagId) && !env.card.tagIds.includes(c.tagId)) inverse.push({ kind: "tagAdd", tagId: c.tagId });
+        break;
+      case "priority":
+        if (card.priority === c.to) inverse.push({ kind: "priority", from: c.to, to: c.from });
+        break;
+      case "deadline":
+        if ((card.deadline?.toISOString() ?? null) === c.to) inverse.push({ kind: "deadline", from: c.to, to: c.from });
+        break;
+      case "checklistDone":
+        reopen = c.subtaskIds;
+        break;
+      case "move":
+        if (card.columnId === c.toColumnId && env.ctx.columnIds.has(c.fromColumnId)) {
+          moveBack = { toColumnId: c.fromColumnId, position: c.fromPosition, from: c.toColumnId };
+        }
+        break;
+    }
+  }
+  if (inverse.length) await writeChanges(tx, env, inverse, actorId, undefined);
+  if (reopen.length) {
+    await tx.taskSubtask.updateMany({
+      where: { id: { in: reopen }, cardId: env.cardId, done: true },
+      data: { done: false, completedAt: null, completedById: null },
+    });
+  }
+  if (moveBack) {
+    // Back to where it was, not to the bottom of the column.
+    const others = await tx.taskCard.findMany({
+      where: { columnId: moveBack.toColumnId, id: { not: env.cardId }, archivedAt: null },
+      orderBy: { position: "asc" },
+      select: { id: true },
+    });
+    const ids = others.map((o) => o.id);
+    const at = Math.max(0, Math.min(moveBack.position ?? ids.length, ids.length));
+    ids.splice(at, 0, env.cardId);
+    await tx.taskCard.update({ where: { id: env.cardId }, data: { columnId: moveBack.toColumnId } });
+    await Promise.all(ids.map((id, position) => tx.taskCard.update({ where: { id }, data: { position } })));
+    const from = env.columns.get(moveBack.from) ?? "";
+    const to = env.columns.get(moveBack.toColumnId) ?? "";
+    await tx.taskCardMoveEvent.create({
+      data: { cardId: env.cardId, cardTitle: env.title, boardId: env.boardId, fromColumnName: from, toColumnName: to, userId: actorId },
+    });
+    await logActivity({ cardId: env.cardId, boardId: env.boardId, actorId, type: "moved", data: { from, to, fromId: moveBack.from, toId: moveBack.toColumnId } }, tx);
+    move = { from: { columnId: moveBack.from, columnName: from }, to: { columnId: moveBack.toColumnId, columnName: to } };
+  }
+  return {
+    fields: [...new Set([...fieldsOf(inverse), ...(reopen.length ? ["checklist"] : [])])],
+    move,
+    wrote: inverse.length > 0,
+  };
+}
+
+
 export interface UndoResult {
   boardId: string;
   cardId: string;
@@ -463,79 +568,15 @@ export async function undoAutomationRun(
     if (claimed.count === 0) return result;
     const env = await loadEnv(tx, run.cardId, new Date());
     if (!env) return result;
-    const card = await tx.taskCard.findUniqueOrThrow({
-      where: { id: run.cardId },
-      select: { priority: true, deadline: true, columnId: true },
-    });
-    const inverse: AutomationChange[] = [];
-    let reopen: string[] = [];
-    let moveBack: { toColumnId: string; position: number | undefined; from: string } | null = null;
-    for (const c of parseChanges(run.changes).reverse()) {
-      switch (c.kind) {
-        case "assigneeAdd":
-          if (env.card.assigneeIds.includes(c.userId)) inverse.push({ kind: "assigneeRemove", userId: c.userId });
-          break;
-        case "assigneeRemove":
-          if (env.ctx.memberIds.has(c.userId) && !env.card.assigneeIds.includes(c.userId)) {
-            inverse.push({ kind: "assigneeAdd", userId: c.userId });
-          }
-          break;
-        case "tagAdd":
-          if (env.card.tagIds.includes(c.tagId)) inverse.push({ kind: "tagRemove", tagId: c.tagId });
-          break;
-        case "tagRemove":
-          if (env.ctx.tagIds.has(c.tagId) && !env.card.tagIds.includes(c.tagId)) inverse.push({ kind: "tagAdd", tagId: c.tagId });
-          break;
-        case "priority":
-          if (card.priority === c.to) inverse.push({ kind: "priority", from: c.to, to: c.from });
-          break;
-        case "deadline":
-          if ((card.deadline?.toISOString() ?? null) === c.to) inverse.push({ kind: "deadline", from: c.to, to: c.from });
-          break;
-        case "checklistDone":
-          reopen = c.subtaskIds;
-          break;
-        case "move":
-          if (card.columnId === c.toColumnId && env.ctx.columnIds.has(c.fromColumnId)) {
-            moveBack = { toColumnId: c.fromColumnId, position: c.fromPosition, from: c.toColumnId };
-          }
-          break;
-      }
-    }
-    if (inverse.length) await writeChanges(tx, env, inverse, actorId, undefined);
-    if (reopen.length) {
-      await tx.taskSubtask.updateMany({
-        where: { id: { in: reopen }, cardId: run.cardId, done: true },
-        data: { done: false, completedAt: null, completedById: null },
-      });
-    }
-    if (moveBack) {
-      // Back to where it was, not to the bottom of the column.
-      const others = await tx.taskCard.findMany({
-        where: { columnId: moveBack.toColumnId, id: { not: run.cardId }, archivedAt: null },
-        orderBy: { position: "asc" },
-        select: { id: true },
-      });
-      const ids = others.map((o) => o.id);
-      const at = Math.max(0, Math.min(moveBack.position ?? ids.length, ids.length));
-      ids.splice(at, 0, run.cardId);
-      await tx.taskCard.update({ where: { id: run.cardId }, data: { columnId: moveBack.toColumnId } });
-      await Promise.all(ids.map((id, position) => tx.taskCard.update({ where: { id }, data: { position } })));
-      const from = env.columns.get(moveBack.from) ?? "";
-      const to = env.columns.get(moveBack.toColumnId) ?? "";
-      await tx.taskCardMoveEvent.create({
-        data: { cardId: run.cardId, cardTitle: env.title, boardId: run.boardId, fromColumnName: from, toColumnName: to, userId: actorId },
-      });
-      await logActivity({ cardId: run.cardId, boardId: run.boardId, actorId, type: "moved", data: { from, to, fromId: moveBack.from, toId: moveBack.toColumnId } }, tx);
-      result.move = { from: { columnId: moveBack.from, columnName: from }, to: { columnId: moveBack.toColumnId, columnName: to } };
-    }
+    const reverted = await revertChanges(tx, env, parseChanges(run.changes), actorId);
+    result.move = reverted.move;
     await logActivity(
       { cardId: run.cardId, boardId: run.boardId, actorId, type: "automationUndone", data: { ruleName: run.ruleName } },
       tx
     );
-    if (!inverse.length) await tx.taskCard.update({ where: { id: run.cardId }, data: { updatedAt: new Date() } });
+    if (!reverted.wrote) await tx.taskCard.update({ where: { id: run.cardId }, data: { updatedAt: new Date() } });
     result.undone = true;
-    result.fields = [...new Set([...fieldsOf(inverse), ...(reopen.length ? ["checklist"] : [])])];
+    result.fields = reverted.fields;
     return result;
   });
 }

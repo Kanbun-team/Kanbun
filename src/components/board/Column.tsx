@@ -4,7 +4,7 @@ import { memo, useMemo, useRef, useState, type CSSProperties, type PointerEvent 
 import Link from "next/link";
 import { useSortable, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Plus, ChevronsLeftRight, LayoutTemplate } from "lucide-react";
+import { Check, GripVertical, Plus, ChevronsLeftRight, LayoutTemplate } from "lucide-react";
 import { MenuButton, MenuItem, MenuSeparator, Submenu } from "@/components/ui/Menu";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import CardFace from "./CardFace";
 import type { FieldDef } from "@/lib/custom-fields";
 import { CardFaceViewers } from "@/components/presence/Presence";
 import CardMenu, { type CardMenuHandlers } from "./CardMenu";
+import { useCardSelected, useSelection } from "./selection";
 import { columnKey, type CardDTO, type ColumnDTO, type MemberOption, type TagOption, type TemplateOption } from "./types";
 
 export interface ColumnHandlers {
@@ -29,6 +30,8 @@ export interface ColumnHandlers {
   prefetchCard: (card: CardDTO) => void;
   /** Focus or a press reached this column: its cards may be picked up next. */
   arm: (columnId: string) => void;
+  /** Adds the column's shown cards to the selection (docs/BULK_EDIT.md). */
+  selectAll: (column: ColumnDTO) => void;
 }
 
 export interface Shared {
@@ -247,6 +250,9 @@ const ColumnContent = memo(function ColumnContent({
               <MenuItem onAction={() => setEditing(true)}>{t("columnRename", locale)}</MenuItem>
               <MenuItem onAction={() => setEditing(true)}>{t("columnEditWip", locale)}</MenuItem>
               <MenuItem onAction={() => h.setAdding(column.id)}>{t("cardAdd", locale)}</MenuItem>
+              {column.cards.length > 0 && (
+                <MenuItem onAction={() => h.selectAll(column)}>{t("columnSelectCards", locale)}</MenuItem>
+              )}
               {shared.templates.length > 0 && (
                 <Submenu label={t("cardFromTemplate", locale)}>
                   {shared.templates.map((tp) => (
@@ -415,6 +421,8 @@ const CardBody = memo(function CardBody({
   shared: Shared;
 }) {
   const { boardId, locale } = shared;
+  const selection = useSelection();
+  const selected = useCardSelected(card.id);
   const [menuOpen, setMenuOpen] = useState(false);
   // The card menu starts as a cheap stand-in (see CardMenu `active`) and
   // becomes the real menu once a mouse or focus reaches the card.
@@ -455,14 +463,31 @@ const CardBody = memo(function CardBody({
             activateMenu();
           }}
           onPointerEnter={onPointerEnter}
+          // Ctrl, Cmd or Shift and a click selects the card; while any card
+          // is selected, a plain click (or tap) does too (docs/BULK_EDIT.md).
+          onClick={(e) => {
+            if (!selection || shared.readOnly) return;
+            if (!(e.metaKey || e.ctrlKey || e.shiftKey || selection.size > 0)) return;
+            e.preventDefault();
+            selection.toggle(card.id);
+          }}
           onContextMenu={(e) => {
             if (shared.readOnly) return;
             e.preventDefault();
             activateMenu();
             setMenuOpen(true);
           }}
-          className={cn(faceClass, "touch-manipulation")}
+          className={cn(faceClass, "touch-manipulation", selected && "border-accent ring-2 ring-accent pl-8")}
         >
+          {selected && (
+            <span
+              aria-hidden
+              className="absolute left-2 top-3 z-10 grid place-items-center w-4 h-4 rounded-full bg-accent text-accent-fg"
+            >
+              <Check size={12} strokeWidth={3} />
+            </span>
+          )}
+          {selected && <span className="sr-only">{t("cardSelectedSr", locale)}, </span>}
           <CardFace card={card} locale={locale} fields={shared.customFields} />
         </Link>
       )}
