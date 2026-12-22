@@ -7,6 +7,7 @@ import { PALETTE } from "@/lib/palette";
 import { PRIORITIES, priorityClass, priorityLabel } from "@/lib/labels";
 import { t, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useCardSelected } from "./selection";
 import type { CardDTO, MemberOption, TagOption } from "./types";
 
 export interface CardMenuHandlers {
@@ -21,6 +22,8 @@ export interface CardMenuHandlers {
   saveAsTemplate: (card: CardDTO) => void;
   archive: (card: CardDTO) => void;
   remove: (card: CardDTO) => void;
+  /** Adds the card to the selection, or takes it out (docs/BULK_EDIT.md). */
+  select: (card: CardDTO) => void;
 }
 
 // One menu for the card's "..." button and its right-click context menu.
@@ -102,6 +105,7 @@ export default function CardMenu({
       {isOpen !== false && (
         <>
           <MenuItem onAction={() => handlers.open(card)}>{t("cardOpen", locale)}</MenuItem>
+          <SelectItem card={card} locale={locale} onSelect={handlers.select} />
           <MenuItem onAction={() => handlers.moveTo(card)}>{t("cardMoveTo", locale)}</MenuItem>
           <MenuItem onAction={() => handlers.setDeadline(card)}>{t("cardSetDeadline", locale)}</MenuItem>
           {me && (
@@ -170,4 +174,10 @@ export default function CardMenu({
       )}
     </MenuButton>
   );
+}
+
+// Its own component: only an open menu reads the selection.
+function SelectItem({ card, locale, onSelect }: { card: CardDTO; locale: Locale; onSelect: (card: CardDTO) => void }) {
+  const selected = useCardSelected(card.id);
+  return <MenuItem onAction={() => onSelect(card)}>{t(selected ? "cardDeselect" : "cardSelect", locale)}</MenuItem>;
 }

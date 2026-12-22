@@ -27,6 +27,7 @@ export const ERROR_CODES = [
   "groupMember",
   "fieldExists",
   "mailboxHost",
+  "undoExpired",
   "unknown",
 ] as const;
 

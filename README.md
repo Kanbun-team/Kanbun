@@ -36,6 +36,7 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Card history: moves, edits, assignees, tags and dependencies in one timeline with comments; @mention autocomplete; searchable pickers.
 - Board insights from the card history: cycle time (median and 85th percentile, with its distribution), throughput per week, a cumulative flow chart over 30 or 90 days and aging work in progress, each chart also readable as a table. Cards that have sat in a column much longer than usual for that board get a quiet hourglass on the board.
 - Cards open in a side panel over the board; keyboard shortcuts for common actions (press `?` on a board).
+- Several cards at once: select cards on the board (Ctrl/Cmd or Shift and a click, `x`, or **Select** in the card menu), then move, assign, tag, set the priority or deadline, archive or delete them in one step with one Undo. See [docs/BULK_EDIT.md](docs/BULK_EDIT.md).
 - Live board updates over Server-Sent Events: changes appear for everyone on the board without a refresh, with avatars of who is viewing the board and who has the same card open.
 - Checklists with an assignee and due date per item (reorder, convert to card), tags, comments, blocking dependencies, priorities, deadlines.
 - File and image attachments on cards, stored next to the database or in S3-compatible object storage. Large images get a small WebP preview (480px wide) made on the server and stored next to the original.

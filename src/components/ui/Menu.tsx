@@ -32,6 +32,7 @@ export function MenuButton({
   className,
   icon,
   autoFocus,
+  triggerClass = menuButtonClass,
 }: {
   label: string;
   children: ReactNode;
@@ -40,10 +41,12 @@ export function MenuButton({
   className?: string;
   icon?: ReactNode;
   autoFocus?: boolean;
+  /** Replaces the icon button look, for a trigger with visible text. */
+  triggerClass?: string;
 }) {
   return (
     <MenuTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button aria-label={label} autoFocus={autoFocus} className={cn(menuButtonClass, className)}>
+      <Button aria-label={label} autoFocus={autoFocus} className={cn(triggerClass, className)}>
         {icon ?? <MoreHorizontal size={16} aria-hidden />}
       </Button>
       <Popover placement="bottom end" className={popoverClass}>

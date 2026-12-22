@@ -20,6 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - The access is never stored: PLANKA's token is sealed into a pass that the browser holds for 30 minutes and that only the same Kanbun user can use, and Kanbun deletes its PLANKA token after the import or on **Disconnect**. PLANKA's terms are left for you to accept in PLANKA.
   - Requests to PLANKA follow the webhook address rules (`WEBHOOK_ALLOW_PRIVATE` for a PLANKA on your own network), with a timeout, no redirects and `IMPORT_MAX_MB` per board. Up to 5,000 cards. Each import is in the audit log (`import.planka`), with the host but never the token.
 
+- Several cards at once on the board, Phase 10 item 3 of the [roadmap](docs/ROADMAP.md), part 1 ([docs/BULK_EDIT.md](docs/BULK_EDIT.md)):
+  - Select cards with Ctrl, Cmd or Shift and a click, with `x` on the focused card, with **Select** in the card menu (also on phones) or with **Select all cards** in the column menu. While cards are selected, a click selects instead of opening; `Esc` clears the selection.
+  - A bar at the bottom moves the selected cards to a column, assigns or unassigns a member, adds or removes a tag, sets the priority or the deadline, archives or deletes them (after one confirmation), up to 200 cards at a time.
+  - One **Undo** in the toast takes the whole step back for 15 minutes, including the rules a move set off, and like an automation's Undo leaves alone what someone changed since.
+  - Each card gets its history entry, webhooks, chat posts and notifications, the same as one card at a time. Observers cannot select; not available offline.
+
 ## [1.7.0] - 2026-12-17
 
 Phase 9 of the [roadmap](docs/ROADMAP.md): Settle. Custom fields on the card face, in CSV import and in the REST API, time tracking, an email address per board, OAuth2 sign-in for Gmail and Microsoft 365 mailboxes, a Jira import that keeps epics, sprints and story points, and SCIM provisioning of users and groups.

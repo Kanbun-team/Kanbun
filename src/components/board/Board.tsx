@@ -76,6 +76,11 @@ import { EMPTY_FILTERS, isFieldFiltering, isFiltering, type Filters } from "@/li
 import { matchesFieldFilter, type FieldDef } from "@/lib/custom-fields";
 import { deadlineKey, parseView, type BoardView } from "@/lib/board-views";
 import { MoveCardDialog, ShortcutsDialog } from "./dialogs";
+import BulkBar from "./BulkBar";
+import { CardSelection, SelectionContext, useSelectionSize } from "./selection";
+import { bulkCardsAction, undoBulkCardsAction } from "@/server/bulk-card-actions";
+import { undoAutomationRunAction } from "@/server/automation-actions";
+import type { BulkOp } from "@/server/bulk-cards";
 import type { CardMenuHandlers } from "./CardMenu";
 import {
   columnIdOf,
@@ -354,6 +359,10 @@ export default function Board({
   const offerUndo = useUndo();
   const offerArchiveUndo = useArchiveUndo();
   const offerRuleUndo = useRuleUndo();
+  // Several cards at once (docs/BULK_EDIT.md). Observers select nothing.
+  const [selection] = useState(() => new CardSelection());
+  const selectedCount = useSelectionSize(readOnly ? null : selection);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const tr = (key: Parameters<typeof t>[0], vars: Record<string, string | number> = {}) =>
     Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), t(key, locale));
 
@@ -439,6 +448,16 @@ export default function Board({
   // The list view's Time column: shown by the whole board, so filtering does not make it come and go.
   const hasTime = useMemo(() => columns.some((c) => c.cards.some((card) => card.time)), [columns]);
   const visibleCount = visibleCards.length;
+  // Only cards on show stay selected: a filter or a teammate's change takes
+  // the others out, and so does leaving the board view.
+  useEffect(() => {
+    if (view !== "board") {
+      selection.clear();
+      return;
+    }
+    const shown = new Set(visibleCards.map((c) => c.id));
+    selection.retain((id) => shown.has(id));
+  }, [visibleCards, view, selection]);
   const visibleIds = useMemo(() => (filtering ? new Set(visibleCards.map((c) => c.id)) : null), [filtering, visibleCards]);
   // Same lanes, same object: the cells only re-render when their cards change.
   const lanes = useStableValue(
@@ -560,7 +579,42 @@ export default function Board({
       if (result.ok) offerUndo(t("cardDeleted", locale), result.data.trashId);
       router.refresh();
     },
+    select: (card) => selection.toggle(card.id),
   };
+
+  // One step for all selected cards, with one Undo for it (and for the
+  // rules a move set off).
+  async function runBulk(op: BulkOp) {
+    if (bulkBusy || !offline.guard()) return;
+    const cardIds = allCards.filter((c) => selection.has(c.id)).map((c) => c.id);
+    if (cardIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const result = ui.report(await bulkCardsAction({ boardId, cardIds, op }));
+      if (!result.ok) return;
+      selection.clear();
+      const { count, undo, automation } = result.data;
+      ui.toast({
+        message: tn("bulkDoneToast", count, locale),
+        action: undo
+          ? {
+              label: t("undo", locale),
+              onAction: async () => {
+                for (const n of [...automation].reverse()) {
+                  if (!ui.report(await undoAutomationRunAction(n.runId)).ok) break;
+                }
+                const undone = ui.report(await undoBulkCardsAction(undo));
+                if (undone.ok) ui.toast({ message: t("bulkUndoneToast", locale) });
+                router.refresh();
+              },
+            }
+          : undefined,
+      });
+    } finally {
+      setBulkBusy(false);
+      router.refresh();
+    }
+  }
 
   async function moveCard(card: CardDTO, toColumnId: string, position: number, announce = true) {
     setColumns((prev) => moveCardLocally(prev, card.id, toColumnId, position));
@@ -641,6 +695,10 @@ export default function Board({
     arm: setArmedColumnId,
     prefetchCard: (card) => {
       if (!card.id.startsWith(TEMP_PREFIX)) router.prefetch(`/tasks/${boardId}/cards/${card.id}`);
+    },
+    selectAll: (column) => {
+      const shown = visibleColumns.find((c) => c.id === column.id)?.cards ?? [];
+      selection.add(shown.filter((c) => !c.id.startsWith(TEMP_PREFIX)).map((c) => c.id));
     },
   };
   const columnHandlers = useStableHandlers(latestColumnHandlers);
@@ -895,12 +953,18 @@ export default function Board({
       } else if (key === "?") {
         e.preventDefault();
         setShortcutsOpen(true);
-      } else if (readOnly && ["d", "a", "n", "e"].includes(key)) {
+      } else if (key === "Escape" && selection.size > 0) {
+        e.preventDefault();
+        selection.clear();
+      } else if (readOnly && ["d", "a", "n", "e", "x"].includes(key)) {
         // Observers: nothing to change.
         return;
       } else if (key === "d" && card) {
         e.preventDefault();
         openDeadlinePicker(card);
+      } else if (key === "x" && card && !card.id.startsWith(TEMP_PREFIX)) {
+        e.preventDefault();
+        selection.toggle(card.id);
       } else if (key === "a" && card) {
         const me = members.find((m) => m.id === currentUserId);
         if (me) {
@@ -978,7 +1042,8 @@ export default function Board({
   );
 
   // With swimlanes every cell has its own "Add card".
-  const showAddBar = view === "board" && group === "none" && !filtering && !readOnly && columns.length > 0;
+  const showBulkBar = view === "board" && selectedCount > 0;
+  const showAddBar = view === "board" && group === "none" && !filtering && !readOnly && columns.length > 0 && !showBulkBar;
   const addBarColumn = columns[Math.min(visibleColumnIndex, columns.length - 1)];
 
   // Phones show one column at a time: track which one is in view so the
@@ -996,7 +1061,8 @@ export default function Board({
   }
 
   return (
-    <div className={cn("space-y-3", showAddBar && "pb-16 sm:pb-0")}>
+    <SelectionContext.Provider value={readOnly ? null : selection}>
+    <div className={cn("space-y-3", showAddBar && "pb-16 sm:pb-0", showBulkBar && "pb-28 sm:pb-16")}>
       <OfflineBanner
         showOffline={offline.showOffline}
         dataTime={offline.dataTime}
@@ -1197,6 +1263,19 @@ export default function Board({
         </div>
       )}
 
+      {showBulkBar && (
+        <BulkBar
+          count={selectedCount}
+          columns={columns}
+          members={members}
+          boardTags={boardTags}
+          locale={locale}
+          busy={bulkBusy}
+          onRun={runBulk}
+          onClear={() => selection.clear()}
+        />
+      )}
+
       <DatePickerPopover
         triggerRef={deadlineAnchor}
         isOpen={deadlineCard !== null}
@@ -1236,6 +1315,7 @@ export default function Board({
         />
       )}
     </div>
+    </SelectionContext.Provider>
   );
 
 }
