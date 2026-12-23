@@ -94,3 +94,55 @@ test("select cards with the mouse, the keyboard and the column menu, then change
     await page.waitForURL(/\/tasks$/);
   }
 });
+
+test("select rows in the list view with checkboxes and Shift, then tag them and undo", async ({ page }) => {
+  await loginAs(page, "admin");
+  const board = await copyDemoBoard(page);
+  try {
+    const backlog = column(page, "Backlog");
+    const titles = [`List one ${stamp}`, `List two ${stamp}`, `List three ${stamp}`];
+    await backlog.getByRole("button", { name: "Add card" }).click();
+    await backlog.getByPlaceholder("Title").fill(titles.join("\n"));
+    await backlog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(backlog.locator("[data-card-id]")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+
+    await page.goto(`${board}?view=list`);
+    const list = page.getByRole("region", { name: "Cards on this board" });
+    const bar = page.getByRole("region", { name: "Selected cards" });
+    const row = (title: string) => list.getByRole("row").filter({ hasText: title });
+
+    // A checkbox, then Shift and another one: the range between them.
+    await list.getByRole("checkbox", { name: `Select ${titles[0]}` }).click();
+    await expect(bar).toContainText("1 card selected");
+    await list.getByRole("checkbox", { name: `Select ${titles[2]}` }).click({ modifiers: ["Shift"] });
+    await expect(bar).toContainText("3 cards selected");
+    await expect(list.getByRole("checkbox", { name: `Select ${titles[1]}` })).toBeChecked();
+    await expect(list.getByRole("checkbox", { name: "Select all cards in the list" })).toBeChecked();
+    const violations = await axeViolations(page);
+    expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
+
+    // Tag all three, then undo.
+    await bar.getByRole("button", { name: "Tags" }).click();
+    await page.getByRole("menuitem", { name: "Add tag" }).click();
+    await page.getByRole("menuitem", { name: "Design" }).click();
+    await expect(toast(page)).toContainText("3 cards changed");
+    for (const title of titles) await expect(row(title)).toContainText("Design");
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(toast(page)).toContainText("Changes undone");
+    for (const title of titles) await expect(row(title)).not.toContainText("Design");
+
+    // The header checkbox, a click on a title while selecting, and Esc.
+    await list.getByRole("checkbox", { name: "Select all cards in the list" }).click();
+    await expect(bar).toContainText("3 cards selected");
+    await row(titles[1]).getByRole("link").click();
+    await expect(bar).toContainText("2 cards selected");
+    await expect(page).toHaveURL(/view=list/);
+    await page.keyboard.press("Escape");
+    await expect(bar).toBeHidden();
+  } finally {
+    await page.goto(`${board}/settings`);
+    await page.getByRole("button", { name: "Delete", exact: true }).first().click();
+    await page.waitForURL(/\/tasks$/);
+  }
+});

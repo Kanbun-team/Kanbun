@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Sélectionnée",
   "columnSelectCards": "Sélectionner toutes les cartes",
   "shortcutSelect": "Sélectionner ou désélectionner la carte active (Échap efface la sélection)",
-  "error_undoExpired": "Cette annulation a expiré ou a déjà été utilisée."
+  "error_undoExpired": "Cette annulation a expiré ou a déjà été utilisée.",
+  "listSelectAll": "Sélectionner toutes les cartes de la liste",
+  "listSelectCard": "Sélectionner {title}"
 }

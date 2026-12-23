@@ -8,6 +8,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 
 export class CardSelection {
   private ids = new Set<string>();
+  private version = 0;
   private listeners = new Set<() => void>();
 
   subscribe = (listener: () => void) => {
@@ -16,6 +17,9 @@ export class CardSelection {
       this.listeners.delete(listener);
     };
   };
+
+  /** Changes with every change of the selection. */
+  getVersion = () => this.version;
 
   get size() {
     return this.ids.size;
@@ -41,6 +45,19 @@ export class CardSelection {
     if (this.ids.size !== before) this.emit();
   }
 
+  /** Selects (`on`) or deselects all of `ids`, e.g. a range in the list view. */
+  set(ids: string[], on: boolean) {
+    let changed = false;
+    for (const id of ids) {
+      if (on !== this.ids.has(id)) {
+        if (on) this.ids.add(id);
+        else this.ids.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) this.emit();
+  }
+
   /** Keeps only the cards still there (and shown). */
   retain(keep: (id: string) => boolean) {
     let changed = false;
@@ -60,6 +77,7 @@ export class CardSelection {
   }
 
   private emit() {
+    this.version++;
     for (const listener of this.listeners) listener();
   }
 }
@@ -89,4 +107,13 @@ export function useSelectionSize(selection: CardSelection | null): number {
 
 export function useSelection(): CardSelection | null {
   return useContext(SelectionContext);
+}
+
+/** Re-renders on every change of the selection (the list view's checkboxes). */
+export function useSelectionVersion(selection: CardSelection | null): number {
+  return useSyncExternalStore(
+    selection?.subscribe ?? noSubscribe,
+    () => selection?.getVersion() ?? 0,
+    () => 0
+  );
 }

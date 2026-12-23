@@ -27,7 +27,8 @@ test.describe("board views", () => {
     await deadlineHeader.getByRole("button").click();
     await expect(deadlineHeader).toHaveAttribute("aria-sort", "ascending");
     await expect(listRows(page).first()).toContainText("Contact form spam protection");
-    await expect(listRows(page).first().locator("td").nth(5).locator("span[title]")).toHaveAttribute("title", /\d{4}/);
+    // Cell 6: after the select checkbox, title, column, assignees, tags and priority.
+    await expect(listRows(page).first().locator("td").nth(6).locator("span[title]")).toHaveAttribute("title", /\d{4}/);
 
     await deadlineHeader.getByRole("button").press("Enter");
     await expect(deadlineHeader).toHaveAttribute("aria-sort", "descending");

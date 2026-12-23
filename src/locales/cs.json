@@ -1649,5 +1649,7 @@
   "cardSelectedSr": "Vybraná",
   "columnSelectCards": "Vybrat všechny karty",
   "shortcutSelect": "Vybrat kartu s fokusem nebo výběr zrušit (Esc zruší celý výběr)",
-  "error_undoExpired": "Toto vrácení vypršelo nebo už bylo použito."
+  "error_undoExpired": "Toto vrácení vypršelo nebo už bylo použito.",
+  "listSelectAll": "Vybrat všechny karty v seznamu",
+  "listSelectCard": "Vybrat {title}"
 }

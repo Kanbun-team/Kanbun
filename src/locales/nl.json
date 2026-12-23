@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Geselecteerd",
   "columnSelectCards": "Alle kaarten selecteren",
   "shortcutSelect": "De kaart met focus selecteren of deselecteren (Esc wist de selectie)",
-  "error_undoExpired": "Dit ongedaan maken is verlopen of al gebruikt."
+  "error_undoExpired": "Dit ongedaan maken is verlopen of al gebruikt.",
+  "listSelectAll": "Alle kaarten in de lijst selecteren",
+  "listSelectCard": "{title} selecteren"
 }
