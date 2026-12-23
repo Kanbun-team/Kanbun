@@ -1649,5 +1649,7 @@
   "cardSelectedSr": "Вибрана",
   "columnSelectCards": "Вибрати всі картки",
   "shortcutSelect": "Вибрати картку у фокусі або зняти вибір (Esc скасовує весь вибір)",
-  "error_undoExpired": "Це скасування вже недійсне або вже використане."
+  "error_undoExpired": "Це скасування вже недійсне або вже використане.",
+  "listSelectAll": "Вибрати всі картки у списку",
+  "listSelectCard": "Вибрати {title}"
 }

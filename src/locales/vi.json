@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Đã chọn",
   "columnSelectCards": "Chọn tất cả thẻ",
   "shortcutSelect": "Chọn hoặc bỏ chọn thẻ đang được focus (Esc bỏ chọn tất cả)",
-  "error_undoExpired": "Thao tác hoàn tác này đã hết hạn hoặc đã được dùng."
+  "error_undoExpired": "Thao tác hoàn tác này đã hết hạn hoặc đã được dùng.",
+  "listSelectAll": "Chọn tất cả thẻ trong danh sách",
+  "listSelectCard": "Chọn {title}"
 }

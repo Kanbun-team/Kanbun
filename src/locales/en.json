@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Selected",
   "columnSelectCards": "Select all cards",
   "shortcutSelect": "Select or deselect the focused card (Esc clears the selection)",
-  "error_undoExpired": "This undo has expired or was already used."
+  "error_undoExpired": "This undo has expired or was already used.",
+  "listSelectAll": "Select all cards in the list",
+  "listSelectCard": "Select {title}"
 }

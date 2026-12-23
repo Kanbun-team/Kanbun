@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Selecionado",
   "columnSelectCards": "Selecionar todos os cartões",
   "shortcutSelect": "Seleciona ou desmarca o cartão em foco (Esc limpa a seleção)",
-  "error_undoExpired": "Este desfazer expirou ou já foi usado."
+  "error_undoExpired": "Este desfazer expirou ou já foi usado.",
+  "listSelectAll": "Selecionar todos os cartões da lista",
+  "listSelectCard": "Selecionar {title}"
 }

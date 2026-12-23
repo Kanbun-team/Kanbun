@@ -1649,5 +1649,7 @@
   "cardSelectedSr": "Zaznaczona",
   "columnSelectCards": "Zaznacz wszystkie karty",
   "shortcutSelect": "Zaznacz lub odznacz wybraną kartę (Esc czyści zaznaczenie)",
-  "error_undoExpired": "Tego cofnięcia nie można już użyć: minął czas albo zostało użyte."
+  "error_undoExpired": "Tego cofnięcia nie można już użyć: minął czas albo zostało użyte.",
+  "listSelectAll": "Zaznacz wszystkie karty na liście",
+  "listSelectCard": "Zaznacz {title}"
 }

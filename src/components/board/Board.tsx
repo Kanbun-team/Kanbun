@@ -449,9 +449,9 @@ export default function Board({
   const hasTime = useMemo(() => columns.some((c) => c.cards.some((card) => card.time)), [columns]);
   const visibleCount = visibleCards.length;
   // Only cards on show stay selected: a filter or a teammate's change takes
-  // the others out, and so does leaving the board view.
+  // the others out, and so does going to the calendar.
   useEffect(() => {
-    if (view !== "board") {
+    if (view === "calendar") {
       selection.clear();
       return;
     }
@@ -1042,7 +1042,7 @@ export default function Board({
   );
 
   // With swimlanes every cell has its own "Add card".
-  const showBulkBar = view === "board" && selectedCount > 0;
+  const showBulkBar = view !== "calendar" && selectedCount > 0;
   const showAddBar = view === "board" && group === "none" && !filtering && !readOnly && columns.length > 0 && !showBulkBar;
   const addBarColumn = columns[Math.min(visibleColumnIndex, columns.length - 1)];
 

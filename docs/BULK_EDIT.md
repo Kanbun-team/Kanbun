@@ -2,7 +2,7 @@
 
 Select cards on the board, then change all of them in one step: move them to a column, assign or unassign someone, add or remove a tag, set the priority or the deadline, archive or delete them. One **Undo** in the toast takes the whole step back.
 
-This is the board part of Phase 10 item 3 of the [roadmap](ROADMAP.md). Selecting in the list view comes next.
+This is Phase 10 item 3 of the [roadmap](ROADMAP.md). It works on the board and in the list view, and the selection carries over when you switch between them.
 
 ## Selecting
 
@@ -10,10 +10,11 @@ This is the board part of Phase 10 item 3 of the [roadmap](ROADMAP.md). Selectin
 - **Keyboard:** `x` selects or deselects the focused card (move between cards with `j`/`k`/`h`/`l` or the arrows). `Esc` clears the selection.
 - **Card menu:** **Select** (or **Deselect**) is the second item of every card menu, on a phone too: open the menu, choose **Select**, then tap more cards.
 - **Column menu:** **Select all cards** adds every card the column shows.
+- **List view:** a checkbox at the start of every row. Shift and a checkbox selects (or deselects) every row from the last checkbox you used, in the order the list is sorted. The checkbox in the header selects all rows the list shows, or none. Ctrl, Cmd or Shift and a click on a title, `x` and `Esc` work as on the board.
 
 A long press is not used: on a phone, holding a card picks it up to drag it, and two meanings for one gesture would get in each other's way. The card menu does the same in one more tap.
 
-The selection is only what you see. A filter, a switch to swimlanes and a teammate's change keep the cards that are still on show and drop the others; going to the list or calendar view clears it. Up to 200 cards in one step.
+The selection is only what you see. A filter, a switch to swimlanes and a teammate's change keep the cards that are still on show and drop the others; going to the calendar view clears it. Up to 200 cards in one step.
 
 Selected cards have an accent outline and a check mark, and a screen reader hears "Selected" before the card's title. The bar at the bottom of the screen says how many are selected (a live region) and has the actions; **Clear selection** (the X) ends it.
 

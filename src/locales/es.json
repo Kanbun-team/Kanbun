@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Seleccionada",
   "columnSelectCards": "Seleccionar todas las tarjetas",
   "shortcutSelect": "Selecciona o deselecciona la tarjeta enfocada (Esc borra la selección)",
-  "error_undoExpired": "Este deshacer ha caducado o ya se usó."
+  "error_undoExpired": "Este deshacer ha caducado o ya se usó.",
+  "listSelectAll": "Seleccionar todas las tarjetas de la lista",
+  "listSelectCard": "Seleccionar {title}"
 }

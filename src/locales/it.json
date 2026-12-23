@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Selezionata",
   "columnSelectCards": "Seleziona tutte le schede",
   "shortcutSelect": "Seleziona o deseleziona la scheda attiva (Esc annulla la selezione)",
-  "error_undoExpired": "Questo annullamento è scaduto o è già stato usato."
+  "error_undoExpired": "Questo annullamento è scaduto o è già stato usato.",
+  "listSelectAll": "Seleziona tutte le schede dell'elenco",
+  "listSelectCard": "Seleziona {title}"
 }

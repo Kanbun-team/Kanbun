@@ -1561,5 +1561,7 @@
   "cardSelectedSr": "Ausgewählt",
   "columnSelectCards": "Alle Karten auswählen",
   "shortcutSelect": "Fokussierte Karte auswählen oder abwählen (Esc hebt die Auswahl auf)",
-  "error_undoExpired": "Dieses Rückgängig ist abgelaufen oder wurde schon benutzt."
+  "error_undoExpired": "Dieses Rückgängig ist abgelaufen oder wurde schon benutzt.",
+  "listSelectAll": "Alle Karten der Liste auswählen",
+  "listSelectCard": "{title} auswählen"
 }

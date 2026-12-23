@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Lock } from "lucide-react";
 import Avatar from "@/components/Avatar";
@@ -12,6 +12,7 @@ import { relativeDeadline } from "@/lib/deadline";
 import { sortRows, type ListRow, type SortDirection, type SortKey } from "@/lib/board-views";
 import { formatFieldValue, type FieldDef } from "@/lib/custom-fields";
 import { summarizeTime, timePill } from "@/lib/time-tracking";
+import { useSelection, useSelectionVersion } from "./selection";
 import type { ColumnDTO } from "./types";
 
 // Tags have no natural order, so that column is not sortable.
@@ -44,7 +45,9 @@ function TimeCell({ time, locale }: { time: ListRow["card"]["time"]; locale: Loc
 }
 
 // Every card on the board (after filters) as a sortable table. Clicking a
-// title opens the card in the side panel, like on the board.
+// title opens the card in the side panel, like on the board. People who can
+// edit the board get a checkbox per row to select cards (docs/BULK_EDIT.md):
+// Shift selects the range from the last checkbox, the header one all rows.
 export default function ListView({
   boardId,
   columns,
@@ -73,6 +76,39 @@ export default function ListView({
   // A field deleted while it was the sort key: fall back to board order.
   if (sort.key.startsWith("field:") && !fields.some((f) => `field:${f.id}` === sort.key)) {
     setSort({ key: "column", direction: "ascending" });
+  }
+
+  // The selection Board shares (none for observers).
+  const selection = useSelection();
+  useSelectionVersion(selection);
+  const anchor = useRef<string | null>(null);
+  const ids = rows.map((r) => r.card.id);
+  const selectedHere = selection ? ids.filter((id) => selection.has(id)).length : 0;
+  const allSelected = ids.length > 0 && selectedHere === ids.length;
+  const selectAll = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAll.current) selectAll.current.indeterminate = selectedHere > 0 && !allSelected;
+  });
+
+  function pick(cardId: string, range: boolean) {
+    if (!selection) return;
+    const from = anchor.current ? ids.indexOf(anchor.current) : -1;
+    const to = ids.indexOf(cardId);
+    if (range && from >= 0 && to >= 0) {
+      selection.set(ids.slice(Math.min(from, to), Math.max(from, to) + 1), !selection.has(cardId));
+    } else {
+      selection.toggle(cardId);
+    }
+    anchor.current = cardId;
+  }
+
+  // Ctrl, Cmd or Shift and a click on a title selects, like on the board;
+  // while cards are selected, so does a plain click.
+  function onTitleClick(e: MouseEvent, cardId: string) {
+    if (!selection) return;
+    if (!(e.metaKey || e.ctrlKey || e.shiftKey || selection.size > 0)) return;
+    e.preventDefault();
+    pick(cardId, e.shiftKey);
   }
 
   function toggle(key: SortKey) {
@@ -105,6 +141,18 @@ export default function ListView({
         <caption className="sr-only">{t("listCaption", locale)}</caption>
         <thead>
           <tr className="border-b border-line">
+            {selection && (
+              <th scope="col" className="w-0 pl-3.5 pr-0 py-1.5">
+                <input
+                  ref={selectAll}
+                  type="checkbox"
+                  aria-label={t("listSelectAll", locale)}
+                  checked={allSelected}
+                  onChange={() => selection.set(ids, !allSelected)}
+                  className="align-middle"
+                />
+              </th>
+            )}
             {[
               ...HEADERS.map(([key, label, width]) => [key, t(label, locale), width] as const),
               ...(showTime ? [["time" as SortKey, t("timeTitle", locale), "min-w-[8rem]"] as const] : []),
@@ -146,11 +194,32 @@ export default function ListView({
           {rows.map(({ card, columnName }) => {
             const deadline = card.deadline ? relativeDeadline(card.deadline, locale) : null;
             return (
-              <tr key={card.id} data-card-id={card.id} className="border-b border-line last:border-b-0 hover:bg-ink/[0.03]">
+              <tr
+                key={card.id}
+                data-card-id={card.id}
+                className={cn(
+                  "border-b border-line last:border-b-0",
+                  selection?.has(card.id) ? "bg-accent-soft" : "hover:bg-ink/[0.03]"
+                )}
+              >
+                {selection && (
+                  <td className="w-0 pl-3.5 pr-0 py-2 align-top">
+                    <input
+                      type="checkbox"
+                      aria-label={t("listSelectCard", locale).replace("{title}", card.title)}
+                      checked={selection.has(card.id)}
+                      // The click carries Shift; onChange alone would not.
+                      onClick={(e) => pick(card.id, e.shiftKey)}
+                      onChange={() => {}}
+                      className="mt-1"
+                    />
+                  </td>
+                )}
                 <td className="px-3.5 py-2 align-top">
                   <Link
                     href={`/tasks/${boardId}/cards/${card.id}`}
                     scroll={false}
+                    onClick={(e) => onTitleClick(e, card.id)}
                     className="font-medium hover:underline rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent break-words"
                   >
                     {card.title}
@@ -243,7 +312,7 @@ export default function ListView({
         {totals && totalText && (
           <tfoot>
             <tr className="border-t border-line" data-time-total>
-              <th scope="row" colSpan={HEADERS.length} className="px-3.5 py-2 font-medium text-sm text-left">
+              <th scope="row" colSpan={HEADERS.length + (selection ? 1 : 0)} className="px-3.5 py-2 font-medium text-sm text-left">
                 {/* Stays in view when the table is scrolled sideways to the Time column. */}
                 <span className="sticky left-3.5">{t("listTimeTotal", locale)}</span>
               </th>
