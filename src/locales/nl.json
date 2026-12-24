@@ -1563,5 +1563,22 @@
   "shortcutSelect": "De kaart met focus selecteren of deselecteren (Esc wist de selectie)",
   "error_undoExpired": "Dit ongedaan maken is verlopen of al gebruikt.",
   "listSelectAll": "Alle kaarten in de lijst selecteren",
-  "listSelectCard": "{title} selecteren"
+  "listSelectCard": "{title} selecteren",
+  "wekanTitle": "Importeren uit WeKan",
+  "wekanIntro": "Upload een bordexport uit WeKan (JSON): lijsten, swimlanes, kaarten, labels, checklists, opmerkingen, aangepaste velden en deadlines. Je ziet wat er geïmporteerd wordt voordat er iets wordt opgeslagen. Het wordt een nieuw bord, of komt bij een bord waarvan je eigenaar bent.",
+  "wekanFileLabel": "Bordexport uit WeKan (.json)",
+  "wekanFileHint": "In WeKan: bordmenu, Bord exporteren, JSON. Tot {mb} MB; is het bestand groter, exporteer dan zonder bijlagen.",
+  "wekanPreviewColumnList": "WeKan-lijst",
+  "wekanFields": "Aangepaste velden: {names}.",
+  "wekanArchived": "Gearchiveerde lijsten, swimlanes en kaarten worden overgeslagen ({count}).",
+  "wekanFiles": "Bijgevoegde bestanden worden niet gekopieerd ({count}).",
+  "wekanUnmatchedUsers": "Geen Kanbun-gebruiker met dezelfde gebruikersnaam voor: {names}. Ze worden niet toegewezen, en hun opmerkingen houden hun naam.",
+  "wekanDone": "WeKan-bord geïmporteerd in {name}.",
+  "wekanDefaultBoardName": "WeKan-bord",
+  "wekanSwimlaneTag": "Swimlane: {name}",
+  "wekanSpentNote": "Bestede tijd, uit WeKan",
+  "importHelpWekan": "WeKan: kies in het bordmenu Bord exporteren, daarna JSON, en gebruik Importeren uit WeKan. Lijsten worden kolommen, swimlanes en labels worden tags, checklists de checklist van de kaart, en mensen worden op gebruikersnaam gekoppeld, omdat de WeKan-export geen e-mailadressen bevat.",
+  "importError_notWekan": "Dit lijkt geen bordexport uit WeKan. Gebruik Bord exporteren, JSON, in het bordmenu van WeKan.",
+  "importError_tooManyCards": "Een WeKan-import kan hoogstens {max} kaarten bevatten.",
+  "audit_import_wekan": "WeKan-bord geïmporteerd"
 }

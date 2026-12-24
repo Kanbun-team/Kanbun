@@ -59,6 +59,7 @@ export type AuditAction =
   | "import.csv"
   | "import.jira"
   | "import.planka"
+  | "import.wekan"
   | "export.board"
   | "export.full"
   | "backup.download"

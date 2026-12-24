@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Select or deselect the focused card (Esc clears the selection)",
   "error_undoExpired": "This undo has expired or was already used.",
   "listSelectAll": "Select all cards in the list",
-  "listSelectCard": "Select {title}"
+  "listSelectCard": "Select {title}",
+  "wekanTitle": "Import from WeKan",
+  "wekanIntro": "Upload a WeKan board export (JSON): lists, swimlanes, cards, labels, checklists, comments, custom fields and due dates. You see what will be imported before anything is written. The board becomes a new board, or is added to a board you own.",
+  "wekanFileLabel": "WeKan board export (.json)",
+  "wekanFileHint": "In WeKan: board menu, Export board, JSON. Up to {mb} MB; export without attachments if the file is larger.",
+  "wekanPreviewColumnList": "WeKan list",
+  "wekanFields": "Custom fields: {names}.",
+  "wekanArchived": "Archived lists, swimlanes and cards are left out ({count}).",
+  "wekanFiles": "Attached files are not copied ({count}).",
+  "wekanUnmatchedUsers": "No Kanbun user with the same username for: {names}. They are not assigned, and their comments keep their name.",
+  "wekanDone": "WeKan board imported into {name}.",
+  "wekanDefaultBoardName": "WeKan board",
+  "wekanSwimlaneTag": "Swimlane: {name}",
+  "wekanSpentNote": "Time spent, from WeKan",
+  "importHelpWekan": "WeKan: in the board menu choose Export board, then JSON, and use Import from WeKan. Lists become columns, swimlanes and labels become tags, checklists the card checklist, and people are matched by username, since WeKan's export has no email addresses.",
+  "importError_notWekan": "This does not look like a WeKan board export. Use Export board, JSON, in the WeKan board menu.",
+  "importError_tooManyCards": "A WeKan import can hold at most {max} cards.",
+  "audit_import_wekan": "WeKan board imported"
 }

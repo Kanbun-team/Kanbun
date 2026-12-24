@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Seleziona o deseleziona la scheda attiva (Esc annulla la selezione)",
   "error_undoExpired": "Questo annullamento è scaduto o è già stato usato.",
   "listSelectAll": "Seleziona tutte le schede dell'elenco",
-  "listSelectCard": "Seleziona {title}"
+  "listSelectCard": "Seleziona {title}",
+  "wekanTitle": "Importa da WeKan",
+  "wekanIntro": "Carica un'esportazione di bacheca di WeKan (JSON): liste, corsie, schede, etichette, checklist, commenti, campi personalizzati e scadenze. Vedi cosa verrà importato prima che venga scritto qualcosa. La bacheca diventa una nuova bacheca, o viene aggiunta a una bacheca di cui sei proprietario.",
+  "wekanFileLabel": "Esportazione della bacheca WeKan (.json)",
+  "wekanFileHint": "In WeKan: menu della bacheca, Esporta bacheca, JSON. Fino a {mb} MB; se il file è più grande, esporta senza allegati.",
+  "wekanPreviewColumnList": "Lista WeKan",
+  "wekanFields": "Campi personalizzati: {names}.",
+  "wekanArchived": "Liste, corsie e schede archiviate vengono escluse ({count}).",
+  "wekanFiles": "I file allegati non vengono copiati ({count}).",
+  "wekanUnmatchedUsers": "Nessun utente Kanbun con lo stesso nome utente per: {names}. Non vengono assegnati e i loro commenti mantengono il loro nome.",
+  "wekanDone": "Bacheca WeKan importata in {name}.",
+  "wekanDefaultBoardName": "Bacheca WeKan",
+  "wekanSwimlaneTag": "Corsia: {name}",
+  "wekanSpentNote": "Tempo impiegato, da WeKan",
+  "importHelpWekan": "WeKan: nel menu della bacheca scegli Esporta bacheca, poi JSON, e usa Importa da WeKan. Le liste diventano colonne, corsie ed etichette diventano tag, le checklist la checklist della scheda, e le persone vengono abbinate per nome utente, perché l'esportazione di WeKan non contiene indirizzi email.",
+  "importError_notWekan": "Non sembra un'esportazione di bacheca WeKan. Usa Esporta bacheca, JSON, nel menu della bacheca di WeKan.",
+  "importError_tooManyCards": "Un'importazione da WeKan può contenere al massimo {max} schede.",
+  "audit_import_wekan": "Bacheca WeKan importata"
 }

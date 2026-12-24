@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Selecciona o deselecciona la tarjeta enfocada (Esc borra la selección)",
   "error_undoExpired": "Este deshacer ha caducado o ya se usó.",
   "listSelectAll": "Seleccionar todas las tarjetas de la lista",
-  "listSelectCard": "Seleccionar {title}"
+  "listSelectCard": "Seleccionar {title}",
+  "wekanTitle": "Importar desde WeKan",
+  "wekanIntro": "Sube una exportación de tablero de WeKan (JSON): listas, carriles, tarjetas, etiquetas, listas de comprobación, comentarios, campos personalizados y fechas límite. Ves lo que se importará antes de que se escriba nada. El tablero se convierte en un tablero nuevo o se añade a un tablero del que eres propietario.",
+  "wekanFileLabel": "Exportación de tablero de WeKan (.json)",
+  "wekanFileHint": "En WeKan: menú del tablero, Exportar tablero, JSON. Hasta {mb} MB; si el archivo es más grande, exporta sin adjuntos.",
+  "wekanPreviewColumnList": "Lista de WeKan",
+  "wekanFields": "Campos personalizados: {names}.",
+  "wekanArchived": "Las listas, carriles y tarjetas archivados se omiten ({count}).",
+  "wekanFiles": "Los archivos adjuntos no se copian ({count}).",
+  "wekanUnmatchedUsers": "No hay usuario de Kanbun con el mismo nombre de usuario para: {names}. No se asignan, y sus comentarios conservan su nombre.",
+  "wekanDone": "Tablero de WeKan importado en {name}.",
+  "wekanDefaultBoardName": "Tablero de WeKan",
+  "wekanSwimlaneTag": "Carril: {name}",
+  "wekanSpentNote": "Tiempo dedicado, desde WeKan",
+  "importHelpWekan": "WeKan: en el menú del tablero elige Exportar tablero, luego JSON, y usa Importar desde WeKan. Las listas pasan a ser columnas, los carriles y etiquetas pasan a ser etiquetas, las listas de comprobación la lista de la tarjeta, y las personas se emparejan por nombre de usuario, ya que la exportación de WeKan no incluye correos.",
+  "importError_notWekan": "Esto no parece una exportación de tablero de WeKan. Usa Exportar tablero, JSON, en el menú del tablero de WeKan.",
+  "importError_tooManyCards": "Una importación de WeKan puede tener como máximo {max} tarjetas.",
+  "audit_import_wekan": "Tablero de WeKan importado"
 }

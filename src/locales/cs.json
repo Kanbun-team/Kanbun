@@ -1651,5 +1651,22 @@
   "shortcutSelect": "Vybrat kartu s fokusem nebo výběr zrušit (Esc zruší celý výběr)",
   "error_undoExpired": "Toto vrácení vypršelo nebo už bylo použito.",
   "listSelectAll": "Vybrat všechny karty v seznamu",
-  "listSelectCard": "Vybrat {title}"
+  "listSelectCard": "Vybrat {title}",
+  "wekanTitle": "Import z WeKanu",
+  "wekanIntro": "Nahraj export nástěnky z WeKanu (JSON): seznamy, plavecké dráhy, karty, štítky, kontrolní seznamy, komentáře, vlastní pole a termíny. Než se cokoli zapíše, uvidíš, co se naimportuje. Z nástěnky bude nová nástěnka, nebo se přidá do nástěnky, kterou vlastníš.",
+  "wekanFileLabel": "Export nástěnky z WeKanu (.json)",
+  "wekanFileHint": "Ve WeKanu: nabídka nástěnky, Exportovat nástěnku, JSON. Do {mb} MB; je-li soubor větší, exportuj bez příloh.",
+  "wekanPreviewColumnList": "Seznam ve WeKanu",
+  "wekanFields": "Vlastní pole: {names}.",
+  "wekanArchived": "Archivované seznamy, dráhy a karty se vynechají ({count}).",
+  "wekanFiles": "Přiložené soubory se nekopírují ({count}).",
+  "wekanUnmatchedUsers": "Žádný uživatel Kanbunu se stejným uživatelským jménem pro: {names}. Nebudou přiřazeni a jejich komentáře si ponechají jejich jméno.",
+  "wekanDone": "Nástěnka z WeKanu naimportována do {name}.",
+  "wekanDefaultBoardName": "Nástěnka z WeKanu",
+  "wekanSwimlaneTag": "Dráha: {name}",
+  "wekanSpentNote": "Strávený čas, z WeKanu",
+  "importHelpWekan": "WeKan: v nabídce nástěnky zvol Exportovat nástěnku, pak JSON, a použij Import z WeKanu. Seznamy se stanou sloupci, dráhy a štítky štítky, kontrolní seznamy kontrolním seznamem karty a lidé se párují podle uživatelského jména, protože export z WeKanu neobsahuje e-mailové adresy.",
+  "importError_notWekan": "Tohle nevypadá jako export nástěnky z WeKanu. Použij Exportovat nástěnku, JSON, v nabídce nástěnky ve WeKanu.",
+  "importError_tooManyCards": "Import z WeKanu může mít nejvýše {max} karet.",
+  "audit_import_wekan": "Nástěnka z WeKanu naimportována"
 }

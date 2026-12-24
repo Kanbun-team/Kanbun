@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Sélectionner ou désélectionner la carte active (Échap efface la sélection)",
   "error_undoExpired": "Cette annulation a expiré ou a déjà été utilisée.",
   "listSelectAll": "Sélectionner toutes les cartes de la liste",
-  "listSelectCard": "Sélectionner {title}"
+  "listSelectCard": "Sélectionner {title}",
+  "wekanTitle": "Importer depuis WeKan",
+  "wekanIntro": "Envoie un export de tableau WeKan (JSON) : listes, couloirs, cartes, étiquettes, checklists, commentaires, champs personnalisés et échéances. Tu vois ce qui sera importé avant que quoi que ce soit ne soit écrit. Le tableau devient un nouveau tableau, ou s'ajoute à un tableau dont tu es propriétaire.",
+  "wekanFileLabel": "Export de tableau WeKan (.json)",
+  "wekanFileHint": "Dans WeKan : menu du tableau, Exporter le tableau, JSON. Jusqu'à {mb} Mo ; si le fichier est plus gros, exporte sans pièces jointes.",
+  "wekanPreviewColumnList": "Liste WeKan",
+  "wekanFields": "Champs personnalisés : {names}.",
+  "wekanArchived": "Les listes, couloirs et cartes archivés sont laissés de côté ({count}).",
+  "wekanFiles": "Les fichiers joints ne sont pas copiés ({count}).",
+  "wekanUnmatchedUsers": "Aucun utilisateur Kanbun avec le même nom d'utilisateur pour : {names}. Ces personnes ne sont pas assignées, et leurs commentaires gardent leur nom.",
+  "wekanDone": "Tableau WeKan importé dans {name}.",
+  "wekanDefaultBoardName": "Tableau WeKan",
+  "wekanSwimlaneTag": "Couloir : {name}",
+  "wekanSpentNote": "Temps passé, depuis WeKan",
+  "importHelpWekan": "WeKan : dans le menu du tableau, choisis Exporter le tableau, puis JSON, et utilise Importer depuis WeKan. Les listes deviennent des colonnes, les couloirs et étiquettes des étiquettes Kanbun, les checklists la checklist de la carte, et les personnes sont reconnues par leur nom d'utilisateur, car l'export WeKan ne contient pas d'adresses e-mail.",
+  "importError_notWekan": "Ce fichier ne ressemble pas à un export de tableau WeKan. Utilise Exporter le tableau, JSON, dans le menu du tableau WeKan.",
+  "importError_tooManyCards": "Un import WeKan peut contenir au plus {max} cartes.",
+  "audit_import_wekan": "Tableau WeKan importé"
 }

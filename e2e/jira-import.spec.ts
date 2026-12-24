@@ -11,8 +11,8 @@ test("imports a Jira XML export into a new board after a preview", async ({ page
   await expect(page.getByRole("heading", { name: "Import from Jira", level: 2 })).toBeVisible();
 
   await page.getByLabel("Jira file (.xml or .json)").setInputFiles(path.join(FIXTURES, "jira-export.xml"));
-  await expect(page.getByLabel("Import into")).toHaveValue("");
-  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("region", { name: "Import from Jira" }).getByLabel("Import into")).toHaveValue("");
+  await page.getByRole("region", { name: "Import from Jira" }).getByRole("button", { name: "Preview" }).click();
 
   const preview = page.getByRole("region", { name: "New board: Kanbun Pilot" });
   await expect(preview).toBeVisible();
@@ -44,7 +44,7 @@ test("rejects an XML file with a DOCTYPE", async ({ page }) => {
     mimeType: "application/xml",
     buffer: Buffer.from('<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><rss><channel/></rss>'),
   });
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("region", { name: "Import from Jira" }).getByRole("button", { name: "Preview" }).click();
   await expect(page.getByRole("region", { name: "Import from Jira" }).getByRole("alert")).toContainText(
     "document type declaration (DOCTYPE)"
   );
@@ -54,7 +54,7 @@ test("puts sprint, epic and story points into the custom fields chosen in the pr
   await loginAs(page, "admin");
   await page.goto("/tasks/import");
   await page.getByLabel("Jira file (.xml or .json)").setInputFiles(path.join(FIXTURES, "jira-agile.json"));
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("region", { name: "Import from Jira" }).getByRole("button", { name: "Preview" }).click();
 
   const preview = page.getByRole("region", { name: "New board: Web Shop" });
   const fields = preview.getByRole("table", { name: "Custom fields" });

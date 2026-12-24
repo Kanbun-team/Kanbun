@@ -1651,5 +1651,22 @@
   "shortcutSelect": "Zaznacz lub odznacz wybraną kartę (Esc czyści zaznaczenie)",
   "error_undoExpired": "Tego cofnięcia nie można już użyć: minął czas albo zostało użyte.",
   "listSelectAll": "Zaznacz wszystkie karty na liście",
-  "listSelectCard": "Zaznacz {title}"
+  "listSelectCard": "Zaznacz {title}",
+  "wekanTitle": "Import z WeKan",
+  "wekanIntro": "Wgraj eksport tablicy z WeKan (JSON): listy, tory, karty, etykiety, listy kontrolne, komentarze, pola niestandardowe i terminy. Zanim cokolwiek zostanie zapisane, zobaczysz, co zostanie zaimportowane. Tablica staje się nową tablicą albo trafia do tablicy, której jesteś właścicielem.",
+  "wekanFileLabel": "Eksport tablicy z WeKan (.json)",
+  "wekanFileHint": "W WeKan: menu tablicy, Eksportuj tablicę, JSON. Do {mb} MB; jeśli plik jest większy, wyeksportuj bez załączników.",
+  "wekanPreviewColumnList": "Lista w WeKan",
+  "wekanFields": "Pola niestandardowe: {names}.",
+  "wekanArchived": "Zarchiwizowane listy, tory i karty są pomijane ({count}).",
+  "wekanFiles": "Załączone pliki nie są kopiowane ({count}).",
+  "wekanUnmatchedUsers": "Brak użytkownika Kanbun o tej samej nazwie dla: {names}. Nie zostaną przypisani, a ich komentarze zachowają ich nazwę.",
+  "wekanDone": "Tablica z WeKan zaimportowana do {name}.",
+  "wekanDefaultBoardName": "Tablica z WeKan",
+  "wekanSwimlaneTag": "Tor: {name}",
+  "wekanSpentNote": "Czas spędzony, z WeKan",
+  "importHelpWekan": "WeKan: w menu tablicy wybierz Eksportuj tablicę, potem JSON, i użyj Import z WeKan. Listy stają się kolumnami, tory i etykiety tagami, listy kontrolne listą kontrolną karty, a osoby są dopasowywane po nazwie użytkownika, bo eksport z WeKan nie zawiera adresów e-mail.",
+  "importError_notWekan": "To nie wygląda na eksport tablicy z WeKan. Użyj Eksportuj tablicę, JSON, w menu tablicy w WeKan.",
+  "importError_tooManyCards": "Import z WeKan może mieć najwyżej {max} kart.",
+  "audit_import_wekan": "Zaimportowano tablicę z WeKan"
 }

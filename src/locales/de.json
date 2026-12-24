@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Fokussierte Karte auswählen oder abwählen (Esc hebt die Auswahl auf)",
   "error_undoExpired": "Dieses Rückgängig ist abgelaufen oder wurde schon benutzt.",
   "listSelectAll": "Alle Karten der Liste auswählen",
-  "listSelectCard": "{title} auswählen"
+  "listSelectCard": "{title} auswählen",
+  "wekanTitle": "Aus WeKan importieren",
+  "wekanIntro": "Lade einen WeKan-Board-Export (JSON) hoch: Listen, Swimlanes, Karten, Labels, Checklisten, Kommentare, benutzerdefinierte Felder und Fristen. Du siehst, was importiert wird, bevor etwas gespeichert wird. Daraus wird ein neues Board, oder es kommt in ein Board, das dir gehört.",
+  "wekanFileLabel": "WeKan-Board-Export (.json)",
+  "wekanFileHint": "In WeKan: Board-Menü, Board exportieren, JSON. Bis {mb} MB; ist die Datei größer, exportiere ohne Anhänge.",
+  "wekanPreviewColumnList": "WeKan-Liste",
+  "wekanFields": "Benutzerdefinierte Felder: {names}.",
+  "wekanArchived": "Archivierte Listen, Swimlanes und Karten werden ausgelassen ({count}).",
+  "wekanFiles": "Angehängte Dateien werden nicht kopiert ({count}).",
+  "wekanUnmatchedUsers": "Kein Kanbun-Konto mit demselben Benutzernamen für: {names}. Diese Personen werden nicht zugewiesen, und ihre Kommentare behalten ihren Namen.",
+  "wekanDone": "WeKan-Board in {name} importiert.",
+  "wekanDefaultBoardName": "WeKan-Board",
+  "wekanSwimlaneTag": "Swimlane: {name}",
+  "wekanSpentNote": "Aufgewendete Zeit, aus WeKan",
+  "importHelpWekan": "WeKan: Wähle im Board-Menü Board exportieren, dann JSON, und nutze Aus WeKan importieren. Listen werden Spalten, Swimlanes und Labels werden Tags, Checklisten die Checkliste der Karte, und Personen werden über den Benutzernamen zugeordnet, da der WeKan-Export keine E-Mail-Adressen enthält.",
+  "importError_notWekan": "Das sieht nicht nach einem WeKan-Board-Export aus. Nutze im WeKan-Board-Menü Board exportieren, JSON.",
+  "importError_tooManyCards": "Ein WeKan-Import kann höchstens {max} Karten enthalten.",
+  "audit_import_wekan": "WeKan-Board importiert"
 }
