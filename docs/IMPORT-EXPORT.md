@@ -1,6 +1,6 @@
 # Import, export and backup
 
-Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), a PLANKA 2 instance ([IMPORT_PLANKA.md](IMPORT_PLANKA.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
+Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), a PLANKA 2 instance ([IMPORT_PLANKA.md](IMPORT_PLANKA.md)), WeKan ([IMPORT_WEKAN.md](IMPORT_WEKAN.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
 
 ## Copying a card or a board
 
@@ -46,6 +46,10 @@ Jira XML and JSON exports have their own section on the same page, with a previe
 ### From PLANKA
 
 PLANKA has no board export, so Kanbun reads the board from the PLANKA instance itself: sign in to PLANKA in the **Import from PLANKA** section of the same page, pick a board, preview, import. The access is used for that import only and is not stored. See [IMPORT_PLANKA.md](IMPORT_PLANKA.md).
+
+### From WeKan
+
+WeKan's board JSON export (board menu, **Export board**, **JSON**) has its own section on the same page, **Import from WeKan**, with the same preview, and can go into a new board or a board you own. Swimlanes become tags, people are matched by username. See [IMPORT_WEKAN.md](IMPORT_WEKAN.md).
 
 ### From a Kanbun export
 

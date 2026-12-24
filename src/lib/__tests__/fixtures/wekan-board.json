@@ -1,0 +1,416 @@
+{
+  "_format": "wekan-board-1.0.0",
+  "_id": "b1",
+  "title": "Office move",
+  "permission": "private",
+  "color": "belize",
+  "archived": false,
+  "createdAt": "2026-01-11T09:30:00.000Z",
+  "modifiedAt": "2026-02-12T09:30:00.000Z",
+  "slug": "office-move",
+  "type": "board",
+  "sort": 0,
+  "allowsCardNumber": false,
+  "labels": [
+    {
+      "_id": "l1",
+      "name": "Urgent",
+      "color": "red"
+    },
+    {
+      "_id": "l2",
+      "name": "",
+      "color": "sky"
+    },
+    {
+      "_id": "l3",
+      "name": "IT",
+      "color": "navy"
+    }
+  ],
+  "members": [
+    {
+      "userId": "u1",
+      "isAdmin": true,
+      "isActive": true,
+      "isNoComments": false,
+      "isCommentOnly": false,
+      "isWorker": false
+    },
+    {
+      "userId": "u2",
+      "isAdmin": false,
+      "isActive": true,
+      "isNoComments": false,
+      "isCommentOnly": true,
+      "isWorker": false
+    },
+    {
+      "userId": "u3",
+      "isAdmin": false,
+      "isActive": true,
+      "isNoComments": false,
+      "isCommentOnly": false,
+      "isWorker": true
+    },
+    {
+      "userId": "u4",
+      "isAdmin": false,
+      "isActive": false
+    }
+  ],
+  "lists": [
+    {
+      "_id": "li2",
+      "title": "Doing",
+      "archived": false,
+      "sort": 1,
+      "createdAt": "2026-01-11T09:30:00.000Z",
+      "wipLimit": {
+        "value": 2,
+        "enabled": true,
+        "soft": false
+      }
+    },
+    {
+      "_id": "li1",
+      "title": "To do",
+      "archived": false,
+      "sort": 0,
+      "createdAt": "2026-01-11T09:30:00.000Z",
+      "wipLimit": {
+        "value": 1,
+        "enabled": false,
+        "soft": false
+      }
+    },
+    {
+      "_id": "li3",
+      "title": "Old ideas",
+      "archived": true,
+      "sort": 2,
+      "createdAt": "2026-01-11T09:30:00.000Z"
+    }
+  ],
+  "swimlanes": [
+    {
+      "_id": "s2",
+      "title": "Furniture",
+      "archived": false,
+      "sort": 1
+    },
+    {
+      "_id": "s1",
+      "title": "Default",
+      "archived": false,
+      "sort": 0
+    },
+    {
+      "_id": "s3",
+      "title": "Parked",
+      "archived": true,
+      "sort": 2
+    }
+  ],
+  "cards": [
+    {
+      "_id": "c1",
+      "title": "Order desks",
+      "description": "Ten **standing** desks.",
+      "listId": "li1",
+      "swimlaneId": "s2",
+      "sort": 0,
+      "archived": false,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": [
+        "l1",
+        "l3"
+      ],
+      "members": [
+        "u3"
+      ],
+      "assignees": [
+        "u1"
+      ],
+      "dueAt": "2027-01-15T23:00:00.000Z",
+      "createdAt": "2026-02-12T09:30:00.000Z",
+      "userId": "u1",
+      "color": "green",
+      "spentTime": 1.5,
+      "customFields": [
+        {
+          "_id": "f1",
+          "value": "1200"
+        },
+        {
+          "_id": "f2",
+          "value": "d2"
+        },
+        {
+          "_id": "f3",
+          "value": true
+        },
+        {
+          "_id": "f4",
+          "value": "2027-02-01T00:00:00.000Z"
+        },
+        {
+          "_id": "f5",
+          "value": [
+            "d1",
+            "d2"
+          ]
+        },
+        {
+          "_id": "f6",
+          "value": 250
+        }
+      ],
+      "type": "cardType-card"
+    },
+    {
+      "_id": "c2",
+      "title": "Move servers",
+      "listId": "li1",
+      "swimlaneId": "s1",
+      "sort": 5,
+      "archived": false,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": [
+        "l2"
+      ],
+      "members": [],
+      "assignees": [
+        "u9"
+      ],
+      "createdAt": "2026-02-12T09:30:00.000Z",
+      "userId": "u9"
+    },
+    {
+      "_id": "c3",
+      "title": "Book movers",
+      "listId": "li2",
+      "swimlaneId": "s1",
+      "sort": 0,
+      "archived": false,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": [],
+      "createdAt": "2026-02-12T09:30:00.000Z"
+    },
+    {
+      "_id": "c4",
+      "title": "Archived card",
+      "listId": "li1",
+      "swimlaneId": "s1",
+      "sort": 1,
+      "archived": true,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": []
+    },
+    {
+      "_id": "c5",
+      "title": "In old list",
+      "listId": "li3",
+      "swimlaneId": "s1",
+      "sort": 0,
+      "archived": false,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": []
+    },
+    {
+      "_id": "c6",
+      "title": "In parked lane",
+      "listId": "li1",
+      "swimlaneId": "s3",
+      "sort": 0,
+      "archived": false,
+      "dateLastActivity": "2026-03-13T09:30:00.000Z",
+      "labelIds": []
+    }
+  ],
+  "customFields": [
+    {
+      "_id": "f1",
+      "name": "Budget",
+      "type": "number",
+      "settings": {},
+      "showOnCard": true,
+      "automaticallyOnCard": false
+    },
+    {
+      "_id": "f2",
+      "name": "Room",
+      "type": "dropdown",
+      "settings": {
+        "dropdownItems": [
+          {
+            "_id": "d1",
+            "name": "A1"
+          },
+          {
+            "_id": "d2",
+            "name": "B2"
+          }
+        ]
+      },
+      "showOnCard": false
+    },
+    {
+      "_id": "f3",
+      "name": "Approved",
+      "type": "checkbox",
+      "settings": {}
+    },
+    {
+      "_id": "f4",
+      "name": "Delivery",
+      "type": "date",
+      "settings": {}
+    },
+    {
+      "_id": "f5",
+      "name": "Rooms",
+      "type": "dropdownMultiSelect",
+      "settings": {
+        "dropdownItems": [
+          {
+            "_id": "d1",
+            "name": "A1"
+          },
+          {
+            "_id": "d2",
+            "name": "B2"
+          }
+        ]
+      }
+    },
+    {
+      "_id": "f6",
+      "name": "Cost",
+      "type": "currency",
+      "settings": {
+        "currencyCode": "EUR"
+      }
+    }
+  ],
+  "comments": [
+    {
+      "_id": "m2",
+      "cardId": "c1",
+      "text": "Second",
+      "userId": "u9",
+      "createdAt": "2026-04-14T09:30:00.000Z"
+    },
+    {
+      "_id": "m1",
+      "cardId": "c1",
+      "text": "First, @anna please check",
+      "userId": "u1",
+      "createdAt": "2026-03-13T09:30:00.000Z"
+    },
+    {
+      "_id": "m3",
+      "cardId": "c1",
+      "text": "   ",
+      "userId": "u1",
+      "createdAt": "2026-05-15T09:30:00.000Z"
+    }
+  ],
+  "activities": [
+    {
+      "_id": "a1",
+      "activityType": "createCard",
+      "cardId": "c1",
+      "userId": "u1",
+      "createdAt": "2026-02-12T09:30:00.000Z"
+    }
+  ],
+  "rules": [],
+  "triggers": [],
+  "actions": [],
+  "subtaskItems": [],
+  "checklists": [
+    {
+      "_id": "k2",
+      "cardId": "c1",
+      "title": "Delivery",
+      "sort": 1,
+      "createdAt": "2026-02-12T09:30:00.000Z"
+    },
+    {
+      "_id": "k1",
+      "cardId": "c1",
+      "title": "Pick",
+      "sort": 0,
+      "createdAt": "2026-02-12T09:30:00.000Z"
+    }
+  ],
+  "checklistItems": [
+    {
+      "_id": "i1",
+      "checklistId": "k1",
+      "cardId": "c1",
+      "title": "Choose model",
+      "isFinished": true,
+      "sort": 0
+    },
+    {
+      "_id": "i3",
+      "checklistId": "k2",
+      "cardId": "c1",
+      "title": "Clear the room",
+      "isFinished": false,
+      "sort": 0
+    },
+    {
+      "_id": "i2",
+      "checklistId": "k1",
+      "cardId": "c1",
+      "title": "Get quotes",
+      "isFinished": false,
+      "sort": 1
+    }
+  ],
+  "attachments": [
+    {
+      "_id": "t1",
+      "cardId": "c1",
+      "name": "plan.pdf",
+      "type": "application/pdf",
+      "file": "JVBERi0="
+    }
+  ],
+  "users": [
+    {
+      "_id": "u1",
+      "username": "anna",
+      "profile": {
+        "fullname": "Anna Nowak",
+        "initials": "AN"
+      }
+    },
+    {
+      "_id": "u2",
+      "username": "Bob",
+      "profile": {
+        "fullname": "Bob Smith"
+      }
+    },
+    {
+      "_id": "u3",
+      "username": "carl",
+      "profile": {}
+    },
+    {
+      "_id": "u4",
+      "username": "dora"
+    },
+    {
+      "_id": "u9",
+      "username": "zed",
+      "profile": {
+        "fullname": "Zed Unknown"
+      }
+    }
+  ]
+}

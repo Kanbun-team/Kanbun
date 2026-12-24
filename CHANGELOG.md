@@ -26,6 +26,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - A bar at the bottom moves the selected cards to a column, assigns or unassigns a member, adds or removes a tag, sets the priority or the deadline, archives or deletes them (after one confirmation), up to 200 cards at a time.
   - One **Undo** in the toast takes the whole step back for 15 minutes, including the rules a move set off, and like an automation's Undo leaves alone what someone changed since.
   - Each card gets its history entry, webhooks, chat posts and notifications, the same as one card at a time. Observers cannot select; not available offline.
+- Import from WeKan, Phase 10 item 4 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT_WEKAN.md](docs/IMPORT_WEKAN.md)):
+  - **Boards, Import**, section **Import from WeKan**: upload WeKan's board JSON export (board menu, Export board, JSON), see a preview, and import it into a new board or a board you manage.
+  - Lists become columns with their WIP limit; with more than one swimlane, each becomes a tag on its cards. Labels become tags in the closest palette color, card colors covers, checklists the card checklist, spent time one time entry. Comments keep their author when matched, else "Originally by"; due dates and card creators are kept.
+  - Custom fields keep their type where Kanbun has it (number, date, dropdown with its options); text, currency, checkbox, multi-select and template fields become text fields.
+  - People are matched by username, since WeKan's export has no email addresses; never created. On a new board, WeKan members who can only comment or read become observers. Not imported: archived lists, swimlanes and cards, and attachments (the preview counts them). Up to 5,000 cards; each import is in the audit log (`import.wekan`).
 
 ## [1.7.0] - 2026-12-17
 

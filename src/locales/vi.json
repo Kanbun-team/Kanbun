@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Chọn hoặc bỏ chọn thẻ đang được focus (Esc bỏ chọn tất cả)",
   "error_undoExpired": "Thao tác hoàn tác này đã hết hạn hoặc đã được dùng.",
   "listSelectAll": "Chọn tất cả thẻ trong danh sách",
-  "listSelectCard": "Chọn {title}"
+  "listSelectCard": "Chọn {title}",
+  "wekanTitle": "Nhập từ WeKan",
+  "wekanIntro": "Tải lên bản xuất bảng của WeKan (JSON): danh sách, làn, thẻ, nhãn, danh sách việc, bình luận, trường tùy chỉnh và hạn chót. Bạn xem trước những gì sẽ được nhập trước khi có gì được ghi. Bảng trở thành một bảng mới, hoặc được thêm vào một bảng bạn sở hữu.",
+  "wekanFileLabel": "Bản xuất bảng WeKan (.json)",
+  "wekanFileHint": "Trong WeKan: menu bảng, Xuất bảng, JSON. Tối đa {mb} MB; nếu tệp lớn hơn, hãy xuất không kèm tệp đính kèm.",
+  "wekanPreviewColumnList": "Danh sách WeKan",
+  "wekanFields": "Trường tùy chỉnh: {names}.",
+  "wekanArchived": "Danh sách, làn và thẻ đã lưu trữ được bỏ qua ({count}).",
+  "wekanFiles": "Tệp đính kèm không được sao chép ({count}).",
+  "wekanUnmatchedUsers": "Không có người dùng Kanbun cùng tên người dùng cho: {names}. Họ không được giao, và bình luận của họ giữ nguyên tên.",
+  "wekanDone": "Đã nhập bảng WeKan vào {name}.",
+  "wekanDefaultBoardName": "Bảng WeKan",
+  "wekanSwimlaneTag": "Làn: {name}",
+  "wekanSpentNote": "Thời gian đã dùng, từ WeKan",
+  "importHelpWekan": "WeKan: trong menu bảng chọn Xuất bảng, rồi JSON, và dùng Nhập từ WeKan. Danh sách thành cột, làn và nhãn thành nhãn, danh sách việc thành danh sách việc của thẻ, và mọi người được khớp theo tên người dùng, vì bản xuất WeKan không có địa chỉ email.",
+  "importError_notWekan": "Đây không giống bản xuất bảng WeKan. Hãy dùng Xuất bảng, JSON, trong menu bảng của WeKan.",
+  "importError_tooManyCards": "Một lần nhập WeKan chứa tối đa {max} thẻ.",
+  "audit_import_wekan": "Đã nhập bảng WeKan"
 }

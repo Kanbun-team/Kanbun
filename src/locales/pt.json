@@ -1563,5 +1563,22 @@
   "shortcutSelect": "Seleciona ou desmarca o cartão em foco (Esc limpa a seleção)",
   "error_undoExpired": "Este desfazer expirou ou já foi usado.",
   "listSelectAll": "Selecionar todos os cartões da lista",
-  "listSelectCard": "Selecionar {title}"
+  "listSelectCard": "Selecionar {title}",
+  "wekanTitle": "Importar do WeKan",
+  "wekanIntro": "Envie uma exportação de quadro do WeKan (JSON): listas, raias, cartões, etiquetas, checklists, comentários, campos personalizados e prazos. Você vê o que será importado antes de qualquer gravação. O quadro vira um novo quadro, ou é adicionado a um quadro de que você é dono.",
+  "wekanFileLabel": "Exportação de quadro do WeKan (.json)",
+  "wekanFileHint": "No WeKan: menu do quadro, Exportar quadro, JSON. Até {mb} MB; se o arquivo for maior, exporte sem anexos.",
+  "wekanPreviewColumnList": "Lista do WeKan",
+  "wekanFields": "Campos personalizados: {names}.",
+  "wekanArchived": "Listas, raias e cartões arquivados ficam de fora ({count}).",
+  "wekanFiles": "Arquivos anexados não são copiados ({count}).",
+  "wekanUnmatchedUsers": "Nenhum usuário do Kanbun com o mesmo nome de usuário para: {names}. Não são atribuídos, e os comentários mantêm o nome deles.",
+  "wekanDone": "Quadro do WeKan importado em {name}.",
+  "wekanDefaultBoardName": "Quadro do WeKan",
+  "wekanSwimlaneTag": "Raia: {name}",
+  "wekanSpentNote": "Tempo gasto, do WeKan",
+  "importHelpWekan": "WeKan: no menu do quadro escolha Exportar quadro, depois JSON, e use Importar do WeKan. Listas viram colunas, raias e etiquetas viram etiquetas, checklists a checklist do cartão, e as pessoas são associadas pelo nome de usuário, já que a exportação do WeKan não tem endereços de e-mail.",
+  "importError_notWekan": "Isto não parece uma exportação de quadro do WeKan. Use Exportar quadro, JSON, no menu do quadro do WeKan.",
+  "importError_tooManyCards": "Uma importação do WeKan pode ter no máximo {max} cartões.",
+  "audit_import_wekan": "Quadro do WeKan importado"
 }
