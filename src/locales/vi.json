@@ -684,6 +684,7 @@
   "settingsApiTokens": "Token API",
   "settingsApiTokensHint": "Token truy cập cá nhân cho phép script và các công cụ khác dùng REST API thay mặt bạn, với quyền của bạn.",
   "apiTokenDocs": "Mô tả API (OpenAPI)",
+  "apiTokenMcp": "Các trợ lý hỗ trợ MCP (Model Context Protocol) có thể dùng Kanbun với một trong các token này. Token chỉ đọc thì chỉ đọc được. Địa chỉ:",
   "apiTokenName": "Tên token",
   "apiTokenScope": "Quyền truy cập",
   "apiTokenScopeRead": "Chỉ đọc",

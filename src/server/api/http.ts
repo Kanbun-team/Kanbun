@@ -42,7 +42,7 @@ export class ApiError extends Error {
 
 export const notFound = (what = "Resource") => new ApiError(404, "not_found", `${what} not found.`);
 
-const RATE_WINDOW_MS = 60_000;
+export const RATE_WINDOW_MS = 60_000;
 /** Requests per token per minute; API_RATE_LIMIT overrides it. */
 export function rateLimitPerMinute(): number {
   const n = Number(process.env.API_RATE_LIMIT);
@@ -95,7 +95,12 @@ function toErrorResponse(err: unknown): Response {
 const unauthorized = (message: string) =>
   errorResponse(401, "unauthorized", message, { headers: { "WWW-Authenticate": 'Bearer realm="kanbun"' } });
 
-async function authenticate(req: NextRequest): Promise<ApiContext | Response> {
+/**
+ * The token owner for a request with `Authorization: Bearer kbn_...`, or the
+ * error Response to send (401, or 429 after too many failures from one IP).
+ * Also used by the MCP endpoint (src/server/mcp/handler.ts).
+ */
+export async function authenticate(req: NextRequest): Promise<ApiContext | Response> {
   const raw = parseBearer(req.headers.get("authorization"));
   const fail = async (message: string) => {
     const ip = clientIp(req.headers);

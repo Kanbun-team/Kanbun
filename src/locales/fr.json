@@ -684,6 +684,7 @@
   "settingsApiTokens": "Jetons d’API",
   "settingsApiTokensHint": "Les jetons d’accès personnels permettent à des scripts et à d’autres outils d’utiliser l’API REST en ton nom, avec tes autorisations.",
   "apiTokenDocs": "Description de l’API (OpenAPI)",
+  "apiTokenMcp": "Les assistants compatibles MCP (Model Context Protocol) peuvent utiliser Kanbun avec l’un de ces jetons. Un jeton en lecture seule ne peut que lire. Adresse :",
   "apiTokenName": "Nom du jeton",
   "apiTokenScope": "Accès",
   "apiTokenScopeRead": "Lecture seule",

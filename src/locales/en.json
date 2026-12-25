@@ -684,6 +684,7 @@
   "settingsApiTokens": "API tokens",
   "settingsApiTokensHint": "Personal access tokens let scripts and other tools use the REST API as you, with your permissions.",
   "apiTokenDocs": "API description (OpenAPI)",
+  "apiTokenMcp": "Assistants that speak MCP (Model Context Protocol) can use Kanbun with one of these tokens. A read-only token only reads. Address:",
   "apiTokenName": "Token name",
   "apiTokenScope": "Access",
   "apiTokenScopeRead": "Read only",

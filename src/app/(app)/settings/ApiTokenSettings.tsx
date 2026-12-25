@@ -27,11 +27,14 @@ export default function ApiTokenSettings({
   locale,
   tokens,
   expiryDays,
+  mcpUrl,
 }: {
   locale: Locale;
   tokens: TokenRow[];
   /** TOKEN_EXPIRY_DAYS, passed in so this client file does not pull in node:crypto. */
   expiryDays: number[];
+  /** The MCP endpoint's address when an admin has turned it on (docs/MCP.md). */
+  mcpUrl: string | null;
 }) {
   const ui = useUi();
   const router = useRouter();
@@ -62,6 +65,11 @@ export default function ApiTokenSettings({
             {t("apiTokenDocs", locale)}
           </a>
         </p>
+        {mcpUrl && (
+          <p className="text-sm text-ink-muted">
+            {t("apiTokenMcp", locale)} <code className="font-mono text-ink break-all">{mcpUrl}</code>
+          </p>
+        )}
       </div>
 
       {created && (

@@ -52,13 +52,14 @@ Website and docs: **[kanbun.io](https://kanbun.io)**
 - Card templates (title, description, priority, tags, checklist) and repeating cards ("Every Monday", "Monthly on the 1st") per board.
 - Simple automations per board, written in plain language: "When a card enters Done: mark the checklist done, remove tag Blocked", or "When a card's deadline passes: move to Overdue". Rules can assign or unassign, add or remove a tag, set the priority, set or clear the deadline (today + N days) and complete the checklist. Every change shows in the card history under the rule's name and can be undone.
 - REST API with personal access tokens (read or read and write, optional expiry) for boards, columns, cards, comments, checklists, attachments, tags, automation rules and search, an OpenAPI 3.1 description, and signed outgoing webhooks per board. See [docs/API.md](docs/API.md).
+- Assistants over MCP (Model Context Protocol), off until an admin turns it on: an assistant signs in with a personal access token and can find, read, create, move and comment on cards, and nothing the token can not do. See [docs/MCP.md](docs/MCP.md).
 - First-run setup in the browser and built-in board templates (Simple, Software, Personal).
 - Deactivate users instead of deleting them: they can no longer sign in, but their work stays.
 - Single sign-on with any OpenID Connect provider (Authentik, Keycloak, Google Workspace) alongside passwords, and optional two-factor authentication (TOTP with recovery codes) for password accounts. See [docs/SSO.md](docs/SSO.md).
 - SCIM 2.0 provisioning: Okta, Microsoft Entra ID, Authentik or another identity provider creates, updates and deactivates accounts, guests included. Leaving people are signed out and deactivated, their cards and comments stay. Link its groups to boards and people join and leave them with their group. See [docs/SCIM.md](docs/SCIM.md).
 - Runs on SQLite by default; PostgreSQL and Redis let several instances run behind a load balancer. See [docs/SCALING.md](docs/SCALING.md).
 - Security headers with a nonce-based Content Security Policy, rate-limited sign-in, and an operator checklist in [SECURITY.md](SECURITY.md).
-- Import boards from Trello, Jira (XML or JSON, with a preview, see [docs/IMPORT_JIRA.md](docs/IMPORT_JIRA.md)), straight from a PLANKA 2 instance (sign in once, preview, import; the access is not stored, see [docs/IMPORT_PLANKA.md](docs/IMPORT_PLANKA.md)) a WeKan board export (lists, swimlanes, cards, checklists, comments and custom fields, with a preview, see [docs/IMPORT_WEKAN.md](docs/IMPORT_WEKAN.md)) or Kanbun JSON, import cards from CSV with a preview, export a board as JSON or CSV, and (admins) export everything or download a one-click backup. Optional scheduled backups write the same archive daily or weekly to a folder or the S3 bucket and keep the last N. See [docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md) and [Backup and restore](#backup-and-restore).
+- Import boards from Trello, Jira (XML or JSON, with a preview, see [docs/IMPORT_JIRA.md](docs/IMPORT_JIRA.md)), straight from a PLANKA 2 instance (sign in once, preview, import; the access is not stored, see [docs/IMPORT_PLANKA.md](docs/IMPORT_PLANKA.md)), a WeKan board export (lists, swimlanes, cards, checklists, comments and custom fields, with a preview, see [docs/IMPORT_WEKAN.md](docs/IMPORT_WEKAN.md)) or Kanbun JSON, import cards from CSV with a preview, export a board as JSON or CSV, and (admins) export everything or download a one-click backup. Optional scheduled backups write the same archive daily or weekly to a folder or the S3 bucket and keep the last N. See [docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md) and [Backup and restore](#backup-and-restore).
 - Admin audit log of sign-ins, user and role changes, board deletions, membership changes, imports, exports and backups, with filters and CSV download.
 - Accessible by default: WCAG 2.2 AA checked with axe in light and dark themes on every CI run, Lighthouse accessibility 100 on every main page.
 - Fast on big boards: a 500-card board loads in about half a second ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
@@ -202,6 +203,7 @@ You will be prompted for username, display name, and password. The script create
 - `BACKUP_KEEP` - how many scheduled backups to keep, `1` to `365`, default `7`
 - `TZ` - time zone for repeating card schedules, e.g. `Europe/Warsaw` (the server clock otherwise)
 - `API_RATE_LIMIT` - optional, REST API requests per token per minute, default `120`
+- `MCP_ENABLED` - optional, `1` turns on the MCP endpoint for assistants at `/api/mcp`, off by default. See [docs/MCP.md](docs/MCP.md).
 - `TRUSTED_PROXIES` - number of reverse proxies in front of Kanbun that append to `X-Forwarded-For`, default `1`. The client address for rate limits and the audit log is read that many entries from the right, so clients can not choose it. Set `2` behind a CDN plus nginx, for example. See [SECURITY.md](SECURITY.md)
 - `WEBHOOK_ALLOW_PRIVATE` - set to `1` to let webhooks and chat notifications post to, email to card read from, and the PLANKA import read from, private, loopback and link-local addresses (for receivers, mail servers and a PLANKA on your own network). Off by default, so a board owner can not make the server call internal services.
 - `IMAP_GOOGLE_CLIENT_ID`, `IMAP_GOOGLE_CLIENT_SECRET`, `IMAP_MICROSOFT_CLIENT_ID`, `IMAP_MICROSOFT_CLIENT_SECRET`, `IMAP_MICROSOFT_TENANT` - optional, let email to card sign in to Gmail and Microsoft 365 with OAuth2. See [docs/EMAIL_TO_CARD.md](docs/EMAIL_TO_CARD.md#gmail-and-microsoft-365-oauth2).
@@ -264,6 +266,7 @@ src/
     (app)/             authenticated routes
     api/auth/...       Auth.js handlers
     api/v1/...         REST API (docs/API.md, docs/openapi.json)
+    api/mcp            MCP endpoint for assistants (docs/MCP.md)
     api/session/...    heartbeat
     login/             English-only login screen
     setup/             first-run setup (admin account, first board)
