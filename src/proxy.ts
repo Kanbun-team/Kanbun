@@ -58,8 +58,10 @@ export function proxy(req: NextRequest) {
 // buffer those uploads either.
 // api/scim is where the identity provider manages users, with the instance's
 // SCIM_TOKEN (src/server/scim-http.ts).
+// api/mcp is the MCP endpoint for assistants, which signs in with a personal
+// access token like the REST API (src/server/mcp/handler.ts).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/|api/scim/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/|api/scim/|api/mcp).*)",
   ],
 };

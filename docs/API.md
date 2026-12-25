@@ -2,6 +2,8 @@
 
 Kanbun has a JSON API under `/api/v1` for scripts, integrations and automation, and outgoing webhooks that tell other systems when cards change. The machine-readable description is [openapi.json](openapi.json) (OpenAPI 3.1), also served by every instance at `/api/v1/openapi.json` without a token.
 
+Assistants can use the same tokens through the MCP endpoint instead, when an admin has turned it on: see [MCP.md](MCP.md).
+
 ## Authentication
 
 1. Open **Settings**, section **API tokens**.

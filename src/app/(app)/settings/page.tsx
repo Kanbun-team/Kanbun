@@ -8,7 +8,8 @@ import { formatSecret, otpauthUri } from "@/lib/totp";
 import { readTotpSecret } from "@/server/two-factor";
 import { prisma } from "@/lib/db-local";
 import { parsePrefs } from "@/lib/notification-prefs";
-import { emailEnabled } from "@/server/email";
+import { appBaseUrl, emailEnabled } from "@/server/email";
+import { MCP_PATH, mcpEnabled } from "@/lib/mcp";
 import SettingsForm from "./SettingsForm";
 import NotificationSettings from "./NotificationSettings";
 import ApiTokenSettings from "./ApiTokenSettings";
@@ -153,6 +154,7 @@ export default async function SettingsPage({
       <ApiTokenSettings
         locale={locale}
         expiryDays={[...TOKEN_EXPIRY_DAYS]}
+        mcpUrl={mcpEnabled() ? `${appBaseUrl()}${MCP_PATH}` : null}
         tokens={tokens.map((tk) => ({
           id: tk.id,
           name: tk.name,

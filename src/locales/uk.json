@@ -704,6 +704,7 @@
   "settingsApiTokens": "Токени API",
   "settingsApiTokensHint": "Персональні токени доступу дають змогу скриптам та іншим інструментам використовувати REST API від твого імені й з твоїми правами.",
   "apiTokenDocs": "Опис API (OpenAPI)",
+  "apiTokenMcp": "Асистенти з підтримкою MCP (Model Context Protocol) можуть користуватися Kanbun з одним із цих токенів. Токен лише для читання дозволяє тільки читати. Адреса:",
   "apiTokenName": "Назва токена",
   "apiTokenScope": "Доступ",
   "apiTokenScopeRead": "Лише читання",

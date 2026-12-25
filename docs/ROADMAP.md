@@ -233,7 +233,7 @@ Phase 9 finished the connections Phase 8 started. What is left between a team an
    - *Why now:* WeKan is the other long-standing self-hosted board, its export is a plain file, and most of the work is shared with item 2.
    - *Size:* M.
 
-5. [ ] **MCP server.** An endpoint for the Model Context Protocol over the existing REST API, so an assistant can find, create, move and comment on cards. It signs in with a personal access token, so it can do what that token can and nothing more: read-only tokens only read. Off until an admin turns it on. Out of scope: an AI feature inside Kanbun, or sending board data anywhere by itself.
+5. [x] **MCP server.** Done ([MCP.md](MCP.md)). An endpoint for the Model Context Protocol over the existing REST API, so an assistant can find, create, move and comment on cards. It signs in with a personal access token, so it can do what that token can and nothing more: read-only tokens only read. Off until an admin turns it on. Out of scope: an AI feature inside Kanbun, or sending board data anywhere by itself.
    - *Why now:* asked for in PLANKA ([#1247](https://github.com/plankanban/planka/issues/1247)); Vikunja shipped one in 2026 and gets steady requests for it.
    - *Size:* M.
 

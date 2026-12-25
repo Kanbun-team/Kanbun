@@ -31,6 +31,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - Lists become columns with their WIP limit; with more than one swimlane, each becomes a tag on its cards. Labels become tags in the closest palette color, card colors covers, checklists the card checklist, spent time one time entry. Comments keep their author when matched, else "Originally by"; due dates and card creators are kept.
   - Custom fields keep their type where Kanbun has it (number, date, dropdown with its options); text, currency, checkbox, multi-select and template fields become text fields.
   - People are matched by username, since WeKan's export has no email addresses; never created. On a new board, WeKan members who can only comment or read become observers. Not imported: archived lists, swimlanes and cards, and attachments (the preview counts them). Up to 5,000 cards; each import is in the audit log (`import.wekan`).
+- Assistants over MCP, Phase 10 item 5 of the [roadmap](docs/ROADMAP.md) ([docs/MCP.md](docs/MCP.md)):
+  - An MCP (Model Context Protocol) endpoint at `/api/mcp`, off until an admin sets `MCP_ENABLED=1`. Settings, API tokens then shows its address.
+  - An assistant signs in with a personal access token and can do what the token can and nothing more: list boards, read a board with its columns, tags and members, search and list cards, read a card with its latest comments, and with a read and write token create, move and change cards and comment. A read-only token only gets the reading tools; an observer's token can read and comment. No tool deletes.
+  - Changes go through the REST API's code, so they land in the card history under the token's owner, notify watchers, fire webhooks and run column rules like the same change in the UI. Requests share the token's REST API rate limit; pages on other sites are refused.
+  - Stateless Streamable HTTP, for clients on MCP revision 2026-07-28 and on the initialize-based revisions 2025-03-26 to 2025-11-25. Kanbun sends nothing anywhere by itself.
 
 ## [1.7.0] - 2026-12-17
 
