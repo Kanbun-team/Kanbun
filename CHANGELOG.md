@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-28
+
+Phase 10 of the [roadmap](docs/ROADMAP.md): Move in. Copy a card or a whole board, bring boards over from PLANKA 2 and WeKan, change many cards at once on the board and in the list view, and let assistants work with cards over MCP through a personal access token. No database migrations.
+
 ### Added
 
 - Copy a card and a board, Phase 10 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT-EXPORT.md](docs/IMPORT-EXPORT.md#copying-a-card-or-a-board)):
@@ -539,7 +543,8 @@ Phase 1 of the [roadmap](docs/ROADMAP.md): foundations and trust.
 - Dual licensing: AGPL-3.0 with commercial option, CLA in place.
 - Resilient session handling: stale/invalid JWT cookies are cleared via `/api/auth/clear` instead of crashing.
 
-[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.4.0...v1.5.0
