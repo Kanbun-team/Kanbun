@@ -212,7 +212,9 @@ Phase 8 connected Kanbun to the outside world: calendars, share links, chat chan
    - *Why now:* deferred in [#34](https://github.com/Kanbun-team/Kanbun/pull/34); with guests in place, an enterprise license needs people to come and go without an admin doing it by hand.
    - *Size:* L, likely 2 PRs.
 
-## Phase 10: Move in (v1.8): planned
+## Phase 10: Move in (v1.8): done
+
+Shipped in v1.8.0 (28 December 2026). What landed: copying a card and a board, imports from PLANKA 2 and WeKan, changing several cards at once on the board and in the list view, and an MCP endpoint for assistants that signs in with a personal access token.
 
 Phase 9 finished the connections Phase 8 started. What is left between a team and Kanbun is the move itself: the boards they already have elsewhere, and setting up the tenth board as quickly as the first. Phase 10 is about arriving: copy what already works, bring a board over from PLANKA or WeKan, tidy up many cards at once, and let an assistant do the repetitive part through the API's own permissions. Everything stays in the AGPL community edition, single sign-on included. Not in this phase: attachments larger than `ATTACHMENT_MAX_MB`, a live sync with another tool, a Gantt view, boards linked to each other, card numbers and a Git integration (no demand found in the trackers read for this plan).
 
