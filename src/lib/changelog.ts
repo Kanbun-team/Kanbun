@@ -25,6 +25,29 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    // Unreleased (v1.9, Phase 11): the release commit sets the date.
+    date: "2026-12-29",
+    title: {
+      en: "Version 1.9", it: "Versione 1.9", pl: "Wersja 1.9", de: "Version 1.9", fr: "Version 1.9",
+      es: "Versión 1.9", pt: "Versão 1.9", nl: "Versie 1.9", cs: "Verze 1.9", uk: "Версія 1.9", vi: "Phiên bản 1.9",
+    },
+    items: [
+      {
+        en: "Connect assistants like claude.ai or ChatGPT with just the MCP address: you sign in, choose read only or read and write, and find every connected app in Settings, where you can disconnect it.",
+        it: "Collega assistenti come claude.ai o ChatGPT con il solo indirizzo MCP: accedi, scegli sola lettura o lettura e scrittura, e trovi ogni app collegata nelle Impostazioni, dove puoi scollegarla.",
+        pl: "Łączenie asystentów takich jak claude.ai czy ChatGPT samym adresem MCP: logujesz się, wybierasz tylko odczyt albo odczyt i zapis, a każdą połączoną aplikację znajdziesz w Ustawieniach, gdzie możesz ją odłączyć.",
+        de: "Verbinde Assistenten wie claude.ai oder ChatGPT nur mit der MCP-Adresse: Du meldest dich an, wählst Nur lesen oder Lesen und schreiben und findest jede verbundene App in den Einstellungen, wo du sie trennen kannst.",
+        fr: "Connecte des assistants comme claude.ai ou ChatGPT avec la seule adresse MCP : tu te connectes, tu choisis lecture seule ou lecture et écriture, et tu retrouves chaque app connectée dans les Paramètres, où tu peux la déconnecter.",
+        es: "Conecta asistentes como claude.ai o ChatGPT solo con la dirección MCP: inicias sesión, eliges solo lectura o lectura y escritura, y encuentras cada app conectada en Ajustes, donde puedes desconectarla.",
+        pt: "Conecte assistentes como claude.ai ou ChatGPT só com o endereço MCP: você entra, escolhe só leitura ou leitura e escrita, e encontra cada app conectado em Configurações, onde pode desconectá-lo.",
+        nl: "Verbind assistenten zoals claude.ai of ChatGPT met alleen het MCP-adres: je meldt je aan, kiest alleen lezen of lezen en schrijven, en vindt elke verbonden app in Instellingen, waar je hem kunt loskoppelen.",
+        cs: "Připoj asistenty jako claude.ai nebo ChatGPT jen adresou MCP: přihlásíš se, vybereš jen čtení nebo čtení a zápis a každou připojenou aplikaci najdeš v Nastavení, kde ji můžeš odpojit.",
+        uk: "Підключай асистентів на кшталт claude.ai чи ChatGPT лише адресою MCP: ти входиш, обираєш лише читання або читання й запис, а кожен підключений застосунок знайдеш у Налаштуваннях, де його можна відключити.",
+        vi: "Kết nối các trợ lý như claude.ai hoặc ChatGPT chỉ bằng địa chỉ MCP: bạn đăng nhập, chọn chỉ đọc hoặc đọc và ghi, và thấy mọi ứng dụng đã kết nối trong Cài đặt, nơi bạn có thể ngắt kết nối.",
+      },
+    ],
+  },
+  {
     // v1.8.0 (Phase 10: Move in), released 28 December 2026.
     date: "2026-12-28",
     title: {

@@ -70,6 +70,7 @@ export default function ApiTokenSettings({
             {t("apiTokenMcp", locale)} <code className="font-mono text-ink break-all">{mcpUrl}</code>
           </p>
         )}
+        {mcpUrl && <p className="text-sm text-ink-muted">{t("apiTokenMcpOAuth", locale)}</p>}
       </div>
 
       {created && (

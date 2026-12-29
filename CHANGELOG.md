@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- OAuth sign-in for MCP, Phase 11 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/MCP.md](docs/MCP.md#connecting-with-oauth)):
+  - Apps that only connect with OAuth, such as claude.ai and ChatGPT connectors, now reach the MCP endpoint with just its address. Kanbun opens in the browser, you sign in as usual and see the app's name, its address or that it registered itself, where it sends you back and a warning when that is a program on your computer, then pick read only or read and write and allow it.
+  - **Settings, Connected apps** lists every app you allowed, with its access and when it was last used; **Disconnect** ends its access at once. Connecting and disconnecting are in the audit log (`oauth.connect`, `oauth.disconnect`).
+  - Kanbun is an OAuth 2.1 authorization server for its own MCP endpoint only: authorization code with PKCE (S256), Client ID Metadata Documents and dynamic client registration, protected resource and server metadata, access tokens for an hour and refresh tokens that are replaced on every use. Only hashes are stored; OAuth tokens do not work on the REST API. Personal access tokens keep working. Off unless `MCP_ENABLED` is set; `NEXTAUTH_URL` is the issuer.
+  - Database migration: three new tables (`OAuthClient`, `OAuthGrant`, `OAuthToken`).
+
 ## [1.8.0] - 2026-12-28
 
 Phase 10 of the [roadmap](docs/ROADMAP.md): Move in. Copy a card or a whole board, bring boards over from PLANKA 2 and WeKan, change many cards at once on the board and in the list view, and let assistants work with cards over MCP through a personal access token. No database migrations.

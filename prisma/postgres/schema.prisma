@@ -12,67 +12,68 @@ datasource db {
 }
 
 model User {
-  id               String   @id @default(cuid())
-  username         String   @unique
-  passwordHash     String
-  displayName      String?
-  avatarUrl        String?
-  role             String   @default("member")
-  themePreference  String   @default("system")
-  locale           String   @default("en")
+  id                String    @id @default(cuid())
+  username          String    @unique
+  passwordHash      String
+  displayName       String?
+  avatarUrl         String?
+  role              String    @default("member")
+  themePreference   String    @default("system")
+  locale            String    @default("en")
   // Bumped to invalidate every outstanding JWT for this user (e.g. after an
   // admin password reset). Compared against the value stored in the token.
-  sessionVersion   Int      @default(0)
+  sessionVersion    Int       @default(0)
   // Set when an admin deactivates the account: the user can no longer sign in
   // and is hidden from pickers, but everything they created stays.
-  deactivatedAt    DateTime?
+  deactivatedAt     DateTime?
   // Optional address for notification emails (only used when SMTP is set up).
-  email            String?
+  email             String?
   // JSON object { [notificationType]: "inapp" | "email" | "none" }. Missing
   // types fall back to "inapp". See src/lib/notification-prefs.ts.
-  notificationPrefs String  @default("{}")
+  notificationPrefs String    @default("{}")
   // Daily email summary of unread notifications, off by default.
-  digestEnabled    Boolean  @default(false)
-  digestSentAt     DateTime?
+  digestEnabled     Boolean   @default(false)
+  digestSentAt      DateTime?
   // Two-factor authentication (TOTP, src/lib/totp.ts). The secret is
   // AES-256-GCM encrypted with a key derived from AUTH_SECRET. A secret
   // without totpEnabledAt is a setup that was started but not confirmed.
-  totpSecret       String?
-  totpEnabledAt    DateTime?
+  totpSecret        String?
+  totpEnabledAt     DateTime?
   // Last accepted time step, so a code can not be used twice.
-  totpLastStep     Int?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  totpLastStep      Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   boards            BoardMember[]
-  createdBoards     Board[]              @relation("BoardCreator")
-  createdCards      TaskCard[]           @relation("CardCreator")
+  createdBoards     Board[]               @relation("BoardCreator")
+  createdCards      TaskCard[]            @relation("CardCreator")
   cardAssignments   TaskCardAssignee[]
   taskComments      TaskCardComment[]
-  completedSubtasks TaskSubtask[]        @relation("SubtaskCompleter")
-  createdBlocks     TaskBlock[]          @relation("BlockCreator")
-  taskMoves         TaskCardMoveEvent[]  @relation("MoveActor")
+  completedSubtasks TaskSubtask[]         @relation("SubtaskCompleter")
+  createdBlocks     TaskBlock[]           @relation("BlockCreator")
+  taskMoves         TaskCardMoveEvent[]   @relation("MoveActor")
   sessions          UserSession[]
-  notifications     Notification[]       @relation("UserNotifications")
+  notifications     Notification[]        @relation("UserNotifications")
   boardPins         BoardPin[]
-  savedFilters      SavedFilter[]        @relation("SavedFilterCreator")
-  cardActivities    CardActivity[]       @relation("CardActivityActor")
+  savedFilters      SavedFilter[]         @relation("SavedFilterCreator")
+  cardActivities    CardActivity[]        @relation("CardActivityActor")
   cardWatches       CardWatcher[]
   boardWatches      BoardWatcher[]
-  assignedSubtasks  TaskSubtask[]        @relation("SubtaskAssignee")
-  attachments       CardAttachment[]     @relation("AttachmentUploader")
-  cardTemplates     CardTemplate[]       @relation("CardTemplateCreator")
-  cardRecurrences   CardRecurrence[]     @relation("CardRecurrenceCreator")
+  assignedSubtasks  TaskSubtask[]         @relation("SubtaskAssignee")
+  attachments       CardAttachment[]      @relation("AttachmentUploader")
+  cardTemplates     CardTemplate[]        @relation("CardTemplateCreator")
+  cardRecurrences   CardRecurrence[]      @relation("CardRecurrenceCreator")
   apiTokens         ApiToken[]
-  webhooks          Webhook[]            @relation("WebhookCreator")
-  chatWebhooks      ChatWebhook[]        @relation("ChatWebhookCreator")
-  mailboxes         BoardMailbox[]       @relation("BoardMailboxCreator")
+  oauthGrants       OAuthGrant[]
+  webhooks          Webhook[]             @relation("WebhookCreator")
+  chatWebhooks      ChatWebhook[]         @relation("ChatWebhookCreator")
+  mailboxes         BoardMailbox[]        @relation("BoardMailboxCreator")
   inboundAddresses  BoardInboundAddress[] @relation("BoardInboundAddressCreator")
   identities        UserIdentity[]
   scim              ScimUser?
-  scimGroups ScimGroupMember[]
+  scimGroups        ScimGroupMember[]
   recoveryCodes     TotpRecoveryCode[]
-  automationRules   AutomationRule[]     @relation("AutomationRuleCreator")
+  automationRules   AutomationRule[]      @relation("AutomationRuleCreator")
   calendarFeeds     CalendarFeed[]
   shareLinks        BoardShareLink[]
   timeEntries       TaskTimeEntry[]
@@ -172,44 +173,44 @@ model TotpRecoveryCode {
 }
 
 model Board {
-  id           String   @id @default(cuid())
-  name         String
-  description  String?
-  color        String   @default("#2563eb")
-  position     Int      @default(0)
-  archived     Boolean  @default(false)
+  id                   String   @id @default(cuid())
+  name                 String
+  description          String?
+  color                String   @default("#2563eb")
+  position             Int      @default(0)
+  archived             Boolean  @default(false)
   // Cards that have been in the last column (highest position) for this many
   // days are archived by the auto-archive job (src/server/jobs/auto-archive.ts).
   // Null means off. 1 to 365, see src/lib/card-archive.ts.
   autoArchiveAfterDays Int?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  createdById  String?
-  createdBy    User?    @relation("BoardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  createdById          String?
+  createdBy            User?    @relation("BoardCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   categoryId String?
   category   BoardCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  members BoardMember[]
-  scimGroups ScimGroupBoard[]
-  columns BoardColumn[]
-  tags    BoardTag[]
+  members         BoardMember[]
+  scimGroups      ScimGroupBoard[]
+  columns         BoardColumn[]
+  tags            BoardTag[]
+  pins            BoardPin[]
+  watchers        BoardWatcher[]
+  savedFilters    SavedFilter[]
+  cardTemplates   CardTemplate[]
+  cardRecurrences CardRecurrence[]
+  webhooks        Webhook[]
+  chatWebhooks    ChatWebhook[]
+  mailbox         BoardMailbox?
+  inboundAddress  BoardInboundAddress?
+  automationRules AutomationRule[]
+  calendarFeeds   CalendarFeed[]
+  shareLink       BoardShareLink?
+  customFields    BoardCustomField[]
 
   @@index([createdById])
   @@index([categoryId, position])
-  pins BoardPin[]
-  watchers BoardWatcher[]
-  savedFilters SavedFilter[]
-  cardTemplates CardTemplate[]
-  cardRecurrences CardRecurrence[]
-  webhooks Webhook[]
-  chatWebhooks ChatWebhook[]
-  mailbox BoardMailbox?
-  inboundAddress BoardInboundAddress?
-  automationRules AutomationRule[]
-  calendarFeeds CalendarFeed[]
-  shareLink BoardShareLink?
-  customFields BoardCustomField[]
 }
 
 model BoardCategory {
@@ -223,13 +224,13 @@ model BoardCategory {
 }
 
 model BoardMember {
-  boardId String
-  userId  String
-  role    String   @default("member")
-  addedAt DateTime @default(now())
+  boardId  String
+  userId   String
+  role     String   @default("member")
+  addedAt  DateTime @default(now())
   // On the board only through a SCIM group: its role follows the group, and
   // it goes when the last such group does. Rows added by hand are never touched.
-  viaGroup Boolean @default(false)
+  viaGroup Boolean  @default(false)
 
   board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -245,45 +246,45 @@ model BoardColumn {
   position Int
   wipLimit Int?
 
-  board       Board            @relation(fields: [boardId], references: [id], onDelete: Cascade)
-  cards       TaskCard[]
-  recurrences CardRecurrence[]
-  mailboxes   BoardMailbox[]
+  board            Board                 @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards            TaskCard[]
+  recurrences      CardRecurrence[]
+  mailboxes        BoardMailbox[]
   inboundAddresses BoardInboundAddress[]
 
   @@index([boardId, position])
 }
 
 model TaskCard {
-  id          String   @id @default(cuid())
-  columnId    String
-  title       String
-  description String?
-  position    Int
-  priority    String   @default("normal")
-  coverColor  String?
-  deadline    DateTime?
+  id              String    @id @default(cuid())
+  columnId        String
+  title           String
+  description     String?
+  position        Int
+  priority        String    @default("normal")
+  coverColor      String?
+  deadline        DateTime?
   // Set when the card is archived (by hand or by the auto-archive job). An
   // archived card stays a live row in its column, so search, insights,
   // exports and the API still see it, but every board view and count leaves
   // it out (filter on archivedAt: null). Not the trash: it never expires.
-  archivedAt  DateTime?
+  archivedAt      DateTime?
   // Time tracking (v1.7, docs/TIME_TRACKING.md): the estimate in minutes,
   // null when none is set. Time spent is the sum of TaskTimeEntry.minutes.
   estimateMinutes Int?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  createdById String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  createdById     String?
 
-  column     BoardColumn        @relation(fields: [columnId], references: [id], onDelete: Cascade)
-  createdBy  User?              @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  assignees  TaskCardAssignee[]
-  comments   TaskCardComment[]
-  subtasks   TaskSubtask[]
-  tags       TaskCardTag[]
-  blocking   TaskBlock[]        @relation("CardBlocker")
-  blockedBy  TaskBlock[]        @relation("CardBlocked")
-  watchers   CardWatcher[]
+  column      BoardColumn        @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  createdBy   User?              @relation("CardCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignees   TaskCardAssignee[]
+  comments    TaskCardComment[]
+  subtasks    TaskSubtask[]
+  tags        TaskCardTag[]
+  blocking    TaskBlock[]        @relation("CardBlocker")
+  blockedBy   TaskBlock[]        @relation("CardBlocked")
+  watchers    CardWatcher[]
   attachments CardAttachment[]
   fieldValues CardFieldValue[]
   timeEntries TaskTimeEntry[]
@@ -334,17 +335,17 @@ model TaskBlock {
 }
 
 model TaskSubtask {
-  id              String    @id @default(cuid())
-  cardId          String
-  title           String
-  done            Boolean   @default(false)
-  position        Int
-  createdAt       DateTime  @default(now())
-  completedAt     DateTime?
-  completedById   String?
-  assigneeId      String?
+  id            String    @id @default(cuid())
+  cardId        String
+  title         String
+  done          Boolean   @default(false)
+  position      Int
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+  completedById String?
+  assigneeId    String?
   // A calendar date stored as UTC midnight, like TaskCard.deadline.
-  dueDate         DateTime?
+  dueDate       DateTime?
 
   card        TaskCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
   completedBy User?    @relation("SubtaskCompleter", fields: [completedById], references: [id], onDelete: SetNull)
@@ -409,14 +410,14 @@ model TaskCardComment {
 }
 
 model TaskCardMoveEvent {
-  id              String   @id @default(cuid())
-  cardId          String
-  cardTitle       String
-  boardId         String
-  fromColumnName  String?
-  toColumnName    String
-  userId          String?
-  createdAt       DateTime @default(now())
+  id             String   @id @default(cuid())
+  cardId         String
+  cardTitle      String
+  boardId        String
+  fromColumnName String?
+  toColumnName   String
+  userId         String?
+  createdAt      DateTime @default(now())
 
   user User? @relation("MoveActor", fields: [userId], references: [id], onDelete: SetNull)
 
@@ -447,13 +448,13 @@ model Notification {
 }
 
 model UserSession {
-  id          String   @id @default(cuid())
-  userId      String
-  deviceType  String   @default("web")
-  userAgent   String?
-  ipAddress   String?
-  createdAt   DateTime @default(now())
-  lastSeenAt  DateTime @default(now())
+  id         String   @id @default(cuid())
+  userId     String
+  deviceType String   @default("web")
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -659,6 +660,67 @@ model ApiToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// OAuth sign-in for the MCP endpoint (docs/MCP.md). Kanbun is the
+// authorization server for its own /api/mcp. A client is an assistant app:
+// either identified by the URL of its Client ID Metadata Document (kind
+// "metadata", fetched and cached) or registered through dynamic client
+// registration (kind "registered", clientId "kbo_..."). `redirectUris` is a
+// JSON array.
+model OAuthClient {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  kind         String
+  name         String
+  redirectUris String
+  clientUri    String?
+  fetchedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  grants OAuthGrant[]
+}
+
+// A user's consent for one client: a connected app in Settings. `scopes` is
+// "read" or "write" like personal access tokens. Disconnecting sets
+// revokedAt and deletes its tokens.
+model OAuthGrant {
+  id         String    @id @default(cuid())
+  userId     String
+  clientId   String
+  scopes     String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tokens OAuthToken[]
+
+  @@index([userId, createdAt])
+  @@index([clientId])
+}
+
+// Authorization codes, access tokens and refresh tokens of a grant, by kind
+// ("code", "access", "refresh"). Only the SHA-256 hash is stored. A code
+// also keeps the redirect URI and the PKCE challenge it was issued for.
+// `usedAt` marks a spent code or a rotated refresh token: presenting one again
+// revokes every token of the grant.
+model OAuthToken {
+  id            String    @id @default(cuid())
+  grantId       String
+  kind          String
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  usedAt        DateTime?
+  redirectUri   String?
+  codeChallenge String?
+  createdAt     DateTime  @default(now())
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId, kind])
+  @@index([expiresAt])
 }
 
 // Outgoing webhook of a board, managed by its owners. `events` is a JSON array

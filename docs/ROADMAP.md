@@ -239,6 +239,30 @@ Phase 9 finished the connections Phase 8 started. What is left between a team an
    - *Why now:* asked for in PLANKA ([#1247](https://github.com/plankanban/planka/issues/1247)); Vikunja shipped one in 2026 and gets steady requests for it.
    - *Size:* M.
 
+## Phase 11: Open up (v1.9)
+
+Phase 10 made moving in easy: copy, import from PLANKA and WeKan, bulk edit and an MCP endpoint. Each of those shipped with a gap named in its pull request or its documentation: assistants that only sign in with OAuth cannot reach the MCP endpoint, imports leave files behind, and custom fields stop at four types. Phase 11 closes those gaps and opens two more doors: Microsoft Teams, the one chat tool the notifications do not reach, and Focalboard, the self-hosted board whose users have nowhere to go. Everything stays in the AGPL community edition. Not in this phase: an AI feature inside Kanbun, a Gantt view, a live sync with another tool, computed or formula fields, and a Teams bot.
+
+1. [x] **OAuth sign-in for MCP.** Done ([MCP.md](MCP.md#connecting-with-oauth)). Kanbun becomes an OAuth 2.1 authorization server for its own MCP endpoint, so assistants that only connect with OAuth (claude.ai and ChatGPT connectors, and other hosted clients) can sign in as a user. Authorization code with PKCE, protected resource and authorization server metadata, clients identified by a Client ID Metadata Document or by dynamic client registration, a consent screen that names the client and asks for read or read and write, short-lived access tokens with rotating refresh tokens, and every connected app listed in Settings next to the access tokens with a button to disconnect it. Off unless MCP is on. Personal access tokens keep working.
+   - *Why now:* the named limitation of [#58](https://github.com/Kanbun-team/Kanbun/pull/58) ([MCP.md](MCP.md)). Hosted assistants add custom connectors only through OAuth, and their documentation now points self-hosted servers at Client ID Metadata Documents.
+   - *Size:* L, shipped as one PR: the consent screen and the connected apps list belong with the authorization server, since an app you can not disconnect should not be connectable.
+
+2. [ ] **Microsoft Teams notifications.** Teams as a fourth service in **Chat notifications**, through a Teams Workflows webhook with an Adaptive Card: the same events, language, escaping, outbox, retries, delivery log and test button as Slack, Discord and Mattermost.
+   - *Why now:* deferred in Phase 9. Microsoft retired the old Office 365 connector webhooks in 2026 and points everyone at Workflows, which take Adaptive Cards; teams on Microsoft 365 are the ones a self-hosted board most often has to fit into.
+   - *Size:* S.
+
+3. [ ] **More custom field types.** Checkbox, link (URL) and person (a member of the board) next to text, number, date and dropdown, everywhere fields already go: the card panel, the card face, the list view column and sort, the filter, saved filters, CSV and JSON import and export, the REST API, the MCP tools and the imports that create fields.
+   - *Why now:* deferred in Phase 9. PLANKA and WeKan both have checkbox and member fields, which the imports in Phase 10 turn into text.
+   - *Size:* M.
+
+4. [ ] **Import from Focalboard.** A Focalboard `.boardarchive` file into a new board, with the same preview as the other imports: the board's cards grouped by its first select property as columns, the other properties as custom fields of the matching type, card content (text, checkboxes, dividers) as the description and checklist, comments, and images and files from the archive as attachments within `ATTACHMENT_MAX_MB`. People are matched by email where the archive has one. Archive contents are validated and size-limited before anything is written; one transaction, audited as `import.focalboard`.
+   - *Why now:* Mattermost stopped maintaining standalone Focalboard and split off its plugin in 2024, and 2026 comparison write-ups still send its users to other self-hosted boards. Its export is a single file, and most of the work is shared with the WeKan import.
+   - *Size:* M.
+
+5. [ ] **Files in the PLANKA and WeKan imports.** Attached files come along: downloaded from PLANKA with the same sealed pass during the import, and read from the WeKan export where it includes them, within `ATTACHMENT_MAX_MB`, with the files that do not fit named on the card. Card covers follow their image.
+   - *Why now:* the one thing both imports in Phase 10 leave behind ([IMPORT_PLANKA.md](IMPORT_PLANKA.md), [IMPORT_WEKAN.md](IMPORT_WEKAN.md)); a board that arrives without its files is not fully moved.
+   - *Size:* M.
+
 ## Quality bar for every release
 
 - Lint, typecheck, unit tests, Playwright e2e with `axe`, and i18n completeness pass in CI.

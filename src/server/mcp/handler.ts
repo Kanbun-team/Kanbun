@@ -2,9 +2,12 @@
 // HTTP, so an assistant can use Kanbun through the tools in ./tools.ts.
 //
 // - Off unless MCP_ENABLED is set (404 otherwise).
-// - Signs in with a personal access token, exactly like the REST API, and
-//   shares its rate limit: the assistant can do what the token can and nothing
-//   more. A read-only token only gets the read tools.
+// - Signs in with a personal access token, exactly like the REST API, or with
+//   an OAuth access token from Kanbun's own authorization server (../oauth.ts)
+//   for apps that only connect with OAuth. Either way it shares the REST API's
+//   rate limit and the assistant can do what the token can and nothing more:
+//   a read-only token only gets the read tools. A 401 names the OAuth
+//   metadata (RFC 9728) so those apps can find where to sign in.
 // - Stateless: every POST is answered on its own with application/json. No
 //   sessions, no GET stream, no server-initiated messages.
 // - Speaks 2026-07-28 (per-request _meta, server/discover, mirrored headers)
@@ -32,6 +35,8 @@ import {
 } from "@/lib/mcp";
 import { authenticate, errorResponse, rateLimitPerMinute, RATE_WINDOW_MS, type ApiContext } from "@/server/api/http";
 import { readTextLimited, sameOrigin } from "@/server/transfer/http";
+import { bearerChallenge, parseOAuthBearer } from "@/lib/oauth";
+import { authenticateAccessToken, issuer } from "@/server/oauth";
 import { callTool, toolListing, toolsFor } from "./tools";
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -63,7 +68,7 @@ export async function handleMcpPost(req: NextRequest): Promise<Response> {
   // pasted into a page); assistants call it from servers or apps without Origin.
   if (!sameOrigin(req)) return json(rpcError(null, RPC.invalidRequest, "Origin not allowed."), 403);
 
-  const auth = await authenticate(req);
+  const auth = await authenticateMcp(req);
   if (auth instanceof Response) return auth;
 
   const limit = await getLimiter().hit(`api:${auth.token.id}`, rateLimitPerMinute(), RATE_WINDOW_MS);
@@ -120,6 +125,17 @@ export async function handleMcpPost(req: NextRequest): Promise<Response> {
     if (problem) return json(rpcError(id, RPC.headerMismatch, `Header mismatch: ${problem}`), 400);
   }
 
+  // An OAuth app with read access that calls a write tool is asked to come
+  // back with more (step-up, RFC 6750 insufficient_scope).
+  if (isOAuth(auth) && message.method === "tools/call" && auth.token.scopes !== "write") {
+    const name = message.params?.name;
+    if (typeof name === "string" && !toolsFor(auth.token.scopes).some((t) => t.name === name) && toolsFor("write").some((t) => t.name === name)) {
+      return json(rpcError(id, RPC.invalidParams, `The tool ${name} needs write access.`), 403, {
+        "WWW-Authenticate": bearerChallenge(issuer(), { error: "insufficient_scope", description: "This tool needs write access." }),
+      });
+    }
+  }
+
   try {
     const result = await dispatch(auth, message, id, modern);
     if ("error" in result) return json(result, modern && result.error.code === RPC.methodNotFound ? 404 : 200);
@@ -128,6 +144,33 @@ export async function handleMcpPost(req: NextRequest): Promise<Response> {
     console.error("[mcp]", err);
     return json(rpcError(id, RPC.internalError, "Something went wrong."), 500);
   }
+}
+
+function isOAuth(ctx: ApiContext): boolean {
+  return ctx.token.id.startsWith("oauth:");
+}
+
+/**
+ * Signs the request in with an OAuth access token (kba_...) or a personal
+ * access token (kbn_...). Every 401 carries the challenge that points OAuth
+ * clients at the protected resource metadata.
+ */
+async function authenticateMcp(req: NextRequest): Promise<ApiContext | Response> {
+  const challenge = (error?: "invalid_token") =>
+    bearerChallenge(issuer(), error ? { error, description: "The access token is invalid or expired." } : {});
+  const oauth = parseOAuthBearer(req.headers.get("authorization"));
+  if (oauth) {
+    const ctx = await authenticateAccessToken(oauth);
+    if (ctx) return ctx;
+    return errorResponse(401, "unauthorized", "The access token is invalid, expired or revoked.", {
+      headers: { "WWW-Authenticate": challenge("invalid_token") },
+    });
+  }
+  const result = await authenticate(req);
+  if (!(result instanceof Response) || result.status !== 401) return result;
+  const headers = new Headers(result.headers);
+  headers.set("WWW-Authenticate", challenge(req.headers.get("authorization") ? "invalid_token" : undefined));
+  return new Response(result.body, { status: 401, headers });
 }
 
 type Reply = ReturnType<typeof rpcResult> | ReturnType<typeof rpcError>;

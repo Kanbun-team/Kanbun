@@ -13,6 +13,8 @@ import { MCP_PATH, mcpEnabled } from "@/lib/mcp";
 import SettingsForm from "./SettingsForm";
 import NotificationSettings from "./NotificationSettings";
 import ApiTokenSettings from "./ApiTokenSettings";
+import ConnectedAppsSettings from "./ConnectedAppsSettings";
+import { connectedApps } from "@/server/oauth";
 import { TOKEN_EXPIRY_DAYS, tokenState } from "@/lib/api-tokens";
 import TwoFactorSettings from "./TwoFactorSettings";
 import ConnectedAccounts from "./ConnectedAccounts";
@@ -91,6 +93,7 @@ export default async function SettingsPage({
     orderBy: { createdAt: "desc" },
   });
   const calendarFeed = await getFeedInfo(user.id, null);
+  const apps = await connectedApps(user.id);
   return (
     <div className="space-y-6 max-w-2xl">
       <h1 className="text-xl font-semibold">{t("settingsTitle", locale)}</h1>
@@ -166,6 +169,19 @@ export default async function SettingsPage({
           expired: tokenState(tk) === "expired",
         }))}
       />
+      {(mcpEnabled() || apps.length > 0) && (
+        <ConnectedAppsSettings
+          locale={locale}
+          apps={apps.map((app) => ({
+            id: app.id,
+            name: app.name,
+            host: app.kind === "metadata" ? new URL(app.clientId).host : null,
+            scopes: app.scopes,
+            createdAt: app.createdAt.toISOString(),
+            lastUsedAt: app.lastUsedAt?.toISOString() ?? null,
+          }))}
+        />
+      )}
     </div>
   );
 }
