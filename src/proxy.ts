@@ -39,7 +39,10 @@ export function proxy(req: NextRequest) {
   if (!sessionCookie) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("from", pathname);
+    // The OAuth consent screen needs its query (client, redirect, PKCE) back
+    // after signing in.
+    url.search = "";
+    url.searchParams.set("from", pathname.startsWith("/oauth/") ? pathname + req.nextUrl.search : pathname);
     return NextResponse.redirect(url);
   }
   return withCsp(req);
@@ -59,9 +62,12 @@ export function proxy(req: NextRequest) {
 // api/scim is where the identity provider manages users, with the instance's
 // SCIM_TOKEN (src/server/scim-http.ts).
 // api/mcp is the MCP endpoint for assistants, which signs in with a personal
-// access token like the REST API (src/server/mcp/handler.ts).
+// access token or an OAuth access token (src/server/mcp/handler.ts).
+// api/oauth (token, registration, revocation) and .well-known (the OAuth
+// metadata) are called by those assistants' apps, without a session
+// (src/server/oauth-http.ts).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/|api/scim/|api/mcp).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons|api/auth|api/attachments|api/import|api/v1/|api/calendar/|api/inbound/|api/scim/|api/mcp|api/oauth/|\\.well-known/).*)",
   ],
 };

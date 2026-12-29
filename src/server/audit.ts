@@ -25,6 +25,8 @@ export type AuditAction =
   | "board.guestInvite"
   | "token.create"
   | "token.revoke"
+  | "oauth.connect"
+  | "oauth.disconnect"
   | "calendarFeed.create"
   | "calendarFeed.revoke"
   | "shareLink.enable"

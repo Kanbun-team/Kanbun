@@ -104,6 +104,15 @@ const JOBS: Job[] = [
       await runTrashPurge();
     },
   },
+  {
+    // Expired OAuth codes and tokens of apps connected to the MCP endpoint.
+    name: "oauth-prune",
+    everyMs: 60 * 60 * 1000,
+    run: async () => {
+      const { pruneOAuthTokens } = await import("../oauth");
+      await pruneOAuthTokens();
+    },
+  },
 ];
 
 const globalForJobs = globalThis as unknown as { __kanbunJobsStarted?: boolean };
