@@ -86,7 +86,9 @@ beforeAll(async () => {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       received.push({ path: req.url ?? "", headers: req.headers, body });
-      res.writeHead(status).end(status === 200 ? "ok" : "");
+      // A Teams Workflows trigger answers 202 Accepted with no body.
+      const code = status === 200 && req.url?.startsWith("/workflows") ? 202 : status;
+      res.writeHead(code).end(code === 200 ? "ok" : "");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -174,7 +176,7 @@ describe("managing chat notifications", () => {
     for (const url of ["http://127.0.0.1/hook", "http://169.254.169.254/latest", "http://[::1]/x", "http://localhost/x", "http://10.0.0.5/x"]) {
       expect(await actions.createChatWebhookAction(form({ ...base, url }))).toEqual({ ok: false, error: "webhookUrl" });
     }
-    expect(await actions.createChatWebhookAction(form({ ...base, provider: "teams" }))).toEqual({ ok: false, error: "invalid" });
+    expect(await actions.createChatWebhookAction(form({ ...base, provider: "rocketchat" }))).toEqual({ ok: false, error: "invalid" });
     expect(await actions.createChatWebhookAction(form({ ...base, events: [] }))).toEqual({ ok: false, error: "invalid" });
     expect(await actions.createChatWebhookAction(form({ ...base, events: ["card.deleted"] }))).toEqual({ ok: false, error: "invalid" });
     for (let i = 0; i < 5; i++) expect((await actions.createChatWebhookAction(form(base))).ok).toBe(true);
@@ -242,13 +244,14 @@ describe("managing chat notifications", () => {
 });
 
 describe("delivery", () => {
-  it("formats Slack, Discord and Mattermost messages with the card link and escaped text", async () => {
+  it("formats Slack, Discord, Mattermost and Teams messages with the card link and escaped text", async () => {
     await addTarget("slack", ["card.created"]);
     await addTarget("discord", ["card.created"], { url: hookUrl("/discord") });
     await addTarget("mattermost", ["card.created"], { url: hookUrl("/mattermost") });
-    expect(await queueChatEvent(db, boardId, "card.created", { cardId, actorId: owner.id })).toBe(3);
+    await addTarget("teams", ["card.created"], { url: hookUrl("/workflows/abc/triggers/manual/paths/invoke?api-version=1&sig=s3cr") });
+    expect(await queueChatEvent(db, boardId, "card.created", { cardId, actorId: owner.id })).toBe(4);
     await runChatQueue(db);
-    expect(received).toHaveLength(3);
+    expect(received).toHaveLength(4);
     for (const r of received) {
       expect(r.headers["content-type"]).toBe("application/json");
       expect(r.headers["user-agent"]).toBe("Kanbun-Chat/1.0");
@@ -273,7 +276,15 @@ describe("delivery", () => {
     const mm = JSON.parse(received.find((r) => r.path === "/mattermost")!.body);
     expect(mm.attachments[0]).toMatchObject({ title: "Ship @​here | now", title_link: link, pretext: "Olga \\*Owner\\* added a card" });
     expect(mm.attachments[0].fallback).not.toMatch(/@here/);
-    expect(await db.chatDelivery.count({ where: { status: "success", payload: null } })).toBe(3);
+
+    const teams = JSON.parse(received.find((r) => r.path.startsWith("/workflows"))!.body);
+    const card = teams.attachments[0].content;
+    expect(card).toMatchObject({ type: "AdaptiveCard", fallbackText: "Olga *Owner* added a card: Ship @here | now" });
+    expect(card.body[1].inlines[0]).toMatchObject({ type: "TextRun", text: "Ship @here | now", selectAction: { url: link } });
+    expect(card.body.at(-1).inlines.map((r: { text: string }) => r.text)).toEqual(["Board: ", "Website <launch>", " · Column: To do"]);
+    // 202 Accepted counts as delivered.
+    expect(await db.chatDelivery.count({ where: { status: "success", payload: null } })).toBe(4);
+    expect(await db.chatDelivery.count({ where: { statusCode: 202 } })).toBe(1);
   });
 
   it("only sends to active destinations subscribed to the event, in their language", async () => {

@@ -778,7 +778,7 @@ model WebhookDelivery {
   @@index([status, nextAttemptAt])
 }
 
-// Chat notifications of a board (Slack, Discord or Mattermost incoming
+// Chat notifications of a board (Slack, Discord, Mattermost or Teams incoming
 // webhooks), managed by its owners. The webhook URL is a credential: it is
 // stored encrypted (`urlEnc`, src/lib/secret-box.ts) and only `urlHint` (host
 // and last characters) is ever shown again. `events` is a JSON array of chat
@@ -788,7 +788,7 @@ model WebhookDelivery {
 model ChatWebhook {
   id              String    @id @default(cuid())
   boardId         String
-  // slack | discord | mattermost
+  // slack | discord | mattermost | teams
   provider        String
   name            String    @default("")
   urlEnc          String

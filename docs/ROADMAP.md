@@ -247,7 +247,7 @@ Phase 10 made moving in easy: copy, import from PLANKA and WeKan, bulk edit and 
    - *Why now:* the named limitation of [#58](https://github.com/Kanbun-team/Kanbun/pull/58) ([MCP.md](MCP.md)). Hosted assistants add custom connectors only through OAuth, and their documentation now points self-hosted servers at Client ID Metadata Documents.
    - *Size:* L, shipped as one PR: the consent screen and the connected apps list belong with the authorization server, since an app you can not disconnect should not be connectable.
 
-2. [ ] **Microsoft Teams notifications.** Teams as a fourth service in **Chat notifications**, through a Teams Workflows webhook with an Adaptive Card: the same events, language, escaping, outbox, retries, delivery log and test button as Slack, Discord and Mattermost.
+2. [x] **Microsoft Teams notifications.** Done ([CHAT_NOTIFICATIONS.md](CHAT_NOTIFICATIONS.md)). Teams as a fourth service in **Chat notifications**, through a Teams Workflows webhook with an Adaptive Card: the same events, language, escaping, outbox, retries, delivery log and test button as Slack, Discord and Mattermost.
    - *Why now:* deferred in Phase 9. Microsoft retired the old Office 365 connector webhooks in 2026 and points everyone at Workflows, which take Adaptive Cards; teams on Microsoft 365 are the ones a self-hosted board most often has to fit into.
    - *Size:* S.
 

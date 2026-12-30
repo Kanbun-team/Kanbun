@@ -372,7 +372,7 @@ Read-only share links (`/share/<token>`) are pages, not part of this API, and th
 
 ## Chat notifications
 
-Posting to Slack, Discord or Mattermost does not need a relay: board owners add the channel's incoming webhook in board settings, section **Chat notifications**, and Kanbun posts readable messages in that service's own format. They are managed in the app only, not through this API; their URLs are stored encrypted and never returned. See [CHAT_NOTIFICATIONS.md](CHAT_NOTIFICATIONS.md).
+Posting to Slack, Discord, Mattermost or Microsoft Teams does not need a relay: board owners add the channel's incoming webhook in board settings, section **Chat notifications**, and Kanbun posts readable messages in that service's own format. They are managed in the app only, not through this API; their URLs are stored encrypted and never returned. See [CHAT_NOTIFICATIONS.md](CHAT_NOTIFICATIONS.md).
 
 ## Webhooks
 

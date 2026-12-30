@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - **Settings, Connected apps** lists every app you allowed, with its access and when it was last used; **Disconnect** ends its access at once. Connecting and disconnecting are in the audit log (`oauth.connect`, `oauth.disconnect`).
   - Kanbun is an OAuth 2.1 authorization server for its own MCP endpoint only: authorization code with PKCE (S256), Client ID Metadata Documents and dynamic client registration, protected resource and server metadata, access tokens for an hour and refresh tokens that are replaced on every use. Only hashes are stored; OAuth tokens do not work on the REST API. Personal access tokens keep working. Off unless `MCP_ENABLED` is set; `NEXTAUTH_URL` is the issuer.
   - Database migration: three new tables (`OAuthClient`, `OAuthGrant`, `OAuthToken`).
+- Microsoft Teams chat notifications, Phase 11 item 2 of the [roadmap](docs/ROADMAP.md) ([docs/CHAT_NOTIFICATIONS.md](docs/CHAT_NOTIFICATIONS.md)): **Microsoft Teams** is a fourth service in a board's **Chat notifications**. Paste the URL of a Teams Workflows webhook (template **Send webhook alerts to a channel**) and Kanbun posts the same events as for Slack, Discord and Mattermost as an Adaptive Card, with the same language, outbox, retries, test button and delivery log. Kanbun text goes in plain text runs, so it can not add formatting, links or mentions. No database migration.
 
 ## [1.8.0] - 2026-12-28
 

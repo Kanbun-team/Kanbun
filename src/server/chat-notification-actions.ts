@@ -13,7 +13,7 @@ import { encryptChatUrl, sendChatTest } from "@/server/chat-notifications";
 import { allowPrivateTargets, checkWebhookUrl } from "@/lib/webhooks";
 import { CHAT_EVENTS, CHAT_PROVIDERS, MAX_CHAT_WEBHOOKS_PER_BOARD, chatUrlHint } from "@/lib/chat-notifications";
 
-// Board chat notifications (Slack, Discord, Mattermost): only board owners
+// Board chat notifications (Slack, Discord, Mattermost, Teams): only board owners
 // and admins manage them. The webhook URL is write-only: it is encrypted on
 // save and only its hint is ever shown or logged.
 

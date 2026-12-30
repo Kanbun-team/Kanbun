@@ -31,6 +31,15 @@ const PROVIDER_LABEL: Record<string, DictKey> = {
   slack: "chatProviderSlack",
   discord: "chatProviderDiscord",
   mattermost: "chatProviderMattermost",
+  teams: "chatProviderTeams",
+};
+
+/** What each service's incoming webhook URL looks like. */
+const URL_PLACEHOLDER: Record<string, string> = {
+  slack: "https://hooks.slack.com/services/…",
+  discord: "https://discord.com/api/webhooks/…",
+  mattermost: "https://chat.example.com/hooks/…",
+  teams: "https://….environment.api.powerplatform.com/powerautomate/automations/direct/workflows/…",
 };
 
 const providerLabel = (provider: string, locale: Locale) =>
@@ -38,7 +47,7 @@ const providerLabel = (provider: string, locale: Locale) =>
 
 const displayName = (c: ChatWebhookRow, locale: Locale) => c.name || providerLabel(c.provider, locale);
 
-// Board settings: chat notifications (Slack, Discord, Mattermost incoming
+// Board settings: chat notifications (Slack, Discord, Mattermost, Teams incoming
 // webhooks). Providers, events and limits come from the server
 // (src/lib/chat-notifications.ts).
 export default function ChatNotificationSettings({
@@ -196,6 +205,7 @@ function ChatForm({
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
+  const [provider, setProvider] = useState(target?.provider ?? providers[0]);
   const label = "text-sm text-ink-muted";
 
   function submit(fd: FormData) {
@@ -203,6 +213,7 @@ function ChatForm({
       const result = target ? await updateChatWebhookAction(fd) : await createChatWebhookAction(fd);
       if (!ui.report<unknown>(result).ok) return;
       formRef.current?.reset();
+      setProvider(target?.provider ?? providers[0]);
       ui.toast({ message: target ? t("savedToast", locale) : t("chatAdded", locale) });
       onDone?.();
       router.refresh();
@@ -225,7 +236,7 @@ function ChatForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1">
           <span className={label}>{t("chatProvider", locale)}</span>
-          <select name="provider" defaultValue={target?.provider ?? providers[0]}>
+          <select name="provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
             {providers.map((p) => (
               <option key={p} value={p}>
                 {providerLabel(p, locale)}
@@ -245,7 +256,7 @@ function ChatForm({
           type="url"
           required={!target}
           maxLength={2000}
-          placeholder="https://hooks.slack.com/services/…"
+          placeholder={URL_PLACEHOLDER[provider] ?? URL_PLACEHOLDER.slack}
           aria-describedby={`${id}-url-hint`}
           autoComplete="off"
           spellCheck={false}
