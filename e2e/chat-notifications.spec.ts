@@ -112,6 +112,20 @@ test("chat notifications: add, test, receive card events, edit, turn off and del
     expect(mattermost.body).toMatchObject({ username: "Kanbun" });
     expect(Array.isArray(mattermost.body.attachments)).toBe(true);
 
+    // Microsoft Teams: an Adaptive Card for a Workflows webhook.
+    await item.getByRole("button", { name: "Edit" }).click();
+    const teamsEdit = item.getByRole("form", { name: "Edit: #launch" });
+    await teamsEdit.getByLabel("Chat service").selectOption({ label: "Microsoft Teams" });
+    await expect(teamsEdit.getByLabel("Incoming webhook URL")).toHaveAttribute("placeholder", /powerautomate/);
+    await teamsEdit.getByRole("button", { name: "Save" }).click();
+    await expect(toast(page)).toContainText("Changes saved");
+    await expect(item).toContainText("Microsoft Teams");
+    await item.getByRole("button", { name: "Send test" }).click();
+    await expect(toast(page)).toContainText("Test message posted (HTTP 200)");
+    const teams = chat.received.at(-1)!.body as { type: string; attachments: { contentType: string; content: { type: string } }[] };
+    expect(teams.type).toBe("message");
+    expect(teams.attachments[0]).toMatchObject({ contentType: "application/vnd.microsoft.card.adaptive", content: { type: "AdaptiveCard" } });
+
     await item.getByRole("button", { name: "Turn off" }).click();
     await expect(item.getByText("Off", { exact: true })).toBeVisible();
 

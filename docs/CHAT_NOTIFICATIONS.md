@@ -1,13 +1,14 @@
-# Chat notifications (Slack, Discord, Mattermost)
+# Chat notifications (Slack, Discord, Mattermost, Microsoft Teams)
 
 A board can post what happens on it to a chat channel: a new card, a card moved to another column, someone assigned, a new comment, a deadline coming up. Kanbun posts through the channel's **incoming webhook**, so there is no bot to install and nothing to run next to Kanbun. Chat notifications are off until a board owner adds one.
 
 ## Adding one
 
-1. In Slack, Discord or Mattermost, create an incoming webhook for the channel and copy its URL:
+1. In Slack, Discord, Mattermost or Microsoft Teams, create an incoming webhook for the channel and copy its URL:
    - **Slack:** create an app with *Incoming Webhooks* turned on and add a webhook to the channel (`https://hooks.slack.com/services/…`).
    - **Discord:** channel settings, **Integrations**, **Webhooks**, **New Webhook**, **Copy Webhook URL** (`https://discord.com/api/webhooks/…`).
    - **Mattermost:** **Integrations**, **Incoming Webhooks**, **Add Incoming Webhook** (`https://<your server>/hooks/…`).
+   - **Microsoft Teams:** in the channel, **…** (more options), **Workflows**, pick the template **Send webhook alerts to a channel**, choose the team and channel, then copy the URL the workflow shows (`https://….environment.api.powerplatform.com/powerautomate/automations/direct/workflows/…`, or `https://prod-….logic.azure.com/workflows/…` for older workflows). If the workflow asks who can trigger it, choose **Anyone**: Kanbun does not sign in to Microsoft, the secret in the URL is what protects it. The old Office 365 *Incoming Webhook* connector (`…webhook.office.com/…`) was retired by Microsoft and is not supported.
 2. In Kanbun, open the board's **Settings** (board owners and admins only), section **Chat notifications**.
 3. Pick the **Chat service**, optionally give it a **Label** (for example the channel name), paste the **Incoming webhook URL** and choose what to post. Click **Add chat notification**.
 4. Click **Send test**. A short message appears in the channel and Kanbun shows the answer it got.
@@ -35,6 +36,7 @@ Each service gets its own format:
 - **Slack:** Block Kit (a section with the headline and the linked card title, a context line with board and column) and a plain `text` for notifications. Link previews are off.
 - **Discord:** an embed with the card title as a link, the headline, and board and column fields. `allowed_mentions` is empty, so nothing in a card can ping `@everyone`, a role or a person.
 - **Mattermost:** a message attachment (title link, pretext, board and column fields). `@` mentions in Kanbun text are made inert, so a card called "@channel" does not notify the channel.
+- **Microsoft Teams:** an Adaptive Card (version 1.2, the newest that every Teams client shows when a workflow posts it) with the headline, the card title as a link, the comment in a shaded box, and a board and column line; clicking the card opens it in Kanbun. All Kanbun text is in plain text runs, which Teams never reads as markdown, and no mentions are sent, so a card called "@General" notifies no one. Teams shows the message as posted by the person who owns the workflow, through the Workflows app; workflows can not post to private channels as the Workflows bot.
 
 Card titles, names and comments are escaped for each service's markup, so they can not add links, formatting or mentions.
 

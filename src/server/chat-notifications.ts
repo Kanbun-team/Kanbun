@@ -1,4 +1,4 @@
-// Chat notification deliveries (Slack, Discord, Mattermost). Works like the
+// Chat notification deliveries (Slack, Discord, Mattermost, Teams). Works like the
 // webhook outbox in src/server/webhooks.ts: `emitChatEvent()` returns at once,
 // the formatted message is stored as a pending ChatDelivery row, then sent in
 // the background, tried up to MAX_ATTEMPTS times with backoff. Workers claim

@@ -13,6 +13,7 @@ import {
   parseChatEvents,
   slackEscape,
   slackPayload,
+  teamsPayload,
   truncate,
   type ChatMessage,
 } from "@/lib/chat-notifications";
@@ -34,7 +35,8 @@ describe("events and providers", () => {
     expect(isChatEvent("card.created")).toBe(true);
     expect(isChatEvent("card.deleted")).toBe(false);
     expect(isChatProvider("mattermost")).toBe(true);
-    expect(isChatProvider("teams")).toBe(false);
+    expect(isChatProvider("teams")).toBe(true);
+    expect(isChatProvider("rocketchat")).toBe(false);
     expect(parseChatEvents('["card.moved","nope","card.due_soon"]')).toEqual(["card.moved", "card.due_soon"]);
     expect(parseChatEvents("not json")).toEqual([]);
     expect(parseChatEvents(null)).toEqual([]);
@@ -123,6 +125,40 @@ describe("payloads", () => {
     ]);
   });
 
+  it("Teams: an Adaptive Card for the Workflows webhook, user text only in plain TextRuns", () => {
+    type Run = { type: string; text: string; selectAction?: { type: string; url: string } };
+    type Block = { type: string; inlines?: Run[]; items?: Block[]; style?: string };
+    const p = teamsPayload(message({ headline: "@General moved a card", quote: "**not bold**\n\n[x](https://evil)" })) as {
+      type: string;
+      attachments: { contentType: string; content: { type: string; version: string; fallbackText: string; body: Block[]; selectAction: unknown } }[];
+    };
+    expect(p.type).toBe("message");
+    const [a] = p.attachments;
+    expect(a.contentType).toBe("application/vnd.microsoft.card.adaptive");
+    const card = a.content;
+    expect(card).toMatchObject({ type: "AdaptiveCard", version: "1.2", selectAction: { type: "Action.OpenUrl", url: "https://k.example/tasks/b1/cards/c1" } });
+    expect(card.fallbackText).toBe("@General moved a card: Fix <login> & *signup*");
+    // Every piece of text is a TextRun (never markdown) and nothing is a mention.
+    const runs = (blocks: Block[]): Run[] => blocks.flatMap((b) => [...(b.inlines ?? []), ...runs(b.items ?? [])]);
+    const all = runs(card.body);
+    expect(all.every((r) => r.type === "TextRun")).toBe(true);
+    expect(JSON.stringify(card)).not.toContain("msteams\":{\"entities");
+    expect(card.body.every((b) => b.type !== "TextBlock")).toBe(true);
+    expect(all.map((r) => r.text)).toEqual([
+      "@General moved a card",
+      "Fix <login> & *signup*",
+      "**not bold**",
+      " ",
+      "[x](https://evil)",
+      "Board: ",
+      "Web | app",
+      " · Column: Done",
+    ]);
+    expect(all[1].selectAction).toEqual({ type: "Action.OpenUrl", url: "https://k.example/tasks/b1/cards/c1" });
+    expect(all[6].selectAction).toEqual({ type: "Action.OpenUrl", url: "https://k.example/tasks/b1" });
+    expect(card.body[2]).toMatchObject({ type: "Container", style: "emphasis" });
+  });
+
   it("the test message has no card and links the board", () => {
     const m = message({ card: null, column: null, headline: "Kanbun is connected." });
     expect((chatPayload("slack", m) as { text: string }).text).toBe("Kanbun is connected.");
@@ -131,6 +167,10 @@ describe("payloads", () => {
       url: "https://k.example/tasks/b1",
     });
     expect((chatPayload("mattermost", m) as { attachments: { title?: string; fields: unknown[] }[] }).attachments[0].title).toBeUndefined();
+    const teams = (chatPayload("teams", m) as { attachments: { content: { body: unknown[]; selectAction: unknown; fallbackText: string } }[] })
+      .attachments[0].content;
+    expect(teams.body).toHaveLength(2);
+    expect(teams).toMatchObject({ fallbackText: "Kanbun is connected.", selectAction: { url: "https://k.example/tasks/b1" } });
   });
 });
 

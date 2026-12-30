@@ -1,5 +1,6 @@
-// Chat notifications: board activity posted to a Slack, Discord or Mattermost
-// channel through an incoming webhook. Pure helpers: event names, the URL
+// Chat notifications: board activity posted to a Slack, Discord, Mattermost
+// or Microsoft Teams channel through an incoming webhook (for Teams, a
+// Workflows "When a Teams webhook request is received" URL). Pure helpers: event names, the URL
 // hint shown instead of the stored URL, and one message turned into each
 // provider's JSON. The queue and the HTTP client live in
 // src/server/chat-notifications.ts and src/server/outbound-http.ts.
@@ -8,7 +9,7 @@
 // comments) is escaped for the provider's markup, and mentions are disarmed:
 // a card called "@here" must not ping a whole channel.
 
-export const CHAT_PROVIDERS = ["slack", "discord", "mattermost"] as const;
+export const CHAT_PROVIDERS = ["slack", "discord", "mattermost", "teams"] as const;
 export type ChatProvider = (typeof CHAT_PROVIDERS)[number];
 
 export const CHAT_EVENTS = ["card.created", "card.moved", "card.assigned", "comment.created", "card.due_soon"] as const;
@@ -174,8 +175,67 @@ export function mattermostPayload(m: ChatMessage): Record<string, unknown> {
   };
 }
 
+// Microsoft Teams: the Workflows webhook trigger takes a message with
+// Adaptive Card attachments and posts each card. Text the user typed goes in
+// TextRuns, which Adaptive Cards never read as markdown, and a mention needs
+// an explicit `msteams.entities` entry, which Kanbun never sends: so neither
+// formatting nor "@" text can do anything. Version 1.2 (the one that brought
+// RichTextBlock and TextRun links): some Teams clients drop newer cards that
+// a Workflows webhook posts.
+const run = (text: string, extra: Record<string, unknown> = {}) => ({ type: "TextRun", text, ...extra });
+const openUrl = (url: string) => ({ type: "Action.OpenUrl", url });
+
+export function teamsPayload(m: ChatMessage): Record<string, unknown> {
+  const body: Record<string, unknown>[] = [{ type: "RichTextBlock", inlines: [run(m.headline)] }];
+  if (m.card) {
+    body.push({
+      type: "RichTextBlock",
+      spacing: "Small",
+      inlines: [run(truncate(m.card.title, 200), { weight: "Bolder", size: "Medium", color: "Accent", selectAction: openUrl(m.card.url) })],
+    });
+  }
+  if (m.quote) {
+    // One block per line: a TextRun is plain text, so line breaks are made
+    // with blocks rather than markdown.
+    const lines = m.quote.split("\n");
+    body.push({
+      type: "Container",
+      style: "emphasis",
+      items: lines.map((line, i) => ({
+        type: "RichTextBlock",
+        spacing: i === 0 ? "Default" : line === "" || lines[i - 1] === "" ? "Small" : "None",
+        inlines: [run(line || " ", { italic: true })],
+      })),
+    });
+  }
+  const context = [run(`${m.labels.board}: `, { isSubtle: true }), run(m.board.name, { isSubtle: true, selectAction: openUrl(m.board.url) })];
+  if (m.column) context.push(run(` · ${m.labels.column}: ${m.column}`, { isSubtle: true }));
+  body.push({ type: "RichTextBlock", spacing: "Medium", inlines: context.map((r) => ({ ...r, size: "Small" })) });
+  return {
+    type: "message",
+    attachments: [
+      {
+        contentType: "application/vnd.microsoft.card.adaptive",
+        contentUrl: null,
+        content: {
+          $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+          type: "AdaptiveCard",
+          version: "1.2",
+          // Shown in notifications and by clients that can not draw the card.
+          fallbackText: m.card ? `${m.headline}: ${truncate(m.card.title, 200)}` : m.headline,
+          body,
+          // The whole card opens the card (or, for the test, the board).
+          selectAction: openUrl(m.card ? m.card.url : m.board.url),
+          msteams: { width: "Full" },
+        },
+      },
+    ],
+  };
+}
+
 export function chatPayload(provider: ChatProvider, m: ChatMessage): Record<string, unknown> {
   if (provider === "slack") return slackPayload(m);
   if (provider === "discord") return discordPayload(m);
+  if (provider === "teams") return teamsPayload(m);
   return mattermostPayload(m);
 }
