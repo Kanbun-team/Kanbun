@@ -33,7 +33,7 @@ import { activityRule, parseActivityData } from "@/lib/activity";
 import { FULL_LIMITS, toOfflineCard, type StoredCard } from "@/lib/offline-card";
 import CardOffline from "@/components/card/CardOffline";
 import CardCustomFields from "@/components/card/CardCustomFields";
-import { toFieldDefs } from "@/lib/custom-fields";
+import { fieldPeople, toFieldDefs, withPeople } from "@/lib/custom-fields";
 import CardTimeTracking, { type TimeEntryView } from "@/components/card/CardTimeTracking";
 import { canDeleteTimeEntry, cardSpentMinutes, runningTimer } from "@/server/time-tracking";
 
@@ -198,7 +198,7 @@ export default async function CardDetail({
     return runId && lastOfRun.get(runId) === a.id ? { ...a, undoRunId: runId } : a;
   });
   const members = board.members.map((m) => m.user);
-  const customFields = toFieldDefs(board.customFields);
+  const customFields = withPeople(toFieldDefs(board.customFields), fieldPeople(members));
   const fieldValues = Object.fromEntries(card.fieldValues.map((v) => [v.fieldId, v.value]));
   const archivedDate = new Intl.DateTimeFormat(intlLocale(locale), { year: "numeric", month: "short", day: "numeric" });
   // Stored on the device for offline reading (CardOffline).

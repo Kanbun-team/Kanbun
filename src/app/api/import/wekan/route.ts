@@ -119,8 +119,6 @@ export async function POST(req: NextRequest) {
       fallbackName: t("wekanDefaultBoardName", locale),
       swimlaneTag: t("wekanSwimlaneTag", locale),
       spentNote: t("wekanSpentNote", locale),
-      yes: t("yes", locale),
-      no: t("no", locale),
     },
   });
   const parsed = exportBoardSchema.safeParse(mapped.board);

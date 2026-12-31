@@ -60,8 +60,8 @@ export function cardJson(c: CardRow) {
   };
 }
 
-function customFieldsJson(rows: CardRow["fieldValues"]): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
+function customFieldsJson(rows: CardRow["fieldValues"]): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
   for (const row of rows) {
     const field = toFieldDef(row.field);
     if (field) out[field.id] = fieldValueJson(field, row.value);
@@ -80,8 +80,8 @@ export function customFieldJson(
     name: f.name,
     type: f.type,
     position: f.position,
-    /** Dropdown options in order; empty for the other types. */
-    options: f.options,
+    /** Dropdown options in order; empty for the other types (a person field's choices are the board's members). */
+    options: f.type === "person" ? [] : f.options,
     /** Shown as a pill on the card face and on share links. */
     showOnCard: f.showOnCard === true,
     ...(extra ? { createdAt: extra.createdAt.toISOString(), updatedAt: extra.updatedAt.toISOString() } : {}),

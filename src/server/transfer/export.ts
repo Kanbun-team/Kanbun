@@ -86,13 +86,18 @@ async function toExportBoard(
   const tagName = new Map(board.tags.map((t) => [t.id, t.name]));
   const fields = toFieldDefs(board.customFields);
   const fieldById = new Map(fields.map((f) => [f.id, f]));
-  /** A card's values by field name; dropdowns by option name. */
+  /** A card's values by field name; dropdowns by option name, people by user name. */
   const cardFields = (values: { fieldId: string; value: string }[]) => {
-    const out: Record<string, string | number> = {};
+    const out: Record<string, string | number | boolean> = {};
     for (const v of values) {
       const field = fieldById.get(v.fieldId);
       if (!field) continue;
-      const value = field.type === "dropdown" ? fieldValueText(field, v.value) : fieldValueJson(field, v.value);
+      const value =
+        field.type === "dropdown"
+          ? fieldValueText(field, v.value)
+          : field.type === "person"
+            ? (names.get(v.value) ?? "")
+            : fieldValueJson(field, v.value);
       if (value !== "") out[field.name] = value;
     }
     return out;

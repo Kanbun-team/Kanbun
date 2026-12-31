@@ -19,7 +19,7 @@ import type { ExportBoard, ExportCard, ExportField } from "./format";
 // - Checklists become the card's one checklist; with more than one, items
 //   start with the checklist's name.
 // - Custom fields keep their type where Kanbun has it (number, date,
-//   dropdown); text, currency, checkbox, multi-select and template fields
+//   dropdown, checkbox); text, currency, multi-select and template fields
 //   become text fields.
 // - People are matched by the caller, by username: WeKan's export has no
 //   email addresses. Card members and assignees both become assignees.
@@ -200,8 +200,6 @@ export interface WekanMapOptions {
     /** "Swimlane: {name}" */
     swimlaneTag: string;
     spentNote: string;
-    yes: string;
-    no: string;
   };
   now?: Date;
 }
@@ -241,13 +239,13 @@ const isoOrNull = (value: string | number | null | undefined) => toDate(value)?.
 type WekanField = WekanBoardFile["customFields"][number];
 
 function fieldType(f: WekanField): ExportField["type"] {
-  if (f.type === "number" || f.type === "date") return f.type;
+  if (f.type === "number" || f.type === "date" || f.type === "checkbox") return f.type;
   if (f.type === "dropdown" && (f.settings?.dropdownItems?.length ?? 0) > 0) return "dropdown";
   return "text";
 }
 
 /** A card's value for a field, as Kanbun keeps it, or null when empty. */
-function fieldValue(f: WekanField, value: unknown, type: ExportField["type"], yesNo: [string, string]): string | number | null {
+function fieldValue(f: WekanField, value: unknown, type: ExportField["type"]): string | number | boolean | null {
   if (value === null || value === undefined || value === "") return null;
   const itemName = (v: unknown) => f.settings?.dropdownItems?.find((i) => i._id === String(v))?.name?.trim() || null;
   switch (type) {
@@ -259,11 +257,13 @@ function fieldValue(f: WekanField, value: unknown, type: ExportField["type"], ye
       return dateOnly(typeof value === "number" || typeof value === "string" ? value : null);
     case "dropdown":
       return itemName(value);
+    case "checkbox":
+      // An unticked box is no value.
+      return value === true || value === "true" ? true : null;
   }
   // Text, from whatever WeKan keeps.
   let s: string | null = null;
-  if (f.type === "checkbox") s = value === true ? yesNo[0] : value === false ? yesNo[1] : null;
-  else if (f.type === "dropdownMultiSelect" && Array.isArray(value)) s = value.map(itemName).filter(Boolean).join(", ");
+  if (f.type === "dropdownMultiSelect" && Array.isArray(value)) s = value.map(itemName).filter(Boolean).join(", ");
   else if (f.type === "dropdown") s = itemName(value);
   else if (f.type === "currency" && (typeof value === "number" || typeof value === "string")) {
     s = `${value}${f.settings?.currencyCode ? ` ${f.settings.currencyCode}` : ""}`;
@@ -385,7 +385,6 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
     files: file.attachments.length,
   };
   const now = (opts.now ?? new Date()).toISOString();
-  const yesNo: [string, string] = [opts.text.yes, opts.text.no];
 
   const live = file.cards.filter((card) => {
     const ok = !card.archived && !!card.listId && listIds.has(card.listId) && !(card.swimlaneId && archivedSwimlanes.has(card.swimlaneId));
@@ -428,11 +427,11 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
     const cardTags = (card.labelIds ?? []).map((l) => labelTag.get(l)).filter((n): n is string => !!n);
     const lane = card.swimlaneId ? swimlaneTag.get(card.swimlaneId) : undefined;
     if (lane) cardTags.push(lane);
-    const values: Record<string, string | number> = {};
+    const values: Record<string, string | number | boolean> = {};
     for (const v of card.customFields ?? []) {
       const target = fieldByWekanId.get(v._id);
       if (!target || target.field.name in values) continue;
-      const value = fieldValue(target.source, v.value, target.field.type, yesNo);
+      const value = fieldValue(target.source, v.value, target.field.type);
       if (value !== null) values[target.field.name] = value;
     }
     const minutes = Math.min(ESTIMATE_MAX_MINUTES, Math.round((card.spentTime ?? 0) * 60));

@@ -9,12 +9,16 @@ import {
   fieldValueText,
   formatFieldValue,
   isCalendarDate,
+  fieldPeople,
   isStoredValueValid,
+  linkLabel,
   matchesFieldFilter,
   newOptionId,
   normalizeFieldValue,
+  normalizeLink,
   parseFieldOptions,
   toFieldDef,
+  withPeople,
   type FieldDef,
 } from "@/lib/custom-fields";
 import { formatActivity } from "@/lib/activity";
@@ -220,5 +224,89 @@ describe("export format", () => {
     expect(withFields.fields[1]).toEqual({ name: "Estimate", type: "number", options: [] });
     expect(withFields.columns[0].cards[0].fields).toEqual({ Size: "M", Estimate: 3 });
     expect(exportBoardSchema.safeParse({ ...base, fields: [{ name: "F", type: "formula" }] }).success).toBe(false);
+  });
+});
+
+// v1.9: checkbox, link and person fields.
+describe("checkbox, link and person fields", () => {
+  const checkbox: FieldDef = { id: "f5", name: "Approved", type: "checkbox", options: [] };
+  const link: FieldDef = { id: "f6", name: "Spec", type: "link", options: [] };
+  const bare: FieldDef = { id: "f7", name: "Owner", type: "person", options: [] };
+  const person = withPeople([bare, text], [
+    { id: "u2", name: "Zoe Zed", username: "zoe" },
+    { id: "u1", name: "ada", username: "ada" },
+  ])[0];
+
+  it("stores a ticked checkbox as true and an unticked one as no value", () => {
+    for (const yes of [true, 1, "true", "Yes", " x ", "✓", "on"]) expect(normalizeFieldValue(checkbox, yes)).toEqual({ ok: true, value: "true" });
+    for (const no of [false, 0, "false", "No", "off"]) expect(normalizeFieldValue(checkbox, no)).toEqual({ ok: true, value: null });
+    expect(normalizeFieldValue(checkbox, "maybe").ok).toBe(false);
+    expect(normalizeFieldValue(checkbox, 2).ok).toBe(false);
+    expect(fieldValueJson(checkbox, "true")).toBe(true);
+    expect(formatFieldValue(checkbox, "true", "de")).toBe("Ja");
+    expect(isStoredValueValid(checkbox, "true")).toBe(true);
+    expect(isStoredValueValid(checkbox, "false")).toBe(false);
+  });
+
+  it("keeps http and https links, adds https to a bare host and refuses the rest", () => {
+    expect(normalizeFieldValue(link, " https://Example.com/a b")).toMatchObject({ ok: false });
+    expect(normalizeFieldValue(link, "HTTPS://Example.com/Spec?x=1#top")).toEqual({ ok: true, value: "https://example.com/Spec?x=1#top" });
+    expect(normalizeFieldValue(link, "example.com/page")).toEqual({ ok: true, value: "https://example.com/page" });
+    expect(normalizeFieldValue(link, "localhost:3000")).toMatchObject({ ok: false });
+    for (const bad of ["javascript:alert(1)", "ftp://example.com", "https://user:pw@example.com", "data:text/html,x", "not a link", "mailto:a@b.c"]) {
+      expect(normalizeFieldValue(link, bad).ok, bad).toBe(false);
+    }
+    expect(normalizeFieldValue(link, "https://example.com/" + "x".repeat(2000)).ok).toBe(false);
+    expect(normalizeLink("http://intranet.local:8080/")).toBe("http://intranet.local:8080/");
+    expect(linkLabel("https://www.example.com/")).toBe("example.com");
+    expect(formatFieldValue(link, "https://example.com/spec", "en")).toBe("example.com/spec");
+    expect(fieldValueText(link, "https://example.com/spec")).toBe("https://example.com/spec");
+    expect(matchesFieldFilter(link, "https://example.com/spec", "EXAMPLE")).toBe(true);
+  });
+
+  it("chooses a person among the board's members by id, user name or name", () => {
+    expect(person.options.map((o) => o.name)).toEqual(["ada", "Zoe Zed"]);
+    expect(normalizeFieldValue(person, "u2")).toEqual({ ok: true, value: "u2" });
+    expect(normalizeFieldValue(person, "ZOE")).toEqual({ ok: true, value: "u2" });
+    expect(normalizeFieldValue(person, "zoe zed")).toEqual({ ok: true, value: "u2" });
+    expect(normalizeFieldValue(person, "carl")).toEqual({ ok: false, error: "Not a member of this board." });
+    // Without members (not loaded, or someone who left) nothing fits.
+    expect(normalizeFieldValue(bare, "u2").ok).toBe(false);
+    expect(isStoredValueValid(bare, "u2")).toBe(false);
+    expect(formatFieldValue(person, "u2", "en")).toBe("Zoe Zed");
+    expect(formatFieldValue(person, "gone", "en")).toBe("");
+    expect(fieldValueText(person, "u1")).toBe("ada");
+    expect(fieldValueJson(person, "u1")).toBe("u1");
+    expect(matchesFieldFilter(person, "u1", "u1")).toBe(true);
+    expect(matchesFieldFilter(person, "u1", "u2")).toBe(false);
+    expect(fieldSortValue(person, "u2")).toBe("zoe zed");
+    expect(fieldPeople([{ id: "u3", username: "bo", displayName: null }])).toEqual([{ id: "u3", name: "bo", username: "bo" }]);
+    // Other fields are left alone, and boards without a person field are returned as they are.
+    const plain = [text, number];
+    expect(withPeople(plain, [{ id: "u1", name: "ada" }])).toBe(plain);
+  });
+
+  it("filters a checkbox only by ticked or not", () => {
+    expect(matchesFieldFilter(checkbox, "true", FIELD_FILTER_SET)).toBe(true);
+    expect(matchesFieldFilter(checkbox, undefined, FIELD_FILTER_EMPTY)).toBe(true);
+    expect(matchesFieldFilter(checkbox, "true", "true")).toBe(false);
+  });
+
+  it("reads ticked and unticked in the card history", () => {
+    expect(formatActivity("fieldChanged", { field: "Approved", kind: "checkbox", to: "true" }, "Marta", "en")).toBe("Marta ticked Approved");
+    expect(formatActivity("fieldChanged", { field: "Approved", kind: "checkbox", to: null }, "Marta", "en")).toBe("Marta unticked Approved");
+  });
+
+  it("puts the new types and values in the export format", () => {
+    const board = {
+      name: "B",
+      columns: [{ name: "To do", cards: [{ id: "1", title: "C", fields: { Approved: true, Spec: "https://example.com", Owner: "ada" } }] }],
+      fields: [
+        { name: "Approved", type: "checkbox" },
+        { name: "Spec", type: "link" },
+        { name: "Owner", type: "person" },
+      ],
+    };
+    expect(exportBoardSchema.safeParse(board).success).toBe(true);
   });
 });

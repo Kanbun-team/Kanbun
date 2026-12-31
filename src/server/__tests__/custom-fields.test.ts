@@ -719,3 +719,139 @@ describe("export, import and the trash", () => {
     expect(await values()).toEqual(rest);
   });
 });
+
+// v1.9 (Phase 11 item 3): checkbox, link and person fields.
+describe("checkbox, link and person fields", () => {
+  let approved: string;
+  let spec: string;
+  let owner: string;
+  const set = (fieldId: string, value: string, card = cardId) => actions.setCardFieldValueAction(fd({ cardId: card, fieldId, value }));
+
+  beforeEach(async () => {
+    approved = (await addField("Approved", "checkbox")).id;
+    spec = (await addField("Spec", "link")).id;
+    owner = (await addField("Owner", "person")).id;
+  });
+
+  it("stores no options for a person field: its choices are the board's members", async () => {
+    const row = await db.boardCustomField.findUniqueOrThrow({ where: { id: owner } });
+    expect(row.options).toBe("[]");
+    as("member");
+    expect(await set(owner, users.outsider.id)).toEqual({ ok: false, error: "invalid" });
+    expect(await set(owner, "nobody")).toEqual({ ok: false, error: "invalid" });
+    expect(await set(owner, "OBSERVER")).toEqual({ ok: true });
+    expect(await values()).toEqual({ Owner: users.observer.id });
+    // A deactivated member is no longer a choice.
+    await db.user.update({ where: { id: users.guest.id }, data: { deactivatedAt: new Date() } });
+    expect(await set(owner, users.guest.id)).toEqual({ ok: false, error: "invalid" });
+    await db.user.update({ where: { id: users.guest.id }, data: { deactivatedAt: null } });
+  });
+
+  it("ticks, links and names someone from the card panel, with readable history", async () => {
+    as("member");
+    expect(await set(approved, "maybe")).toEqual({ ok: false, error: "invalid" });
+    expect(await set(spec, "javascript:alert(1)")).toEqual({ ok: false, error: "invalid" });
+    await set(approved, "true");
+    await set(spec, "example.com/spec");
+    await set(owner, users.member.id);
+    expect(await values()).toEqual({ Approved: "true", Spec: "https://example.com/spec", Owner: users.member.id });
+    await set(approved, "");
+    expect(await values()).toEqual({ Spec: "https://example.com/spec", Owner: users.member.id });
+    const history = await db.cardActivity.findMany({ where: { cardId, type: "fieldChanged" }, orderBy: { createdAt: "asc" } });
+    expect(history.map((h) => JSON.parse(h.data))).toEqual([
+      { field: "Approved", kind: "checkbox", to: "true" },
+      { field: "Spec", kind: "link", to: "https://example.com/spec" },
+      { field: "Owner", kind: "person", to: "member" },
+      { field: "Approved", kind: "checkbox", to: null },
+    ]);
+  });
+
+  it("is in the REST API: true, the URL and the user id; written by user name; filtered by ticked or not", async () => {
+    const other = (await db.taskCard.create({ data: { columnId: todo, title: "Pricing page", position: 1 } })).id;
+    let res = await call(cardRoute.PATCH, "PATCH", `/cards/${cardId}`, { cardId }, tokens.member, {
+      customFields: { [approved]: true, [spec]: "https://example.com/a", [owner]: "Owner" },
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).customFields).toEqual({ [approved]: true, [spec]: "https://example.com/a", [owner]: users.owner.id });
+    res = await call(cardRoute.PATCH, "PATCH", `/cards/${other}`, { cardId: other }, tokens.member, { customFields: { [owner]: "outsider" } });
+    expect(res.status).toBe(422);
+    res = await call(cardRoute.PATCH, "PATCH", `/cards/${other}`, { cardId: other }, tokens.member, { customFields: { [approved]: false } });
+    expect(res.status).toBe(200);
+
+    const titles = async (query: string) => {
+      const r = await call(boardCardsRoute.GET, "GET", `/boards/${boardId}/cards?${query}`, { boardId }, tokens.observer);
+      const body = await r.json();
+      return r.status === 200 ? body.data.map((c: { title: string }) => c.title).sort() : [r.status];
+    };
+    expect(await titles("field[Approved]=true")).toEqual(["Landing page"]);
+    expect(await titles("field[Approved]=no")).toEqual(["Pricing page"]);
+    expect(await titles("field[Owner]=owner")).toEqual(["Landing page"]);
+    expect(await titles(`field[Spec]=${encodeURIComponent("https://example.com/a")}`)).toEqual(["Landing page"]);
+    expect(await titles("field[Approved][gte]=1")).toEqual([422]);
+
+    const def = await call(fieldRoute.GET, "GET", `/fields/${owner}`, { fieldId: owner }, tokens.observer);
+    expect(await def.json()).toMatchObject({ type: "person", options: [] });
+  });
+
+  it("exports people by user name and ticked boxes as true, and imports them back", async () => {
+    as("member");
+    await set(approved, "yes");
+    await set(spec, "https://example.com/spec");
+    await set(owner, users.member.id);
+    const exported = await exportBoard(boardId);
+    const board = exported!.boards[0];
+    expect(board.fields!.map((f) => [f.name, f.type])).toEqual([
+      ["Approved", "checkbox"],
+      ["Spec", "link"],
+      ["Owner", "person"],
+    ]);
+    expect(board.columns[0].cards![0].fields).toEqual({ Approved: true, Spec: "https://example.com/spec", Owner: "member" });
+    expect(boardCardsCsv(exported!).split(/\r?\n/)[1]).toMatch(/,true,https:\/\/example\.com\/spec,member$/);
+
+    const parsed = kanbunExportSchema.parse(JSON.parse(JSON.stringify(exported)));
+    const [result] = await importBoards(parsed.boards, { id: users.admin.id, username: "admin" }, (n) => n);
+    const again = (await exportBoard(result.boardId))!.boards[0];
+    expect(again.columns[0].cards![0].fields).toEqual({ Approved: true, Spec: "https://example.com/spec", Owner: "member" });
+
+    // Someone who is not on this instance is left out, not fatal.
+    parsed.boards[0].columns[0].cards[0].fields!.Owner = "ghost";
+    const [second] = await importBoards(parsed.boards, { id: users.admin.id, username: "admin" }, (n) => n);
+    expect((await exportBoard(second.boardId))!.boards[0].columns[0].cards![0].fields).toEqual({
+      Approved: true,
+      Spec: "https://example.com/spec",
+    });
+  });
+
+  it("drops a person value restored from the trash once that person has left the board", async () => {
+    as("member");
+    await set(owner, users.member.id);
+    await set(approved, "true");
+    as("owner");
+    const trashed = await trashCard(cardId, users.owner.id);
+    await restoreTrashItem(await db.trashItem.findUniqueOrThrow({ where: { id: trashed } }));
+    expect(await values()).toEqual({ Owner: users.member.id, Approved: "true" });
+
+    const again = await trashCard(cardId, users.owner.id);
+    await db.boardMember.delete({ where: { boardId_userId: { boardId, userId: users.member.id } } });
+    await restoreTrashItem(await db.trashItem.findUniqueOrThrow({ where: { id: again } }));
+    expect(await values()).toEqual({ Approved: "true" });
+  });
+
+  it("names on a share link only the people its cards show", async () => {
+    as("member");
+    await set(owner, users.member.id);
+    as("owner");
+    await actions.setCustomFieldShowOnCardAction(fd({ fieldId: owner, showOnCard: "true" }));
+    const board = await loadSharedBoard(boardId, "Team member");
+    const field = board!.fields.find((f) => f.id === owner)!;
+    expect(field.options).toEqual([{ id: users.member.id, name: "member" }]);
+    expect(JSON.stringify(board)).not.toContain(users.observer.id);
+    // A display name that differs from the user name: still no user name on the link.
+    await db.user.update({ where: { id: users.member.id }, data: { displayName: "Mia Member" } });
+    const renamed = await loadSharedBoard(boardId, "Team member");
+    expect(renamed!.fields.find((f) => f.id === owner)!.options).toEqual([{ id: users.member.id, name: "Mia Member" }]);
+    await db.user.update({ where: { id: users.member.id }, data: { displayName: "member" } });
+    const card = await loadSharedCard(boardId, cardId, "Team member");
+    expect(card!.fields!.map((f) => [f.field.name, f.value])).toEqual([["Owner", users.member.id]]);
+  });
+});

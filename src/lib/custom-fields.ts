@@ -1,4 +1,4 @@
-import { intlLocale, type Locale } from "@/lib/i18n";
+import { intlLocale, t, type Locale } from "@/lib/i18n";
 
 // Custom fields of a board (docs/CUSTOM_FIELDS.md): a few typed fields a
 // board owner adds in board settings. Client-safe (no Prisma): the card
@@ -10,9 +10,17 @@ import { intlLocale, type Locale } from "@/lib/i18n";
 //   number    a finite decimal, e.g. "12" or "-3.5" (no exponent)
 //   date      a calendar date, "YYYY-MM-DD"
 //   dropdown  the id of one of the field's options
+//   checkbox  "true" (an unticked box is no value)
+//   link      an http or https URL, as the URL parser writes it
+//   person    the id of a user who is a member of the board
 // No row (or null on input) means the card has no value for the field.
+//
+// A person field stores no options: its choices are the board's members,
+// added to the definition where it is loaded (withPeople). From there on it
+// works like a dropdown whose option ids are user ids, so validating,
+// showing, sorting and filtering share one path.
 
-export const FIELD_TYPES = ["text", "number", "date", "dropdown"] as const;
+export const FIELD_TYPES = ["text", "number", "date", "dropdown", "checkbox", "link", "person"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 export const MAX_FIELDS_PER_BOARD = 20;
@@ -20,17 +28,29 @@ export const MAX_FIELD_OPTIONS = 50;
 export const FIELD_NAME_MAX = 40;
 export const FIELD_OPTION_MAX = 60;
 export const FIELD_TEXT_MAX = 500;
+export const FIELD_LINK_MAX = 2000;
+/** The stored value of a ticked checkbox. */
+export const FIELD_CHECKED = "true";
 
 export interface FieldOption {
   id: string;
   name: string;
+  /** Person fields: the user name, also accepted as a value. */
+  alias?: string;
+}
+
+/** A board member as a person field choice. */
+export interface FieldPerson {
+  id: string;
+  name: string;
+  username?: string;
 }
 
 export interface FieldDef {
   id: string;
   name: string;
   type: FieldType;
-  /** Dropdown options in order; empty for the other types. */
+  /** Dropdown options in order; for a person field, the board's members (withPeople); empty otherwise. */
   options: FieldOption[];
   /**
    * Shown as a pill on the card face (board, share link, offline view). Only
@@ -90,6 +110,28 @@ export function toFieldDefs(rows: FieldRow[]): FieldDef[] {
   return rows.map(toFieldDef).filter((f): f is FieldDef => f !== null);
 }
 
+/** Whether a board has a person field, i.e. whether its members need loading. */
+export function hasPersonField(fields: { type: string }[]): boolean {
+  return fields.some((f) => f.type === "person");
+}
+
+/** Users (board members) as person field choices: the display name, else the user name. */
+export function fieldPeople(users: { id: string; username: string; displayName?: string | null }[]): FieldPerson[] {
+  return users.map((u) => ({ id: u.id, name: u.displayName || u.username, username: u.username }));
+}
+
+/**
+ * Gives person fields their choices: the board's members, sorted by name.
+ * Other fields are returned as they are.
+ */
+export function withPeople(fields: FieldDef[], people: FieldPerson[]): FieldDef[] {
+  if (!hasPersonField(fields)) return fields;
+  const options: FieldOption[] = [...people]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((p) => ({ id: p.id, name: p.name, ...(p.username && p.username !== p.name ? { alias: p.username } : {}) }));
+  return fields.map((f) => (f.type === "person" ? { ...f, options } : f));
+}
+
 /** Option names: trimmed, clipped, blank and duplicate (ignoring case) names dropped. */
 export function cleanOptionNames(names: string[]): string[] {
   const seen = new Set<string>();
@@ -105,6 +147,31 @@ export function cleanOptionNames(names: string[]): string[] {
 }
 
 const NUMBER_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+const TRUE_WORDS = new Set(["true", "1", "yes", "y", "on", "x", "\u2713", "\u2714"]);
+const FALSE_WORDS = new Set(["false", "0", "no", "n", "off"]);
+// "example.com/page": a host name with a dot and no spaces, given no scheme.
+const BARE_HOST_RE = /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+(:\d+)?([/?#]\S*)?$/u;
+
+/** An http or https URL as the URL parser writes it, or null. Bare host names get https://. */
+export function normalizeLink(input: string): string | null {
+  const text = input.trim();
+  if (!text || /\s/.test(text)) return null;
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : BARE_HOST_RE.test(text) ? `https://${text}` : null;
+  if (!candidate) return null;
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return null;
+  }
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname || url.username || url.password) return null;
+  return url.href.length > FIELD_LINK_MAX ? null : url.href;
+}
+
+/** A link for people: without the scheme, "www." and a lone trailing slash. */
+export function linkLabel(stored: string): string {
+  return stored.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/^([^/?#]*)\/$/, "$1");
+}
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A real calendar date in YYYY-MM-DD form (2026-02-30 is not). */
@@ -166,6 +233,33 @@ export function normalizeFieldValue(field: FieldDef, input: unknown): FieldValue
       if (!option) return { ok: false, error: "Not one of the field's options." };
       return { ok: true, value: option.id };
     }
+    case "checkbox": {
+      if (typeof input === "boolean") return { ok: true, value: input ? FIELD_CHECKED : null };
+      if (input === 1 || input === 0) return { ok: true, value: input === 1 ? FIELD_CHECKED : null };
+      if (typeof input !== "string") return { ok: false, error: "Expected true or false." };
+      const word = input.trim().toLowerCase();
+      if (TRUE_WORDS.has(word)) return { ok: true, value: FIELD_CHECKED };
+      if (FALSE_WORDS.has(word)) return { ok: true, value: null };
+      return { ok: false, error: "Expected true or false." };
+    }
+    case "link": {
+      if (typeof input !== "string") return { ok: false, error: "Expected an http or https link." };
+      if (input.trim().length > FIELD_LINK_MAX) return { ok: false, error: `At most ${FIELD_LINK_MAX} characters.` };
+      const link = normalizeLink(input);
+      if (!link) return { ok: false, error: "Expected an http or https link." };
+      return { ok: true, value: link };
+    }
+    case "person": {
+      if (typeof input !== "string") return { ok: false, error: "Expected a board member." };
+      const key = input.trim();
+      const lower = key.toLowerCase();
+      const person =
+        field.options.find((o) => o.id === key) ??
+        field.options.find((o) => o.alias?.toLowerCase() === lower) ??
+        field.options.find((o) => o.name.toLowerCase() === lower);
+      if (!person) return { ok: false, error: "Not a member of this board." };
+      return { ok: true, value: person.id };
+    }
   }
 }
 
@@ -175,15 +269,17 @@ export function isStoredValueValid(field: FieldDef, stored: string): boolean {
   return result.ok && result.value === stored;
 }
 
-/** A stored value as JSON for the REST API: numbers as numbers, the rest as stored. */
-export function fieldValueJson(field: FieldDef, stored: string): string | number {
-  return field.type === "number" ? Number(stored) : stored;
+/** A stored value as JSON for the REST API: numbers as numbers, a ticked box as true, the rest as stored. */
+export function fieldValueJson(field: FieldDef, stored: string): string | number | boolean {
+  if (field.type === "number") return Number(stored);
+  if (field.type === "checkbox") return stored === FIELD_CHECKED;
+  return stored;
 }
 
 /** A stored value as plain text for people (and exports): the option name for dropdowns. */
 export function fieldValueText(field: FieldDef, stored: string | null | undefined): string {
   if (stored === null || stored === undefined || stored === "") return "";
-  if (field.type === "dropdown") return field.options.find((o) => o.id === stored)?.name ?? "";
+  if (field.type === "dropdown" || field.type === "person") return field.options.find((o) => o.id === stored)?.name ?? "";
   return stored;
 }
 
@@ -191,6 +287,10 @@ export function fieldValueText(field: FieldDef, stored: string | null | undefine
 export function formatFieldValue(field: FieldDef, stored: string | null | undefined, locale: Locale): string {
   if (stored === null || stored === undefined || stored === "") return "";
   switch (field.type) {
+    case "checkbox":
+      return stored === FIELD_CHECKED ? t("customFieldChecked", locale) : "";
+    case "link":
+      return linkLabel(stored);
     case "number": {
       const n = Number(stored);
       return Number.isFinite(n) ? new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 10 }).format(n) : stored;
@@ -272,14 +372,17 @@ export function fieldSortValue(field: FieldDef, stored: string | null | undefine
     const index = field.options.findIndex((o) => o.id === stored);
     return index === -1 ? null : index;
   }
+  if (field.type === "person") return field.options.find((o) => o.id === stored)?.name.toLowerCase() ?? null;
+  if (field.type === "checkbox") return stored === FIELD_CHECKED ? 0 : null;
   return stored;
 }
 
 // Filtering by a custom field (the board filter). The filter value is
 //   FIELD_FILTER_SET    the card has a value
 //   FIELD_FILTER_EMPTY  the card has no value
-//   anything else       dropdown: that option id; text: contains it (ignoring
-//                       case); number and date: exactly that value
+//   anything else       dropdown and person: that option (user) id; text and
+//                       link: contains it (ignoring case); number and date:
+//                       exactly that value. A checkbox only has the two above.
 export const FIELD_FILTER_SET = "__set";
 export const FIELD_FILTER_EMPTY = "__empty";
 
@@ -291,7 +394,10 @@ export function matchesFieldFilter(field: FieldDef, stored: string | null | unde
   if (!has) return false;
   switch (field.type) {
     case "text":
+    case "link":
       return stored.toLowerCase().includes(filter.trim().toLowerCase());
+    case "checkbox":
+      return false;
     case "number": {
       const want = normalizeFieldValue(field, filter);
       return want.ok && want.value === stored;

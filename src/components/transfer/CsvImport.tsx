@@ -4,7 +4,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { t, tn, type DictKey, type Locale } from "@/lib/i18n";
-import { priorityLabel } from "@/lib/labels";
+import { fieldTypeLabel, priorityLabel } from "@/lib/labels";
 import { formatDuration } from "@/lib/time-tracking";
 import { detectDelimiter, parseCsv, type Delimiter } from "@/lib/csv";
 import { FIELD_TYPES, MAX_FIELDS_PER_BOARD, type FieldDef, type FieldType } from "@/lib/custom-fields";
@@ -42,13 +42,6 @@ interface Loaded {
   /** CSV columns read into custom fields. */
   fieldColumns: CsvFieldColumn[];
 }
-
-const TYPE_KEYS: Record<FieldType, DictKey> = {
-  text: "customFieldTypeText",
-  number: "customFieldTypeNumber",
-  date: "customFieldTypeDate",
-  dropdown: "customFieldTypeDropdown",
-};
 
 const SKIP_KEYS: Record<SkippedFieldColumn["reason"], DictKey> = {
   limit: "csvFieldSkippedLimit",
@@ -284,7 +277,7 @@ export default function CsvImport({ boardId, columns, tags, members, fields, max
                       )}
                       {FIELD_TYPES.map((type) => (
                         <option key={type} value={`new:${type}`}>
-                          {fill(t("csvNewFieldOfType", locale), { type: t(TYPE_KEYS[type], locale) })}
+                          {fill(t("csvNewFieldOfType", locale), { type: fieldTypeLabel(type, locale) })}
                         </option>
                       ))}
                     </select>

@@ -8,7 +8,7 @@ import { iconButtonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useSyncedState } from "@/lib/use-synced-state";
 import { t, type Locale } from "@/lib/i18n";
-import { FIELD_TEXT_MAX, formatFieldValue, type FieldDef } from "@/lib/custom-fields";
+import { FIELD_CHECKED, FIELD_LINK_MAX, FIELD_TEXT_MAX, formatFieldValue, type FieldDef } from "@/lib/custom-fields";
 import { setCardFieldValueAction } from "@/server/custom-field-actions";
 
 // The card panel's custom fields (docs/CUSTOM_FIELDS.md). Observers and
@@ -42,7 +42,15 @@ export default function CardCustomFields({
             return (
               <div key={field.id} className="p-4 space-y-1" data-field-id={field.id}>
                 <dt className="text-sm font-medium text-ink-muted">{field.name}</dt>
-                <dd className={text ? "break-words" : "text-sm text-ink-muted"}>{text || t("customFieldNoValue", locale)}</dd>
+                <dd className={text ? "break-words" : "text-sm text-ink-muted"}>
+                  {text && field.type === "link" ? (
+                    <a href={values[field.id]} target="_blank" rel="noopener noreferrer nofollow" className="text-accent underline underline-offset-2">
+                      {text}
+                    </a>
+                  ) : (
+                    text || t("customFieldNoValue", locale)
+                  )}
+                </dd>
               </div>
             );
           })}
@@ -105,10 +113,63 @@ function FieldEditor({ cardId, field, stored, locale }: { cardId: string; field:
 
   let input;
   switch (field.type) {
+    case "checkbox":
+      // The label sits above, like every field; the box saves at once.
+      input = (
+        <input
+          id={id}
+          type="checkbox"
+          checked={value === FIELD_CHECKED}
+          onChange={(e) => save(e.target.checked ? FIELD_CHECKED : "")}
+          className="w-5 h-5"
+        />
+      );
+      break;
+    case "link":
+      input = (
+        <>
+          <input
+            id={id}
+            type="url"
+            inputMode="url"
+            value={draft}
+            maxLength={FIELD_LINK_MAX}
+            placeholder="https://"
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => save(draft)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                save(draft);
+              } else if (e.key === "Escape") {
+                setDraft(value);
+              }
+            }}
+            className="!py-1 !text-sm w-full min-w-0"
+          />
+          {value !== "" && (
+            <a
+              href={value}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              aria-label={t("customFieldOpenLink", locale).replace("{name}", field.name)}
+              title={t("customFieldOpenLink", locale).replace("{name}", field.name)}
+              className={iconButtonClass("w-7 h-7 shrink-0")}
+            >
+              <span aria-hidden="true">&#8599;</span>
+            </a>
+          )}
+          {clear}
+        </>
+      );
+      break;
+    case "person":
     case "dropdown":
       input = (
         <select id={id} value={value} onChange={(e) => save(e.target.value)} className="!py-1 !text-sm w-full">
           <option value="">{t("customFieldNoValue", locale)}</option>
+          {/* A person who has left the board: shown, so the select does not pretend the value is empty. */}
+          {value !== "" && !field.options.some((o) => o.id === value) && <option value={value} disabled hidden />}
           {field.options.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}

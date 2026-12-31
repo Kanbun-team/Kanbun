@@ -34,7 +34,7 @@ Each import is in the audit log (`import.wekan`), with the counts.
 | Card members and assignees | Assignees. |
 | Checklists | The card's checklist, in order, with what was done. With more than one checklist, each item starts with its checklist's name. |
 | Comments | Comments, in order, with their date. When the author has a Kanbun account, it is theirs; otherwise it is yours, with "Originally by" and their name. |
-| Custom fields | Number, date and dropdown fields keep their type (dropdown options too). Text, currency, checkbox, multi-select and template fields become text fields ("Yes" or "No" for a checkbox, "250 EUR" for a currency, names separated by commas for a multi-select). **Show on card** is kept. A board has at most 20 custom fields: the preview names the ones that do not fit. A field the board already has (same name) is used, not added again. |
+| Custom fields | Number, date, dropdown and checkbox fields keep their type (dropdown options too; a checkbox that is not ticked has no value). Text, currency, multi-select and template fields become text fields ("250 EUR" for a currency, names separated by commas for a multi-select). **Show on card** is kept. A board has at most 20 custom fields: the preview names the ones that do not fit. A field the board already has (same name) is used, not added again. |
 | Spent time | One time entry of that length, by you, noted "Time spent, from WeKan". |
 | Card creator | The card's creator, when they have a Kanbun account. |
 

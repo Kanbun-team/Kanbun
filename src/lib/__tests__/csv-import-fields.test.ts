@@ -212,3 +212,32 @@ describe("planCsvImport with custom fields", () => {
     expect(p.cards[0].fields).toEqual({});
   });
 });
+
+// v1.9: checkbox, link and person columns.
+describe("checkbox, link and person columns", () => {
+  it("reads ticks, links and board members, and warns about the rest", () => {
+    const owner: FieldDef = { id: "f_owner", name: "Lead", type: "person", options: [{ id: "u1", name: "Ada Lovelace", alias: "ada" }] };
+    const [headers, ...rows] = parseCsv("Title,Done,Link,Lead,Reviewer\nA,yes,example.com/a,Ada Lovelace,BEN\nB,no,ftp://x,carl,zed\nC,maybe,,ada,\n");
+    const mapping = guessMapping(headers);
+    const p = planCsvImport(rows, mapping, { ...ctx, members: ["ada", "ben"], fields: [owner] }, {
+      headers,
+      columns: [
+        { column: 1, fieldId: null, type: "checkbox" },
+        { column: 2, fieldId: null, type: "link" },
+        { column: 3, fieldId: "f_owner", type: null },
+        { column: 4, fieldId: null, type: "person" },
+      ],
+    });
+    expect(p.cards.map((c) => c.fields)).toEqual([
+      { "new:done": "true", "new:link": "https://example.com/a", f_owner: "u1", "new:reviewer": "BEN" },
+      {},
+      { f_owner: "u1" },
+    ]);
+    expect(p.warnings).toEqual([
+      { line: 3, kind: "badFieldValue", field: "Link", value: "ftp://x" },
+      { line: 3, kind: "unknownOption", field: "Lead", value: "carl" },
+      { line: 3, kind: "unknownOption", field: "Reviewer", value: "zed" },
+      { line: 4, kind: "badFieldValue", field: "Done", value: "maybe" },
+    ]);
+  });
+});

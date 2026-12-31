@@ -5,21 +5,44 @@
 
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db-local";
-import { fieldValueText, normalizeFieldValue, toFieldDefs, type FieldDef } from "@/lib/custom-fields";
+import {
+  fieldPeople,
+  fieldValueText,
+  hasPersonField,
+  normalizeFieldValue,
+  toFieldDefs,
+  withPeople,
+  type FieldDef,
+  type FieldPerson,
+} from "@/lib/custom-fields";
 import type { ActivityEntry } from "@/server/activity";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
 export const fieldSelect = { id: true, name: true, type: true, options: true, showOnCard: true } as const;
 
-/** A board's field definitions, in board order. */
+/** The choices of a board's person fields: its members who are not deactivated. */
+export async function boardPeople(boardId: string, db: Db = prisma): Promise<FieldPerson[]> {
+  const members = await db.boardMember.findMany({
+    where: { boardId, user: { deactivatedAt: null } },
+    select: { user: { select: { id: true, username: true, displayName: true } } },
+  });
+  return fieldPeople(members.map((m) => m.user));
+}
+
+/** Definitions with person fields given the board's members (only loaded when there is one). */
+export async function withBoardPeople(boardId: string, fields: FieldDef[], db: Db = prisma): Promise<FieldDef[]> {
+  return hasPersonField(fields) ? withPeople(fields, await boardPeople(boardId, db)) : fields;
+}
+
+/** A board's field definitions, in board order, person fields with their choices. */
 export async function loadBoardFields(boardId: string, db: Db = prisma): Promise<FieldDef[]> {
   const rows = await db.boardCustomField.findMany({
     where: { boardId },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     select: fieldSelect,
   });
-  return toFieldDefs(rows);
+  return withBoardPeople(boardId, toFieldDefs(rows), db);
 }
 
 export class FieldValueError extends Error {

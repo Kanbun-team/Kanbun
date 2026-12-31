@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FIELD_TYPES } from "@/lib/custom-fields";
 import { ESTIMATE_MAX_MINUTES, TIME_NOTE_MAX } from "@/lib/time-tracking";
 
 // The Kanbun export format, version 1. Documented in docs/IMPORT-EXPORT.md.
@@ -83,11 +84,12 @@ export const exportCardSchema = z.object({
   archivedAt: isoDateTime.nullable().optional(),
   /**
    * Custom field values by field name (see the board's `fields`): text, a
-   * number, a date (YYYY-MM-DD) or a dropdown option's name. Added in v1.6
-   * without a version bump; values that do not fit their field are skipped
-   * on import.
+   * number, a date (YYYY-MM-DD), a dropdown option's name, true for a ticked
+   * checkbox (v1.9), a link (v1.9) or a person's user name (v1.9). Added in
+   * v1.6 without a version bump; values that do not fit their field are
+   * skipped on import.
    */
-  fields: z.record(z.string().min(1).max(40), z.union([z.string().max(500), z.number()])).optional(),
+  fields: z.record(z.string().min(1).max(40), z.union([z.string().max(2000), z.number(), z.boolean()])).optional(),
   /** Estimate in minutes. Added in v1.7 without a version bump, like `timeEntries`. */
   estimateMinutes: z.number().int().min(1).max(ESTIMATE_MAX_MINUTES).nullable().optional(),
   timeEntries: z.array(exportTimeEntrySchema).max(5000).optional(),
@@ -125,7 +127,8 @@ export const exportAutomationSchema = z.object({
  */
 export const exportFieldSchema = z.object({
   name: z.string().min(1).max(40),
-  type: z.enum(["text", "number", "date", "dropdown"]),
+  /** checkbox, link and person since v1.9: older Kanbun versions refuse a file with them. */
+  type: z.enum(FIELD_TYPES),
   /** Option names, for dropdowns. */
   options: z.array(z.string().min(1).max(60)).max(50).default([]),
   /** Shown on the card face (v1.7, optional: older files show nothing). */

@@ -293,7 +293,9 @@ export async function listCards(ctx: ApiContext, boardId: string, query: URLSear
 
 // Filtering cards by custom field values (docs/API.md#custom-fields):
 //   field[<id or name>]=<value>        equal to the value (every type; a
-//                                      dropdown by option id or name)
+//                                      dropdown by option id or name, a
+//                                      person by user id or name, a
+//                                      checkbox by true or false)
 //   field[<id or name>][gte]=<value>   at least, and [lte] at most (number
 //                                      and date fields)
 // Several filters must all match. Values are read like values written to a
@@ -308,7 +310,7 @@ async function fieldFilterConditions(boardId: string, query: URLSearchParams): P
     throw new ApiError(422, "validation_failed", `At most ${MAX_FIELD_FILTERS} field filters.`);
   }
   const fields = await loadBoardFields(boardId);
-  const byField = new Map<string, { field: FieldDef; eq?: string; gte?: string; lte?: string }>();
+  const byField = new Map<string, { field: FieldDef; eq?: string; gte?: string; lte?: string; unticked?: boolean }>();
   for (const [key, raw] of params) {
     const m = FIELD_PARAM.exec(key);
     if (!m) throw new ApiError(422, "validation_failed", `${key}: use field[<id or name>], field[<id or name>][gte] or [lte].`);
@@ -320,6 +322,11 @@ async function fieldFilterConditions(boardId: string, query: URLSearchParams): P
       throw new ApiError(422, "validation_failed", `${key}: ranges work on number and date fields only.`);
     }
     const value = normalizeFieldValue(field, raw);
+    // field[Done]=false: the cards whose box is not ticked (they have no value).
+    if (field.type === "checkbox" && value.ok && value.value === null && raw.trim() !== "") {
+      byField.set(field.id, { ...(byField.get(field.id) ?? { field }), unticked: true });
+      continue;
+    }
     if (!value.ok || value.value === null) {
       throw new ApiError(422, "validation_failed", `${key}: ${value.ok ? "a value is required." : value.error}`);
     }
@@ -329,7 +336,8 @@ async function fieldFilterConditions(boardId: string, query: URLSearchParams): P
   }
 
   const conditions: Prisma.TaskCardWhereInput[] = [];
-  for (const { field, eq, gte, lte } of byField.values()) {
+  for (const { field, eq, gte, lte, unticked } of byField.values()) {
+    if (unticked) conditions.push({ fieldValues: { none: { fieldId: field.id } } });
     if (eq !== undefined) conditions.push({ fieldValues: { some: { fieldId: field.id, value: eq } } });
     if (gte === undefined && lte === undefined) continue;
     if (field.type === "date") {
