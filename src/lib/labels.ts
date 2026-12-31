@@ -84,6 +84,9 @@ const FIELD_TYPE_KEYS = {
   number: "customFieldTypeNumber",
   date: "customFieldTypeDate",
   dropdown: "customFieldTypeDropdown",
+  checkbox: "customFieldTypeCheckbox",
+  link: "customFieldTypeLink",
+  person: "customFieldTypePerson",
 } as const;
 
 /** The name of a custom field type (src/lib/custom-fields.ts). */

@@ -202,3 +202,78 @@ test("a field marked Show on card is a pill on the board and on the share link; 
     await expect(section.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
   }
 });
+
+// v1.9: checkbox, link and person fields.
+test("checkbox, link and person fields: set on the card panel, shown on the card, filtered", async ({ page }) => {
+  const suffix = String(Date.now() % 100000);
+  const approved = `Approved ${suffix}`;
+  const spec = `Spec ${suffix}`;
+  const lead = `Lead ${suffix}`;
+
+  await loginAs(page, "marta");
+  await openDemoBoard(page);
+  const boardUrl = page.url();
+
+  await page.goto(`${boardUrl}/settings`);
+  const section = page.getByRole("region", { name: "Custom fields" });
+  const addForm = section.locator("form", { has: page.getByRole("button", { name: "Add field" }) });
+  for (const [name, type] of [
+    [approved, "Checkbox"],
+    [spec, "Link"],
+    [lead, "Person"],
+  ]) {
+    await addForm.getByLabel("Field name").fill(name);
+    await addForm.getByLabel("Type").selectOption({ label: type });
+    // Only a dropdown asks for options.
+    await expect(addForm.getByLabel("Options")).toHaveCount(0);
+    await addForm.getByRole("button", { name: "Add field" }).click();
+    await expect(section.getByRole("listitem").filter({ hasText: name })).toContainText(type);
+  }
+  for (const name of [approved, lead]) await section.getByRole("checkbox", { name: `Show on card: ${name}` }).check();
+  await expect(toast(page)).toBeVisible();
+
+  await page.goto(boardUrl);
+  await card(page, "In progress", "Migrate blog to MDX").getByRole("link").click();
+  await page.waitForURL(/\/cards\//);
+  const panel = page.getByRole("dialog", { name: "Open card" });
+  await panel.getByLabel(approved, { exact: true }).check();
+  await expect(panel.getByRole("listitem").filter({ hasText: `ticked ${approved}` })).toBeVisible();
+
+  const link = panel.getByLabel(spec, { exact: true });
+  await link.fill("example.com/spec");
+  await link.press("Enter");
+  await expect(link).toHaveValue("https://example.com/spec");
+  await expect(panel.getByRole("link", { name: `Open link ${spec}` })).toHaveAttribute("href", "https://example.com/spec");
+  await link.fill("javascript:alert(1)");
+  await link.press("Enter");
+  await expect(toast(page)).toContainText("isn't valid");
+  await expect(link).toHaveValue("https://example.com/spec");
+
+  const person = panel.getByLabel(lead, { exact: true });
+  await expect(person.locator("option", { hasText: "Marta Nowak" })).toHaveCount(1);
+  await person.selectOption({ label: "Marta Nowak" });
+  await expect(panel.getByRole("listitem").filter({ hasText: `set ${lead} to Marta Nowak` })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  // The card face: the person by name and the ticked box.
+  const face = card(page, "In progress", "Migrate blog to MDX");
+  await expect(face.locator("[data-field-pill]").filter({ hasText: lead })).toContainText("Marta Nowak");
+  await expect(face.locator("[data-field-pill]").filter({ hasText: approved })).toContainText("Yes");
+
+  // Filter by the person.
+  await page.goto(`${boardUrl}?view=list`);
+  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByLabel("Custom field", { exact: true }).selectOption({ label: lead });
+  await page.getByLabel(`Value of ${lead}`).selectOption({ label: "Marta Nowak" });
+  await expect(listRows(page)).toHaveCount(1);
+  await expect(listRows(page).first()).toContainText("example.com/spec");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+
+  await page.goto(`${boardUrl}/settings`);
+  for (const name of [approved, spec, lead]) {
+    await section.getByRole("button", { name: `Delete field ${name}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(section.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  }
+});

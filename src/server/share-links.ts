@@ -17,7 +17,7 @@
 import type { CardDTO, ColumnDTO, MemberOption, TagOption } from "@/components/board/types";
 import { ActionError } from "@/lib/action-result";
 import { LIVE_CARD } from "@/lib/card-archive";
-import { toFieldDefs, type FieldDef } from "@/lib/custom-fields";
+import { fieldPeople, toFieldDefs, withPeople, type FieldDef } from "@/lib/custom-fields";
 import { boardCardTimes } from "@/server/time-tracking";
 import { prisma } from "@/lib/db-local";
 import { counterStore } from "@/lib/rate-limit-store";
@@ -209,6 +209,22 @@ function valuesOf(rows: { fieldId: string; value: string }[]): Record<string, st
   return rows.length ? Object.fromEntries(rows.map((v) => [v.fieldId, v.value])) : undefined;
 }
 
+/**
+ * Person fields on a share link: only the members some card names in a
+ * shown field get a name, so the link does not list everyone on the board.
+ */
+async function sharedFields(boardId: string, fields: FieldDef[], values: { fieldId: string; value: string }[]): Promise<FieldDef[]> {
+  const personFields = new Set(fields.filter((f) => f.type === "person").map((f) => f.id));
+  const ids = [...new Set(values.filter((v) => personFields.has(v.fieldId)).map((v) => v.value))];
+  if (ids.length === 0) return fields;
+  const members = await prisma.boardMember.findMany({
+    where: { boardId, userId: { in: ids }, user: { deactivatedAt: null } },
+    select: { user: { select: { id: true, username: true, displayName: true } } },
+  });
+  // Names only: no user names reach a share link.
+  return withPeople(fields, fieldPeople(members.map((m) => m.user)).map(({ id, name }) => ({ id, name })));
+}
+
 /** The board as the share view shows it (live cards only). */
 export async function loadSharedBoard(boardId: string, fallbackName: string): Promise<SharedBoard | null> {
   const board = await prisma.board.findUnique({
@@ -271,7 +287,11 @@ export async function loadSharedBoard(boardId: string, fallbackName: string): Pr
     description: board.description,
     color: board.color,
     archived: board.archived,
-    fields: toFieldDefs(board.customFields),
+    fields: await sharedFields(
+      boardId,
+      toFieldDefs(board.customFields),
+      board.columns.flatMap((c) => c.cards.flatMap((card) => card.fieldValues))
+    ),
     columns: board.columns.map((c) => ({
       id: c.id,
       name: c.name,
@@ -350,7 +370,11 @@ export async function loadSharedCard(boardId: string, cardId: string, fallbackNa
   const people = new Map<string, MemberOption>();
   const values = valuesOf(card.fieldValues) ?? {};
   const fields = card.fieldValues.length
-    ? toFieldDefs(await prisma.boardCustomField.findMany({ ...shownFieldSelect, where: { boardId, ...SHOWN_FIELD } }))
+    ? await sharedFields(
+        boardId,
+        toFieldDefs(await prisma.boardCustomField.findMany({ ...shownFieldSelect, where: { boardId, ...SHOWN_FIELD } })),
+        card.fieldValues
+      )
     : [];
   return {
     id: card.id,

@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, Upload } from "lucide-react";
+import { fieldTypeLabel } from "@/lib/labels";
 import { t, type DictKey, type Locale } from "@/lib/i18n";
 import { MAX_FIELDS_PER_BOARD, type FieldType } from "@/lib/custom-fields";
 import type { JiraFieldAttr } from "@/lib/transfer/jira";
@@ -38,13 +39,6 @@ const ATTR_LABEL: Record<JiraFieldAttr, DictKey> = {
   components: "jiraFieldComponents",
   fixVersions: "jiraFieldFixVersions",
 };
-const TYPE_LABEL: Record<FieldType, DictKey> = {
-  text: "customFieldTypeText",
-  number: "customFieldTypeNumber",
-  date: "customFieldTypeDate",
-  dropdown: "customFieldTypeDropdown",
-};
-
 interface JiraPreview {
   ok: true;
   preview: true;
@@ -277,13 +271,13 @@ export default function JiraImportForm({
                                 className="w-full max-w-xs"
                               >
                                 <option value="new">
-                                  {fill(t("jiraFieldNew", locale), { name: f.newName, type: t(TYPE_LABEL[f.type], locale) })}
+                                  {fill(t("jiraFieldNew", locale), { name: f.newName, type: fieldTypeLabel(f.type, locale) })}
                                 </option>
                                 {preview.boardFields
                                   .filter((b) => f.compatible.includes(b.type))
                                   .map((b) => (
                                     <option key={b.id} value={b.id}>
-                                      {fill(t("jiraFieldExisting", locale), { name: b.name, type: t(TYPE_LABEL[b.type], locale) })}
+                                      {fill(t("jiraFieldExisting", locale), { name: b.name, type: fieldTypeLabel(b.type, locale) })}
                                     </option>
                                   ))}
                                 <option value="skip">{t("jiraFieldSkip", locale)}</option>

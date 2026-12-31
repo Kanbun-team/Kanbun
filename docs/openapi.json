@@ -1316,11 +1316,11 @@
           "id": { "type": "string" },
           "boardId": { "type": "string" },
           "name": { "type": "string" },
-          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"] },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown", "checkbox", "link", "person"] },
           "position": { "type": "integer", "minimum": 0 },
           "options": {
             "type": "array",
-            "description": "Dropdown options in order; empty for the other types. Card values store the option id.",
+            "description": "Dropdown options in order; empty for the other types (a person field's choices are the board's members). Card values store the option id.",
             "items": {
               "type": "object",
               "required": ["id", "name"],
@@ -1337,7 +1337,7 @@
         "required": ["name", "type"],
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Unique on the board, ignoring case." },
-          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"] },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown", "checkbox", "link", "person"] },
           "options": {
             "type": "array",
             "description": "Dropdowns only, and required for them: 1 to 50 option names, unique ignoring case.",
@@ -1358,7 +1358,7 @@
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown"], "description": "Only accepted when it is the field's own type." },
+          "type": { "type": "string", "enum": ["text", "number", "date", "dropdown", "checkbox", "link", "person"], "description": "Only accepted when it is the field's own type." },
           "options": {
             "type": "array",
             "description": "Dropdowns only: the whole list after the change, in order. `id` names an existing option (renamed in place); no `id` adds one; options left out are removed with their values.",
@@ -1376,15 +1376,15 @@
       },
       "CustomFieldValues": {
         "type": "object",
-        "description": "Custom field values by field id: text (string), number (number), date (YYYY-MM-DD) or dropdown (option id). Fields without a value are left out.",
-        "additionalProperties": { "type": ["string", "number"] },
-        "examples": [{ "cm3field1": "ACME Corp", "cm3field2": 8, "cm3field3": "2026-12-31", "cm3field4": "o4k2m9x1ab" }]
+        "description": "Custom field values by field id: text (string), number (number), date (YYYY-MM-DD), dropdown (option id), checkbox (true; an unticked box has no value), link (an http or https URL) or person (a user id). Fields without a value are left out.",
+        "additionalProperties": { "type": ["string", "number", "boolean"] },
+        "examples": [{ "cm3field1": "ACME Corp", "cm3field2": 8, "cm3field3": "2026-12-31", "cm3field4": "o4k2m9x1ab", "cm3field5": true, "cm3field6": "https://example.com/spec", "cm3field7": "cm3user123" }]
       },
       "CustomFieldInput": {
         "type": "object",
-        "description": "Values to set, by field id: text, a number (or a numeric string), a date (YYYY-MM-DD) or, for a dropdown, an option id or option name (ignoring case). null or an empty string clears a value; fields not named keep theirs. An unknown field id or an invalid value is a 422 and nothing is changed.",
+        "description": "Values to set, by field id: text, a number (or a numeric string), a date (YYYY-MM-DD), for a dropdown an option id or option name (ignoring case), for a checkbox true or false (or \"yes\", \"no\", 1, 0; false clears), for a link an http or https URL (a bare host like example.com/page gets https://), for a person a board member's user id, user name or name (ignoring case). null or an empty string clears a value; fields not named keep theirs. An unknown field id or an invalid value is a 422 and nothing is changed.",
         "maxProperties": 50,
-        "additionalProperties": { "type": ["string", "number", "null"] }
+        "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
       },
       "Comment": {
         "type": "object",

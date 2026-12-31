@@ -12,6 +12,7 @@ import {
   MAX_FIELDS_PER_BOARD,
   newOptionId,
   normalizeFieldValue,
+  withPeople,
   toFieldDef,
   type FieldDef,
 } from "@/lib/custom-fields";
@@ -227,11 +228,18 @@ export async function writeBoard(
     fieldRows += 1;
     fieldByName.set(key, { id: row.id, name: row.name, type: f.type, options });
   }
-  const fieldValues = (values: Record<string, string | number> | undefined) => {
+  const fieldValues = (values: Record<string, string | number | boolean> | undefined) => {
     const out: { fieldId: string; value: string }[] = [];
     for (const [name, raw] of Object.entries(values ?? {})) {
       const field = fieldByName.get(name.trim().toLowerCase());
       if (!field || out.some((v) => v.fieldId === field.id)) continue;
+      if (field.type === "person") {
+        // A user name, resolved like an assignee: only people who are (or,
+        // on a new board, become) members of the board.
+        const userId = typeof raw === "string" ? member(raw.trim()) : null;
+        if (userId) out.push({ fieldId: field.id, value: userId });
+        continue;
+      }
       const result = normalizeFieldValue(field, raw);
       if (result.ok && result.value !== null) out.push({ fieldId: field.id, value: result.value });
     }
@@ -570,11 +578,14 @@ export async function writeCsvPlan(
     // this guards against a member removed between preview and import).
     const members = await tx.boardMember.findMany({
       where: { boardId, user: { deactivatedAt: null } },
-      select: { userId: true, user: { select: { username: true } } },
+      select: { userId: true, user: { select: { username: true, displayName: true } } },
     });
     const memberIds = new Map(members.map((m) => [m.user.username.toLowerCase(), m.userId]));
 
     const { defs: fieldDefs, created: createdFields } = await csvPlanFields(tx, boardId, plan);
+    // Person fields choose from the board's members (by user name or name).
+    const people = members.map((m) => ({ id: m.userId, name: m.user.displayName || m.user.username, username: m.user.username }));
+    for (const [key, def] of fieldDefs) if (def.type === "person") fieldDefs.set(key, withPeople([def], people)[0]);
     /** A card's planned values as rows, checked once more against the field. */
     const fieldValues = (values: Record<string, string>) => {
       const out: { fieldId: string; value: string }[] = [];

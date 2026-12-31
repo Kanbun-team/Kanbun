@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db-local";
 import { ActionError } from "@/lib/action-result";
-import { isStoredValueValid, toFieldDefs } from "@/lib/custom-fields";
+import { isStoredValueValid, toFieldDefs, type FieldDef } from "@/lib/custom-fields";
+import { withBoardPeople } from "@/server/custom-fields";
 import { removeAttachmentFiles } from "@/server/attachment-storage";
 import { announceBoardChanges, syncGroupBoards, type BoardChange } from "@/server/group-boards";
 
@@ -626,13 +627,15 @@ async function restoreCards(tx: Tx, cards: CardSnapshot[], columnFor: (card: Car
   const keepUser = (id: string | null) => (id && users.has(id) ? id : null);
   // Values of fields deleted (or whose option was removed) since stay out.
   const fieldIds = [...new Set(cards.flatMap((c) => (c.fieldValues ?? []).map((v) => v.fieldId)))];
-  const fields = new Map(
-    toFieldDefs(
-      fieldIds.length
-        ? await tx.boardCustomField.findMany({ where: { id: { in: fieldIds } }, select: { id: true, name: true, type: true, options: true } })
-        : []
-    ).map((f) => [f.id, f])
-  );
+  const fieldRows = fieldIds.length
+    ? await tx.boardCustomField.findMany({ where: { id: { in: fieldIds } }, select: { id: true, boardId: true, name: true, type: true, options: true } })
+    : [];
+  const fields = new Map<string, FieldDef>();
+  // A person value stays only while that person is still on the board.
+  for (const boardId of new Set(fieldRows.map((f) => f.boardId))) {
+    const defs = await withBoardPeople(boardId, toFieldDefs(fieldRows.filter((f) => f.boardId === boardId)), tx);
+    for (const f of defs) fields.set(f.id, f);
+  }
   const keepValue = (v: { fieldId: string; value: string }) => {
     const field = fields.get(v.fieldId);
     return !!field && isStoredValueValid(field, v.value);

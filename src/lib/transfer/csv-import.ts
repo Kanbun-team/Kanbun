@@ -409,15 +409,32 @@ function planFields(
 
 /**
  * One cell for a planned field: its stored form (the option's name for a
- * dropdown), null for an empty cell, or the issue that drops it.
+ * dropdown, the user id or user name for a person), null for an empty cell,
+ * or the issue that drops it. `members` are the board's user names
+ * (lowercase), the choices of a new person field.
  */
 function fieldCell(
   field: PlannedField,
   def: FieldDef | undefined,
-  raw: string
+  raw: string,
+  members: Set<string>
 ): { value: string | null } | { issue: "badFieldValue" | "unknownOption" } {
   if (!raw) return { value: null };
+  const plain = (type: FieldType) => {
+    const result = normalizeFieldValue({ id: field.key, name: field.name, type, options: [] }, raw);
+    return result.ok ? { value: result.value } : { issue: "badFieldValue" as const };
+  };
   switch (field.type) {
+    case "checkbox":
+    case "link":
+      return plain(field.type);
+    case "person": {
+      if (def) {
+        const result = normalizeFieldValue(def, raw);
+        return result.ok ? { value: result.value } : { issue: "unknownOption" };
+      }
+      return members.has(raw.trim().toLowerCase()) ? { value: raw.trim() } : { issue: "unknownOption" };
+    }
     case "number": {
       const n = parseCsvNumber(raw);
       const result = n === null ? null : normalizeFieldValue({ id: field.key, name: field.name, type: "number", options: [] }, n);
@@ -529,7 +546,7 @@ export function planCsvImport(
     const values: Record<string, string> = {};
     for (const field of fields) {
       const raw = unguardField((row[field.column] ?? "").trim());
-      const result = fieldCell(field, field.fieldId ? defs.get(field.fieldId) : undefined, raw);
+      const result = fieldCell(field, field.fieldId ? defs.get(field.fieldId) : undefined, raw, members);
       if ("issue" in result) plan.warnings.push({ line, kind: result.issue, field: field.name, value: raw });
       else if (result.value !== null) values[field.key] = result.value;
     }

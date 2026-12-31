@@ -251,7 +251,7 @@ Phase 10 made moving in easy: copy, import from PLANKA and WeKan, bulk edit and 
    - *Why now:* deferred in Phase 9. Microsoft retired the old Office 365 connector webhooks in 2026 and points everyone at Workflows, which take Adaptive Cards; teams on Microsoft 365 are the ones a self-hosted board most often has to fit into.
    - *Size:* S.
 
-3. [ ] **More custom field types.** Checkbox, link (URL) and person (a member of the board) next to text, number, date and dropdown, everywhere fields already go: the card panel, the card face, the list view column and sort, the filter, saved filters, CSV and JSON import and export, the REST API, the MCP tools and the imports that create fields.
+3. [x] **More custom field types.** Done ([CUSTOM_FIELDS.md](CUSTOM_FIELDS.md#types)). Checkbox, link (URL) and person (a member of the board) next to text, number, date and dropdown, everywhere fields already go: the card panel, the card face, the list view column and sort, the filter, saved filters, CSV and JSON import and export, the REST API, the MCP tools and the imports that create fields.
    - *Why now:* deferred in Phase 9. PLANKA and WeKan both have checkbox and member fields, which the imports in Phase 10 turn into text.
    - *Size:* M.
 

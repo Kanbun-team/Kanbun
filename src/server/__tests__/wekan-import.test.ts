@@ -145,7 +145,7 @@ describe("WeKan import", () => {
     expect(json.fields.map((f: { name: string; type: string }) => [f.name, f.type])).toEqual([
       ["Budget", "number"],
       ["Room", "dropdown"],
-      ["Approved", "text"],
+      ["Approved", "checkbox"],
       ["Delivery", "date"],
       ["Rooms", "text"],
       ["Cost", "text"],
@@ -203,7 +203,7 @@ describe("WeKan import", () => {
     ]);
     expect(Object.fromEntries(card.fieldValues.map((v) => [v.field.name, v.value]))).toMatchObject({
       Budget: "1200",
-      Approved: "Yes",
+      Approved: "true",
       Delivery: "2027-02-01",
     });
 

@@ -19,7 +19,7 @@ import { getFeedInfo } from "@/server/calendar-feeds";
 import BoardShareLink from "@/components/board/BoardShareLink";
 import { getShareLinkInfo } from "@/server/share-links";
 import { isShareExpired } from "@/lib/share-links";
-import { toFieldDefs } from "@/lib/custom-fields";
+import { fieldPeople, toFieldDefs, withPeople } from "@/lib/custom-fields";
 import { boardCardTimes } from "@/server/time-tracking";
 
 export const dynamic = "force-dynamic";
@@ -275,7 +275,7 @@ export default async function BoardPage({
         currentUserId={access.userId}
         members={board.members.map((m) => person(m.user))}
         boardTags={[...tagById.values()]}
-        customFields={toFieldDefs(board.customFields)}
+        customFields={withPeople(toFieldDefs(board.customFields), fieldPeople(board.members.map((m) => m.user)))}
         savedFilters={savedFilters}
         templates={templates}
         renderedAt={renderedAt}

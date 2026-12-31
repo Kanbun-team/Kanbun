@@ -4,7 +4,8 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, Upload } from "lucide-react";
-import { t, type DictKey, type Locale } from "@/lib/i18n";
+import { fieldTypeLabel } from "@/lib/labels";
+import { t, type Locale } from "@/lib/i18n";
 import { MAX_FIELDS_PER_BOARD, type FieldType } from "@/lib/custom-fields";
 import { buttonClass } from "@/components/ui/button";
 import { importErrorMessage, postImport, type ImportFailure } from "./import-errors";
@@ -38,13 +39,6 @@ interface WekanDone {
   files: number;
   unmatchedUsers: string[];
 }
-
-const TYPE_LABEL: Record<FieldType, DictKey> = {
-  text: "customFieldTypeText",
-  number: "customFieldTypeNumber",
-  date: "customFieldTypeDate",
-  dropdown: "customFieldTypeDropdown",
-};
 
 const fill = (s: string, values: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
@@ -218,7 +212,7 @@ export default function WekanImportForm({
             {preview.fields.length > 0 && (
               <p className="text-sm text-ink-muted">
                 {fill(t("wekanFields", locale), {
-                  names: preview.fields.map((f) => `${f.name} (${t(TYPE_LABEL[f.type], locale)})`).join(", "),
+                  names: preview.fields.map((f) => `${f.name} (${fieldTypeLabel(f.type, locale)})`).join(", "),
                 })}
               </p>
             )}

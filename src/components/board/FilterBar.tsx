@@ -63,6 +63,9 @@ export default function FilterBar({
     (isFieldFiltering(filters) ? 1 : 0);
   const field = fieldOptions.find((f) => f.id === filters.fieldId);
   const special = filters.fieldValue === FIELD_FILTER_SET || filters.fieldValue === FIELD_FILTER_EMPTY;
+  // Dropdowns and person fields pick a value from a list; text and links match what is typed.
+  const choice = field?.type === "dropdown" || field?.type === "person";
+  const contains = field?.type === "text" || field?.type === "link";
 
   const selectClass =
     "!py-1 !text-sm w-full rounded-control border border-line-strong bg-transparent";
@@ -175,7 +178,7 @@ export default function FilterBar({
               {field && (
                 <select
                   aria-label={t("filterFieldValue", locale).replace("{name}", field.name)}
-                  value={special || field.type === "dropdown" ? filters.fieldValue : ""}
+                  value={special || choice ? filters.fieldValue : ""}
                   onChange={(e) => setFilters({ ...filters, fieldValue: e.target.value })}
                   className={selectClass}
                 >
@@ -187,14 +190,14 @@ export default function FilterBar({
                   ))}
                 </select>
               )}
-              {field && field.type !== "dropdown" && (
+              {field && !choice && field.type !== "checkbox" && (
                 <input
                   type={field.type === "date" ? "date" : field.type === "number" ? "number" : "search"}
                   step={field.type === "number" ? "any" : undefined}
                   value={special ? "" : filters.fieldValue}
                   onChange={(e) => setFilters({ ...filters, fieldValue: e.target.value })}
-                  placeholder={t(field.type === "text" ? "filterFieldContains" : "filterFieldEquals", locale)}
-                  aria-label={t(field.type === "text" ? "filterFieldContains" : "filterFieldEquals", locale)}
+                  placeholder={t(contains ? "filterFieldContains" : "filterFieldEquals", locale)}
+                  aria-label={t(contains ? "filterFieldContains" : "filterFieldEquals", locale)}
                   className="!py-1 !text-sm w-full"
                 />
               )}

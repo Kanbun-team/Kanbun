@@ -40,7 +40,8 @@ export type ActivityData = {
   /**
    * A custom field's value changed (v1.6). `field` is the field's name and
    * `to` the new value as text (a dropdown's option name, a date as
-   * YYYY-MM-DD), null when it was cleared. `kind` is the field type.
+   * YYYY-MM-DD), null when it was cleared. `kind` is the field type (a
+   * checkbox reads "ticked" or "unticked").
    */
   fieldChanged: { field: string; kind?: string; to: string | null };
   /** The estimate in minutes was set, or cleared (null). v1.7. */
@@ -196,7 +197,8 @@ export function describeActivity(
       case "fieldChanged": {
         const to = str(data, "to");
         values = { field: str(data, "field"), value: data.kind === "date" && to ? formatDeadline(`${to}T00:00:00.000Z`, locale) : to };
-        if (!to) key = "activityFieldCleared";
+        if (data.kind === "checkbox") key = to ? "activityFieldChecked" : "activityFieldUnchecked";
+        else if (!to) key = "activityFieldCleared";
         break;
       }
       case "estimate": {

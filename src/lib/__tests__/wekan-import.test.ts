@@ -17,7 +17,7 @@ function opts(over: Partial<WekanMapOptions> = {}): WekanMapOptions {
     importer: "importer",
     existingFieldNames: new Set(),
     fieldRoom: 20,
-    text: { fallbackName: "WeKan board", swimlaneTag: "Swimlane: {name}", spentNote: "From WeKan", yes: "Yes", no: "No" },
+    text: { fallbackName: "WeKan board", swimlaneTag: "Swimlane: {name}", spentNote: "From WeKan" },
     now: new Date("2026-12-24T10:00:00.000Z"),
     ...over,
   };
@@ -120,7 +120,7 @@ describe("mapWekanBoard", () => {
     expect(board.fields).toEqual([
       { name: "Budget", type: "number", options: [], showOnCard: true },
       { name: "Room", type: "dropdown", options: ["A1", "B2"], showOnCard: false },
-      { name: "Approved", type: "text", options: [], showOnCard: false },
+      { name: "Approved", type: "checkbox", options: [], showOnCard: false },
       { name: "Delivery", type: "date", options: [], showOnCard: false },
       { name: "Rooms", type: "text", options: [], showOnCard: false },
       { name: "Cost", type: "text", options: [], showOnCard: false },
@@ -128,7 +128,7 @@ describe("mapWekanBoard", () => {
     expect(board.columns[0].cards[1].fields).toEqual({
       Budget: 1200,
       Room: "B2",
-      Approved: "Yes",
+      Approved: true,
       Delivery: "2027-02-01",
       Rooms: "A1, B2",
       Cost: "250 EUR",
