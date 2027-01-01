@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.0] - 2027-01-01
+
+Phase 11 of the [roadmap](docs/ROADMAP.md): Open up. Assistants that only connect with OAuth reach the MCP endpoint, chat notifications go to Microsoft Teams, custom fields gain checkbox, link and person types, boards come over from Focalboard, and the PLANKA and WeKan imports bring attached files along. One database migration (OAuth tables).
+
 ### Added
 
 - OAuth sign-in for MCP, Phase 11 item 1 of the [roadmap](docs/ROADMAP.md) ([docs/MCP.md](docs/MCP.md#connecting-with-oauth)):
@@ -568,7 +572,8 @@ Phase 1 of the [roadmap](docs/ROADMAP.md): foundations and trust.
 - Dual licensing: AGPL-3.0 with commercial option, CLA in place.
 - Resilient session handling: stale/invalid JWT cookies are cleared via `/api/auth/clear` instead of crashing.
 
-[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/Kanbun-team/Kanbun/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Kanbun-team/Kanbun/compare/v1.5.0...v1.6.0
