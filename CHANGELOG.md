@@ -25,6 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - The archive's images and attachments are stored as attachments on their cards, within `ATTACHMENT_MAX_MB`; larger or missing files are counted in the preview and left out.
   - People are not matched: the archive names them only by Focalboard id. Person properties are left out and named in the preview, and comments are posted by the importer with "Originally by Focalboard".
   - The archive is checked before anything is written: entry count, unpacked size (at most five times `IMPORT_MAX_MB`), no encryption or ZIP64, archive version 2 or the older JSON lines file. No database migration.
+- Files in the PLANKA and WeKan imports, Phase 11 item 5 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT_PLANKA.md](docs/IMPORT_PLANKA.md), [docs/IMPORT_WEKAN.md](docs/IMPORT_WEKAN.md)):
+  - The PLANKA import downloads each card's attached files after writing the board, with the same sealed access and the same address rules, before it signs out of PLANKA. The WeKan import stores the attachments whose contents are in the export file.
+  - Files up to `ATTACHMENT_MAX_MB` become attachments on their card, by the importer and without a card history entry. Larger files are named at the end of the card's description under "Files left out of the import". The preview counts the files to attach and the ones left out, and the summary says how many were attached.
+  - Kanbun covers are colors, so a card's cover image becomes its first attachment.
+  - The audit entries (`import.planka`, `import.wekan`) count the files attached and left out. No database migration.
 
 ## [1.8.0] - 2026-12-28
 

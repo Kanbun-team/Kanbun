@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
@@ -33,6 +34,7 @@ const FILE = readFileSync(path.join(__dirname, "..", "..", "lib", "__tests__", "
 
 let db: PrismaClient;
 let cleanup: () => Promise<void>;
+let attachmentsDir: string;
 type Who = "owner" | "member" | "observer" | "guest" | "anna" | "bob" | "carl";
 const users = {} as Record<Who, SessionUser>;
 let boardId: string;
@@ -50,6 +52,8 @@ async function post(body: string, query: Record<string, string> = {}) {
 }
 
 beforeAll(async () => {
+  attachmentsDir = mkdtempSync(path.join(tmpdir(), "kanbun-wekan-att-"));
+  process.env.ATTACHMENTS_DIR = attachmentsDir;
   ({ db, cleanup } = createTestDb());
   holder.db = db;
   const people: [Who, string][] = [
@@ -68,6 +72,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  delete process.env.ATTACHMENTS_DIR;
+  rmSync(attachmentsDir, { recursive: true, force: true });
   await cleanup();
 });
 
@@ -139,7 +145,10 @@ describe("WeKan import", () => {
       // anna and bob; carl is a guest, so not let onto a new board.
       members: 2,
       archived: 5,
-      files: 1,
+      files: 2,
+      filesTooLarge: 0,
+      filesMissing: 1,
+      maxFileMb: 10,
       unmatchedUsers: ["@carl", "Zed Unknown (@zed)"],
     });
     expect(json.fields.map((f: { name: string; type: string }) => [f.name, f.type])).toEqual([
@@ -156,7 +165,7 @@ describe("WeKan import", () => {
   it("imports into a new board and writes the audit log", async () => {
     as("member");
     const res = await post(FILE);
-    expect(res.json).toMatchObject({ ok: true, board: { name: "Office move" }, stats: { cards: 3, comments: 2 }, files: 1 });
+    expect(res.json).toMatchObject({ ok: true, board: { name: "Office move" }, stats: { cards: 3, comments: 2 }, files: 2, filesSkipped: 1 });
 
     const board = await db.board.findUniqueOrThrow({
       where: { id: res.json.board.id },
@@ -173,6 +182,7 @@ describe("WeKan import", () => {
                 comments: { orderBy: { createdAt: "asc" } },
                 subtasks: { orderBy: { position: "asc" } },
                 fieldValues: { include: { field: true } },
+                attachments: { orderBy: { createdAt: "asc" } },
               },
             },
           },
@@ -207,13 +217,21 @@ describe("WeKan import", () => {
       Delivery: "2027-02-01",
     });
 
+    // The files in the export, the cover first.
+    expect(card.attachments.map((a) => [a.fileName, a.mimeType, a.uploaderId])).toEqual([
+      ["desk.png", "image/png", users.member.id],
+      ["plan.pdf", "application/pdf", users.member.id],
+    ]);
+    const pdf = card.attachments[1].storageKey;
+    expect(readFileSync(path.join(attachmentsDir, pdf.slice(0, 2), pdf)).toString()).toBe("%PDF-");
+
     // Dropdowns keep the option's id.
     const room = card.fieldValues.find((v) => v.field.name === "Room")!;
     const options = JSON.parse(room.field.options ?? "[]") as { id: string; name: string }[];
     expect(options.find((o) => o.id === room.value)?.name).toBe("B2");
 
     const audit = await db.auditLog.findFirstOrThrow({ where: { action: "import.wekan" } });
-    expect(JSON.parse(audit.details ?? "{}")).toMatchObject({ into: false, cards: 3, archived: 5, files: 1, unmatchedUsers: 2 });
+    expect(JSON.parse(audit.details ?? "{}")).toMatchObject({ into: false, cards: 3, archived: 5, files: 2, filesSkipped: 1, unmatchedUsers: 2 });
   });
 
   it("imports into an existing board for its owner, without changing who is on it", async () => {

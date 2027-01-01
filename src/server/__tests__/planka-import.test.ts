@@ -1,12 +1,16 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { createTestDb } from "./test-db";
-import { PLANKA_API_KEY, PLANKA_PASSWORD, PLANKA_TOTP, startFakePlanka, type FakePlanka } from "./fake-planka";
+import { PLANKA_API_KEY, PLANKA_PASSWORD, PLANKA_PDF, PLANKA_PNG, PLANKA_TOTP, startFakePlanka, type FakePlanka } from "./fake-planka";
 
 // PLANKA import route (docs/IMPORT_PLANKA.md) against a fake PLANKA server
 // on localhost: sign-in steps, the sealed pass, preview, the write into a
-// new or an existing board, sign-out and the audit entry.
+// new or an existing board, the files downloaded onto the cards, sign-out
+// and the audit entry.
 
 type SessionUser = { id: string; username: string; displayName: string; role: string };
 const holder = vi.hoisted(() => ({ db: null as unknown as PrismaClient, user: null as null | SessionUser }));
@@ -35,6 +39,7 @@ type Who = "admin" | "marta" | "owner" | "member" | "guest";
 const users = {} as Record<Who, SessionUser>;
 let boardId: string;
 let planka: FakePlanka;
+let attachmentsDir: string;
 
 function as(who: Who | null) {
   holder.user = who ? users[who] : null;
@@ -52,6 +57,8 @@ async function connect(extra: Record<string, unknown> = {}) {
 }
 
 beforeAll(async () => {
+  attachmentsDir = mkdtempSync(path.join(tmpdir(), "kanbun-planka-att-"));
+  process.env.ATTACHMENTS_DIR = attachmentsDir;
   ({ db, cleanup } = createTestDb());
   holder.db = db;
   const people: [Who, string, string | null][] = [
@@ -69,6 +76,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await cleanup();
+  delete process.env.ATTACHMENTS_DIR;
+  rmSync(attachmentsDir, { recursive: true, force: true });
 });
 
 beforeEach(async () => {
@@ -188,7 +197,10 @@ describe("importing a PLANKA board", () => {
       fields: [{ name: "Contact" }, { name: "Budget" }, { name: "Quarter" }],
       skippedFields: [],
       members: 2,
-      files: 1,
+      // The preview does not download: the file PLANKA lost still counts.
+      files: 3,
+      filesTooLarge: 1,
+      maxFileMb: 10,
       unmatchedUsers: ["Olek Planka (@olek_planka)"],
     });
     expect(await db.board.count()).toBe(1);
@@ -198,14 +210,33 @@ describe("importing a PLANKA board", () => {
   it("imports into a new board, signs out and writes the audit log", async () => {
     const { json } = await connect();
     const res = await post({ action: "import", pass: json.pass, board: "1" });
-    expect(res.json).toMatchObject({ ok: true, board: { name: "Website relaunch" }, stats: { cards: 3, comments: 2 }, files: 1 });
+    // Two files stored; left out: the one over the limit and the one PLANKA lost.
+    expect(res.json).toMatchObject({ ok: true, board: { name: "Website relaunch" }, stats: { cards: 3, comments: 2 }, files: 2, filesSkipped: 2 });
     expect(planka.signedOut).toEqual(["token-1"]);
+    // Downloaded with the token as PLANKA's cookie, before signing out; the
+    // file over the limit is not asked for.
+    const downloads = planka.calls.filter((c) => c.startsWith("GET /attachments/"));
+    expect(downloads).toEqual(["GET /attachments/901/download/logo.png", "GET /attachments/902/download/brief.pdf", "GET /attachments/904/download/old.txt"]);
+    expect(planka.calls.indexOf("DELETE /api/access-tokens/me")).toBeGreaterThan(planka.calls.indexOf(downloads[2]));
 
     const board = await db.board.findUniqueOrThrow({
       where: { id: res.json.board.id },
       include: {
         members: { include: { user: true } },
-        columns: { orderBy: { position: "asc" }, include: { cards: { include: { assignees: { include: { user: true } }, comments: true, fieldValues: { include: { field: true } }, timeEntries: true } } } },
+        columns: {
+          orderBy: { position: "asc" },
+          include: {
+            cards: {
+              include: {
+                assignees: { include: { user: true } },
+                comments: true,
+                fieldValues: { include: { field: true } },
+                timeEntries: true,
+                attachments: { orderBy: { createdAt: "asc" } },
+              },
+            },
+          },
+        },
         customFields: { orderBy: { position: "asc" } },
       },
     });
@@ -228,10 +259,20 @@ describe("importing a PLANKA board", () => {
     expect(card.fieldValues.map((v) => [v.field.name, v.value])).toEqual(
       expect.arrayContaining([["Contact", "Jan Kowalski"]])
     );
+    // The cover first, then the other file; stored by the importer.
+    expect(card.attachments.map((a) => [a.fileName, a.mimeType, a.size, a.uploaderId])).toEqual([
+      ["logo.png", "image/png", PLANKA_PNG.length, users.admin.id],
+      ["Brief.pdf", "application/pdf", PLANKA_PDF.length, users.admin.id],
+    ]);
+    const stored = card.attachments[1].storageKey;
+    expect(readFileSync(path.join(attachmentsDir, stored.slice(0, 2), stored))).toEqual(PLANKA_PDF);
+    // The file over the limit is named on its card.
+    const copy = board.columns[1].cards[0];
+    expect(copy.description).toBe("Files left out of the import (larger than 10 MB):\n\n- Walkthrough.mp4 (900 MB)");
 
     const audit = await db.auditLog.findFirstOrThrow({ where: { action: "import.planka" } });
     const details = JSON.parse(audit.details ?? "{}");
-    expect(details).toMatchObject({ access: "token", into: false, cards: 3, files: 1, unmatchedUsers: 1 });
+    expect(details).toMatchObject({ access: "token", into: false, cards: 3, files: 2, filesSkipped: 2, unmatchedUsers: 1 });
     // The audit log has the host, never the token.
     expect(audit.details).not.toContain("token-");
   });

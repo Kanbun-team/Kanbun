@@ -260,8 +260,9 @@ Phase 10 made moving in easy: copy, import from PLANKA and WeKan, bulk edit and 
    - *As built:* the grouping follows the board view's property when it has one, multi-select options become tags, and card templates come along. Focalboard's archive names people only by id, with no email address, so nobody is matched: person properties are left out and comments are posted by the importer ([IMPORT_FOCALBOARD.md](IMPORT_FOCALBOARD.md)).
    - *Size:* M.
 
-5. [ ] **Files in the PLANKA and WeKan imports.** Attached files come along: downloaded from PLANKA with the same sealed pass during the import, and read from the WeKan export where it includes them, within `ATTACHMENT_MAX_MB`, with the files that do not fit named on the card. Card covers follow their image.
+5. [x] **Files in the PLANKA and WeKan imports.** Done ([IMPORT_PLANKA.md](IMPORT_PLANKA.md#what-is-imported), [IMPORT_WEKAN.md](IMPORT_WEKAN.md#what-comes-over)). Attached files come along: downloaded from PLANKA with the same sealed pass during the import, and read from the WeKan export where it includes them, within `ATTACHMENT_MAX_MB`, with the files that do not fit named on the card. Card covers follow their image.
    - *Why now:* the one thing both imports in Phase 10 leave behind ([IMPORT_PLANKA.md](IMPORT_PLANKA.md), [IMPORT_WEKAN.md](IMPORT_WEKAN.md)); a board that arrives without its files is not fully moved.
+   - *As built:* Kanbun covers are colors, not images, so the cover image becomes the card's first attachment. A file PLANKA can no longer serve is counted as left out in the summary.
    - *Size:* M.
 
 ## Quality bar for every release

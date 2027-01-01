@@ -980,7 +980,6 @@
   "plankaFields": "Campos personalizados, como campos de texto: {names}.",
   "plankaFieldsSkipped": "Um quadro tem no máximo {max} campos personalizados, então estes ficam de fora: {names}.",
   "plankaMembers": "Pessoas que entram no quadro novo: {count}.",
-  "plankaFiles": "Arquivos anexados aos cartões não são copiados ({count}). Links anexados aos cartões vão para a descrição do cartão.",
   "plankaUnmatchedUsers": "Nenhum usuário do Kanbun com o mesmo e-mail ou nome de usuário para: {names}. Eles não são atribuídos, e os comentários deles mantêm o nome.",
   "plankaDone": "Quadro do PLANKA importado em {name}.",
   "plankaDefaultBoardName": "Importação do PLANKA",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Importar do WeKan",
   "wekanIntro": "Envie uma exportação de quadro do WeKan (JSON): listas, raias, cartões, etiquetas, checklists, comentários, campos personalizados e prazos. Você vê o que será importado antes de qualquer gravação. O quadro vira um novo quadro, ou é adicionado a um quadro de que você é dono.",
   "wekanFileLabel": "Exportação de quadro do WeKan (.json)",
-  "wekanFileHint": "No WeKan: menu do quadro, Exportar quadro, JSON. Até {mb} MB; se o arquivo for maior, exporte sem anexos.",
+  "wekanFileHint": "No WeKan: menu do quadro, Export board, JSON. Até {mb} MB com anexos; se o arquivo for maior, exporte sem anexos.",
   "wekanPreviewColumnList": "Lista do WeKan",
   "wekanFields": "Campos personalizados: {names}.",
   "wekanArchived": "Listas, raias e cartões arquivados ficam de fora ({count}).",
-  "wekanFiles": "Arquivos anexados não são copiados ({count}).",
   "wekanUnmatchedUsers": "Nenhum usuário do Kanbun com o mesmo nome de usuário para: {names}. Não são atribuídos, e os comentários mantêm o nome deles.",
   "wekanDone": "Quadro do WeKan importado em {name}.",
   "wekanDefaultBoardName": "Quadro do WeKan",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: na barra lateral, abre o menu do quadro, escolhe Export board archive e usa Importar do Focalboard. Os cartões são agrupados pela propriedade de seleção da vista de quadro, as outras propriedades tornam-se campos personalizados ou etiquetas, e as imagens e ficheiros vêm como anexos. As pessoas não são associadas, porque o arquivo não tem nomes nem endereços de email.",
   "importError_notFocalboard": "Isto não parece um arquivo do Focalboard. Usa Export board archive no Focalboard e escolhe o ficheiro .boardarchive.",
   "importError_focalboardTooManyCards": "Uma importação do Focalboard pode ter no máximo {max} cartões.",
-  "audit_import_focalboard": "Quadro do Focalboard importado"
+  "audit_import_focalboard": "Quadro do Focalboard importado",
+  "importFilesToAttach": "Arquivos para anexar: {count}.",
+  "importFilesTooLarge": "Arquivos maiores que {mb} MB ficam de fora e são citados no cartão ({count}).",
+  "importFilesMissing": "Anexos que não estão na exportação ficam de fora ({count}). Exporte com anexos para trazê-los.",
+  "importDoneFiles": "Arquivos anexados: {count}. De fora: {skipped}.",
+  "importFilesLeftOut": "Arquivos deixados de fora da importação (maiores que {mb} MB):"
 }

@@ -182,3 +182,79 @@ export function requestJson(
     req.end(body);
   });
 }
+
+export interface BytesResult {
+  status: number | null;
+  /** The body of a 200 answer, else null. */
+  bytes: Buffer | null;
+  error: string | null;
+  code: "blocked" | "url" | "timeout" | "network" | "tooLarge" | null;
+}
+
+/**
+ * GETs a file from an address a user typed in (files in the PLANKA import),
+ * with the same guard as requestJson: http(s) only, public addresses only
+ * (unless WEBHOOK_ALLOW_PRIVATE=1), no redirects. The body is kept only for a
+ * 200 answer and only up to `maxBytes`. Never throws.
+ */
+export function requestBytes(
+  rawUrl: string,
+  init: { headers?: Record<string, string>; maxBytes: number; timeoutMs?: number }
+): Promise<BytesResult> {
+  const allowPrivate = allowPrivateTargets();
+  const check = checkWebhookUrl(rawUrl, allowPrivate);
+  if (!check.ok) {
+    return Promise.resolve({ status: null, bytes: null, error: `URL not allowed (${check.reason}).`, code: check.reason === "private" ? "blocked" : "url" });
+  }
+  const url = check.url;
+  const client = url.protocol === "https:" ? https : http;
+  const timeoutMs = init.timeoutMs ?? TIMEOUT_MS;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (r: BytesResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(r);
+    };
+    const req = client.request(url, { method: "GET", lookup: guardedLookup(allowPrivate), headers: { ...init.headers } }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status !== 200) {
+        res.resume();
+        res.on("end", () => done({ status, bytes: null, error: `HTTP ${status}`, code: null }));
+        return;
+      }
+      const declared = Number(res.headers["content-length"]);
+      if (Number.isFinite(declared) && declared > init.maxBytes) {
+        done({ status, bytes: null, error: "The file is too large.", code: "tooLarge" });
+        res.destroy();
+        req.destroy();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      res.on("data", (chunk: Buffer) => {
+        total += chunk.byteLength;
+        if (total > init.maxBytes) {
+          done({ status, bytes: null, error: "The file is too large.", code: "tooLarge" });
+          res.destroy();
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on("end", () => done({ status, bytes: Buffer.concat(chunks), error: null, code: null }));
+      res.on("error", (err) => done({ status, bytes: null, error: err.message.slice(0, 300), code: "network" }));
+    });
+    const timer = setTimeout(() => {
+      done({ status: null, bytes: null, error: `Timed out after ${Math.round(timeoutMs / 1000)} seconds.`, code: "timeout" });
+      req.destroy();
+    }, timeoutMs);
+    req.on("error", (err) => {
+      const blocked = (err as NodeJS.ErrnoException).code === "EBLOCKED";
+      done({ status: null, bytes: null, error: err.message.slice(0, 300), code: blocked ? "blocked" : "network" });
+    });
+    req.end();
+  });
+}

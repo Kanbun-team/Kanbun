@@ -1,6 +1,6 @@
 import { writeCardAttachment } from "@/server/attachment-files";
 
-// Files that come with an import (Focalboard's archive), stored as card
+// Files that come with an import (PLANKA, WeKan, Focalboard), stored as card
 // attachments once the board is written. They cannot be part of the import's
 // database transaction: the bytes go to the attachment store (disk or S3),
 // each with its own row. A file that fails to read or store is counted, not
@@ -56,7 +56,8 @@ export async function storeImportedFiles(input: {
     try {
       bytes = await file.read();
     } catch (err) {
-      console.error("[import files] read", err);
+      // One line: a lost file in the source is expected, not a crash.
+      console.error(`[import files] ${file.fileName}: ${err instanceof Error ? err.message : String(err)}`);
       failed += 1;
       continue;
     }

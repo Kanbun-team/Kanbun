@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PALETTE } from "@/lib/palette";
 import { FIELD_NAME_MAX } from "@/lib/custom-fields";
 import { ESTIMATE_MAX_MINUTES } from "@/lib/time-tracking";
+import { formatMb } from "./file-size";
 import type { ExportBoard, ExportCard, ExportField } from "./format";
 
 // Maps a board read from a PLANKA v2 instance (docs/IMPORT_PLANKA.md) onto
@@ -20,8 +21,11 @@ import type { ExportBoard, ExportCard, ExportField } from "./format";
 // - People are matched by the caller (email, else username); the board's
 //   editors become members and its viewers observers.
 // - Comments keep their author when matched, else "Originally by <name>".
-// - File attachments are not copied; link attachments are added to the end
-//   of the description. A stopwatch's total becomes one time entry.
+// - File attachments are listed in `files` for the server to download after
+//   the board is written (the card's cover first, since Kanbun covers are
+//   colors); files larger than `maxFileBytes` are named at the end of the
+//   description instead. Link attachments are added to the end of the
+//   description. A stopwatch's total becomes one time entry.
 
 const id = z.union([z.string(), z.number()]).transform(String);
 const text = z.string().nullish();
@@ -62,6 +66,7 @@ const boardResponseSchema = z.object({
           createdAt: text,
           commentsTotal: z.number().nullish(),
           stopwatch: z.object({ total: z.number().nullish(), startedAt: text }).nullish(),
+          coverAttachmentId: id.nullish(),
         })
       )
       .default([]),
@@ -82,10 +87,11 @@ const boardResponseSchema = z.object({
     attachments: z
       .array(
         z.object({
+          id: id.nullish(),
           cardId: id,
           type: z.string().nullish(),
           name: text,
-          data: z.object({ url: text }).partial().nullish(),
+          data: z.object({ url: text, size: z.number().nullish() }).partial().nullish(),
         })
       )
       .default([]),
@@ -116,8 +122,26 @@ export interface PlankaMapOptions {
   existingFieldNames: Set<string>;
   /** How many new fields fit. */
   fieldRoom: number;
-  text: { linksHeading: string; stopwatchNote: string; fallbackName: string };
+  /** Files larger than this are named on the card instead of copied. */
+  maxFileBytes: number;
+  text: {
+    linksHeading: string;
+    stopwatchNote: string;
+    fallbackName: string;
+    /** Heading over the files left out, with the size limit filled in. */
+    filesLeftOut: string;
+  };
   now?: Date;
+}
+
+/** A PLANKA file to download once the board is written. */
+export interface PlankaFile {
+  /** The PLANKA card id (the card's `id` in the mapped board). */
+  cardId: string;
+  attachmentId: string;
+  fileName: string;
+  /** The file name as PLANKA's download URL spells it (one encoded path segment). */
+  urlName: string;
 }
 
 export interface PlankaMapResult {
@@ -130,9 +154,12 @@ export interface PlankaMapResult {
     tags: number;
     fields: number;
     members: number;
-    /** File attachments, which are not copied. */
+    /** File attachments to copy. */
     files: number;
+    /** File attachments larger than maxFileBytes, named on their card. */
+    filesTooLarge: number;
   };
+  files: PlankaFile[];
   /** Field names that did not fit on the board. */
   skippedFields: string[];
   /** "Name (@username)" of PLANKA people with no Kanbun account to match. */
@@ -175,6 +202,28 @@ function dateOnly(iso: string | null | undefined): string | null {
 }
 function isoOrNull(iso: string | null | undefined): string | null {
   return iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toISOString() : null;
+}
+
+
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+/** The last path segment of PLANKA's download URL, as it is spelled there. */
+export function plankaUrlName(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const m = path.match(/\/attachments\/[^/]+\/download\/([^/]+)$/);
+  return m && m[1] !== "." && m[1] !== ".." ? m[1] : null;
 }
 
 /** "@[Anna Nowak](123)" (PLANKA's stored mention) -> "@anna". */
@@ -309,7 +358,18 @@ export function mapPlankaBoard(bundle: PlankaBundle, opts: PlankaMapOptions): Pl
 
   const lists = inc.lists.filter((l) => l.type === "active" || l.type === "closed").sort(byPos);
   const listIds = new Set(lists.map((l) => l.id));
-  const stats = { columns: lists.length, cards: 0, comments: 0, checklistItems: 0, tags: tags.length, fields: fields.length, members: 0, files: 0 };
+  const stats = {
+    columns: lists.length,
+    cards: 0,
+    comments: 0,
+    checklistItems: 0,
+    tags: tags.length,
+    fields: fields.length,
+    members: 0,
+    files: 0,
+    filesTooLarge: 0,
+  };
+  const files: PlankaFile[] = [];
   const now = (opts.now ?? new Date()).toISOString();
 
   const cardsByList = new Map<string, ExportCard[]>();
@@ -347,14 +407,38 @@ export function mapPlankaBoard(bundle: PlankaBundle, opts: PlankaMapOptions): Pl
       if (name && content && !(name in values)) values[name] = clip(content, 500);
     }
     const links: string[] = [];
-    for (const a of attachmentsByCard.get(card.id) ?? []) {
-      if (a.type === "link" && a.data?.url && /^https?:\/\//i.test(a.data.url)) {
-        const label = (a.name ?? "").replace(/[[\]]/g, "").trim() || a.data.url;
-        links.push(`- [${label}](${a.data.url.replace(/[()\s]/g, encodeURIComponent)})`);
-      } else stats.files += 1;
+    const leftOut: string[] = [];
+    // The cover first: it is the card's picture in PLANKA.
+    const cardAttachments = [...(attachmentsByCard.get(card.id) ?? [])].sort(
+      (a, b) => Number(!!b.id && b.id === card.coverAttachmentId) - Number(!!a.id && a.id === card.coverAttachmentId)
+    );
+    for (const a of cardAttachments) {
+      if (a.type === "link") {
+        if (a.data?.url && /^https?:\/\//i.test(a.data.url)) {
+          const label = (a.name ?? "").replace(/[[\]]/g, "").trim() || a.data.url;
+          links.push(`- [${label}](${a.data.url.replace(/[()\s]/g, encodeURIComponent)})`);
+        }
+        continue;
+      }
+      if (a.type !== "file" || !a.id) continue;
+      const urlName = plankaUrlName(a.data?.url);
+      const fileName = clip((a.name ?? "").trim() || (urlName ? safeDecode(urlName) : "") || "file", 255);
+      if (!urlName) continue;
+      const size = a.data?.size ?? 0;
+      if (size > opts.maxFileBytes) {
+        stats.filesTooLarge += 1;
+        leftOut.push(`- ${fileName.replace(/[[\]]/g, "")} (${formatMb(size)})`);
+        continue;
+      }
+      stats.files += 1;
+      files.push({ cardId: card.id, attachmentId: a.id, fileName, urlName });
     }
     let description = card.description ? flattenMentions(card.description, mentionName) : "";
-    if (links.length) description = `${description.trimEnd()}${description.trim() ? "\n\n" : ""}${opts.text.linksHeading}\n\n${links.join("\n")}`;
+    const addSection = (heading: string, lines: string[]) => {
+      if (lines.length) description = `${description.trimEnd()}${description.trim() ? "\n\n" : ""}${heading}\n\n${lines.join("\n")}`;
+    };
+    addSection(opts.text.linksHeading, links);
+    addSection(opts.text.filesLeftOut, leftOut);
     const seconds = card.stopwatch?.total ?? 0;
     const minutes = Math.min(ESTIMATE_MAX_MINUTES, Math.round(seconds / 60));
 
@@ -403,5 +487,5 @@ export function mapPlankaBoard(bundle: PlankaBundle, opts: PlankaMapOptions): Pl
       cards: cardsByList.get(l.id) ?? [],
     })),
   };
-  return { board, stats, skippedFields, unmatchedUsers: Array.from(unmatched).sort((a, b) => a.localeCompare(b)) };
+  return { board, stats, files, skippedFields, unmatchedUsers: Array.from(unmatched).sort((a, b) => a.localeCompare(b)) };
 }

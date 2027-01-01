@@ -980,7 +980,6 @@
   "plankaFields": "Trường tùy chỉnh, dưới dạng trường văn bản: {names}.",
   "plankaFieldsSkipped": "Một bảng có tối đa {max} trường tùy chỉnh, nên các trường này bị bỏ qua: {names}.",
   "plankaMembers": "Số người tham gia bảng mới: {count}.",
-  "plankaFiles": "Tệp đính kèm vào thẻ không được sao chép ({count}). Liên kết đính kèm vào thẻ được thêm vào mô tả của thẻ.",
   "plankaUnmatchedUsers": "Không có người dùng Kanbun nào cùng email hoặc tên người dùng cho: {names}. Họ không được giao việc, và bình luận của họ giữ nguyên tên họ.",
   "plankaDone": "Đã nhập bảng PLANKA vào {name}.",
   "plankaDefaultBoardName": "Nhập từ PLANKA",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Nhập từ WeKan",
   "wekanIntro": "Tải lên bản xuất bảng của WeKan (JSON): danh sách, làn, thẻ, nhãn, danh sách việc, bình luận, trường tùy chỉnh và hạn chót. Bạn xem trước những gì sẽ được nhập trước khi có gì được ghi. Bảng trở thành một bảng mới, hoặc được thêm vào một bảng bạn sở hữu.",
   "wekanFileLabel": "Bản xuất bảng WeKan (.json)",
-  "wekanFileHint": "Trong WeKan: menu bảng, Xuất bảng, JSON. Tối đa {mb} MB; nếu tệp lớn hơn, hãy xuất không kèm tệp đính kèm.",
+  "wekanFileHint": "Trong WeKan: menu của bảng, Export board, JSON. Tối đa {mb} MB kể cả tệp đính kèm; nếu tệp lớn hơn, hãy xuất không kèm tệp đính kèm.",
   "wekanPreviewColumnList": "Danh sách WeKan",
   "wekanFields": "Trường tùy chỉnh: {names}.",
   "wekanArchived": "Danh sách, làn và thẻ đã lưu trữ được bỏ qua ({count}).",
-  "wekanFiles": "Tệp đính kèm không được sao chép ({count}).",
   "wekanUnmatchedUsers": "Không có người dùng Kanbun cùng tên người dùng cho: {names}. Họ không được giao, và bình luận của họ giữ nguyên tên.",
   "wekanDone": "Đã nhập bảng WeKan vào {name}.",
   "wekanDefaultBoardName": "Bảng WeKan",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: ở thanh bên, mở menu của bảng, chọn Export board archive và dùng Nhập từ Focalboard. Thẻ được nhóm theo thuộc tính lựa chọn của chế độ xem bảng, các thuộc tính khác thành trường tùy chỉnh hoặc thẻ tag, còn hình ảnh và tệp đi kèm dưới dạng tệp đính kèm. Người không được khớp vì tệp lưu trữ không có tên hay địa chỉ email.",
   "importError_notFocalboard": "Đây có vẻ không phải tệp lưu trữ Focalboard. Dùng Export board archive trong Focalboard và chọn tệp .boardarchive.",
   "importError_focalboardTooManyCards": "Một lần nhập Focalboard chứa tối đa {max} thẻ.",
-  "audit_import_focalboard": "Đã nhập bảng Focalboard"
+  "audit_import_focalboard": "Đã nhập bảng Focalboard",
+  "importFilesToAttach": "Tệp để đính kèm: {count}.",
+  "importFilesTooLarge": "Tệp lớn hơn {mb} MB bị bỏ qua và được ghi tên trên thẻ của nó ({count}).",
+  "importFilesMissing": "Tệp đính kèm không có trong bản xuất bị bỏ qua ({count}). Hãy xuất kèm tệp đính kèm để mang chúng theo.",
+  "importDoneFiles": "Tệp đã đính kèm: {count}. Bị bỏ qua: {skipped}.",
+  "importFilesLeftOut": "Tệp bị bỏ qua khi nhập (lớn hơn {mb} MB):"
 }

@@ -12,8 +12,10 @@ import { MAX_FIELDS_PER_BOARD } from "@/lib/custom-fields";
 import { exportBoardSchema } from "@/lib/transfer/format";
 import { mapWekanBoard, MAX_WEKAN_CARDS, parseWekanFile, WekanFormatError, type WekanUser } from "@/lib/transfer/wekan";
 import { audit } from "@/server/audit";
+import { maxAttachmentBytes } from "@/server/attachment-storage";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import { IMPORT_TX, writeBoard } from "@/server/transfer/import";
+import { storeImportedFiles } from "@/server/transfer/import-files";
 import { fail, maxImportBytes, readTextLimited, sameOrigin, statusOf } from "@/server/transfer/http";
 
 export const runtime = "nodejs";
@@ -102,6 +104,8 @@ export async function POST(req: NextRequest) {
   }
 
   const locale = await getLocale();
+  const maxFile = maxAttachmentBytes();
+  const maxFileMb = Math.round(maxFile / 1024 / 1024);
   const mapped = mapWekanBoard(file, {
     assignable: (w) => {
       const u = match(w);
@@ -115,10 +119,12 @@ export async function POST(req: NextRequest) {
     importer: user.username,
     existingFieldNames,
     fieldRoom: Math.max(0, MAX_FIELDS_PER_BOARD - existingFieldNames.size),
+    maxFileBytes: maxFile,
     text: {
       fallbackName: t("wekanDefaultBoardName", locale),
       swimlaneTag: t("wekanSwimlaneTag", locale),
       spentNote: t("wekanSpentNote", locale),
+      filesLeftOut: t("importFilesLeftOut", locale).replace("{mb}", String(maxFileMb)),
     },
   });
   const parsed = exportBoardSchema.safeParse(mapped.board);
@@ -146,6 +152,9 @@ export async function POST(req: NextRequest) {
       members: boardId ? 0 : mapped.stats.members,
       archived: mapped.stats.archived,
       files: mapped.stats.files,
+      filesTooLarge: mapped.stats.filesTooLarge,
+      filesMissing: mapped.stats.filesMissing,
+      maxFileMb,
       unmatchedUsers: mapped.unmatchedUsers,
     });
   }
@@ -162,6 +171,14 @@ export async function POST(req: NextRequest) {
     console.error("[import wekan]", err);
     return fail("unknown", 500);
   }
+  // Files after the board exists (they cannot be part of its transaction).
+  const stored = await storeImportedFiles({
+    boardId: result.boardId,
+    cardIds: result.cardIds,
+    uploaderId: user.id,
+    files: mapped.files.map((f) => ({ cardId: f.cardId, fileName: f.fileName, read: () => Buffer.from(f.base64, "base64") })),
+  });
+  const filesSkipped = stored.failed + mapped.stats.filesTooLarge + mapped.stats.filesMissing;
 
   await audit({
     action: "import.wekan",
@@ -174,7 +191,8 @@ export async function POST(req: NextRequest) {
       comments: result.stats.comments,
       fields: board.fields.length,
       archived: mapped.stats.archived,
-      files: mapped.stats.files,
+      files: stored.stored,
+      filesSkipped,
       unmatchedUsers: mapped.unmatchedUsers.length,
     },
   });
@@ -194,7 +212,8 @@ export async function POST(req: NextRequest) {
       checklistItems: result.stats.checklistItems,
       tags: result.stats.tags,
     },
-    files: mapped.stats.files,
+    files: stored.stored,
+    filesSkipped,
     unmatchedUsers: mapped.unmatchedUsers,
   });
 }

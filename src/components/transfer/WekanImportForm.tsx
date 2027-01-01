@@ -29,6 +29,9 @@ interface WekanPreview {
   members: number;
   archived: number;
   files: number;
+  filesTooLarge: number;
+  filesMissing: number;
+  maxFileMb: number;
   unmatchedUsers: string[];
 }
 
@@ -37,6 +40,7 @@ interface WekanDone {
   board: { id: string; name: string };
   stats: Stats;
   files: number;
+  filesSkipped: number;
   unmatchedUsers: string[];
 }
 
@@ -225,7 +229,15 @@ export default function WekanImportForm({
             {preview.archived > 0 && (
               <p className="text-sm text-ink-muted">{fill(t("wekanArchived", locale), { count: preview.archived })}</p>
             )}
-            {preview.files > 0 && <p className="text-sm text-ink-muted">{fill(t("wekanFiles", locale), { count: preview.files })}</p>}
+            {preview.files > 0 && <p className="text-sm text-ink-muted">{fill(t("importFilesToAttach", locale), { count: preview.files })}</p>}
+            {preview.filesTooLarge > 0 && (
+              <p className="text-sm text-ink-muted">
+                {fill(t("importFilesTooLarge", locale), { count: preview.filesTooLarge, mb: preview.maxFileMb })}
+              </p>
+            )}
+            {preview.filesMissing > 0 && (
+              <p className="text-sm text-ink-muted">{fill(t("importFilesMissing", locale), { count: preview.filesMissing })}</p>
+            )}
             {unmatched(preview.unmatchedUsers)}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={runImport} disabled={pending} className={buttonClass("primary", "md", "disabled:opacity-60")}>
@@ -247,6 +259,9 @@ export default function WekanImportForm({
           <div className="border border-success/40 bg-success/5 rounded-panel p-4 space-y-3">
             <p className="font-medium">{fill(t("wekanDone", locale), { name: done.board.name })}</p>
             <p className="text-sm text-ink-muted">{fill(t("importSummary", locale), { ...done.stats })}</p>
+            {done.files + done.filesSkipped > 0 && (
+              <p className="text-sm text-ink-muted">{fill(t("importDoneFiles", locale), { count: done.files, skipped: done.filesSkipped })}</p>
+            )}
             {unmatched(done.unmatchedUsers)}
             <Link href={`/tasks/${done.board.id}`} className={buttonClass("primary", "md")}>
               {fill(t("importOpenBoard", locale), { name: done.board.name })}

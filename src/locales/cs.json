@@ -1006,7 +1006,6 @@
   "plankaFields": "Vlastní pole, jako textová pole: {names}.",
   "plankaFieldsSkipped": "Nástěnka může mít nejvýš {max} vlastních polí, proto se tato vynechají: {names}.",
   "plankaMembers": "Lidé, kteří se připojí k nové nástěnce: {count}.",
-  "plankaFiles": "Soubory připojené ke kartám se nekopírují ({count}). Odkazy připojené ke kartám se přidají do popisu karty.",
   "plankaUnmatchedUsers": "Žádný uživatel Kanbunu se stejným e-mailem ani uživatelským jménem pro: {names}. Nebudou přiřazeni a jejich komentáře si ponechají jejich jméno.",
   "plankaDone": "Nástěnka z PLANKY importována do {name}.",
   "plankaDefaultBoardName": "Import z PLANKY",
@@ -1691,11 +1690,10 @@
   "wekanTitle": "Import z WeKanu",
   "wekanIntro": "Nahraj export nástěnky z WeKanu (JSON): seznamy, plavecké dráhy, karty, štítky, kontrolní seznamy, komentáře, vlastní pole a termíny. Než se cokoli zapíše, uvidíš, co se naimportuje. Z nástěnky bude nová nástěnka, nebo se přidá do nástěnky, kterou vlastníš.",
   "wekanFileLabel": "Export nástěnky z WeKanu (.json)",
-  "wekanFileHint": "Ve WeKanu: nabídka nástěnky, Exportovat nástěnku, JSON. Do {mb} MB; je-li soubor větší, exportuj bez příloh.",
+  "wekanFileHint": "Ve WeKanu: nabídka nástěnky, Export board, JSON. Až {mb} MB včetně příloh; je-li soubor větší, exportuj ho bez příloh.",
   "wekanPreviewColumnList": "Seznam ve WeKanu",
   "wekanFields": "Vlastní pole: {names}.",
   "wekanArchived": "Archivované seznamy, dráhy a karty se vynechají ({count}).",
-  "wekanFiles": "Přiložené soubory se nekopírují ({count}).",
   "wekanUnmatchedUsers": "Žádný uživatel Kanbunu se stejným uživatelským jménem pro: {names}. Nebudou přiřazeni a jejich komentáře si ponechají jejich jméno.",
   "wekanDone": "Nástěnka z WeKanu naimportována do {name}.",
   "wekanDefaultBoardName": "Nástěnka z WeKanu",
@@ -1727,5 +1725,10 @@
   "importHelpFocalboard": "Focalboard: v postranním panelu otevři nabídku nástěnky, zvol Export board archive a použij Import z Focalboard. Karty se seskupí podle výběrové vlastnosti zobrazení nástěnky, ostatní vlastnosti se stanou vlastními poli nebo štítky a obrázky a soubory přijdou jako přílohy. Lidé se nepárují, protože archiv neobsahuje jména ani e-mailové adresy.",
   "importError_notFocalboard": "Tohle nevypadá jako archiv Focalboard. Použij ve Focalboard Export board archive a vyber soubor .boardarchive.",
   "importError_focalboardTooManyCards": "Import z Focalboard může obsahovat nejvýše {max} karet.",
-  "audit_import_focalboard": "Nástěnka z Focalboard naimportována"
+  "audit_import_focalboard": "Nástěnka z Focalboard naimportována",
+  "importFilesToAttach": "Soubory k připojení: {count}.",
+  "importFilesTooLarge": "Soubory větší než {mb} MB se vynechají a uvedou se na své kartě ({count}).",
+  "importFilesMissing": "Přílohy, které v exportu nejsou, se vynechají ({count}). Exportuj s přílohami, aby se přenesly.",
+  "importDoneFiles": "Připojené soubory: {count}. Vynechané: {skipped}.",
+  "importFilesLeftOut": "Soubory vynechané při importu (větší než {mb} MB):"
 }

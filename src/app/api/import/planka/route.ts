@@ -12,11 +12,14 @@ import { MAX_FIELDS_PER_BOARD } from "@/lib/custom-fields";
 import { exportBoardSchema } from "@/lib/transfer/format";
 import { mapPlankaBoard, PlankaFormatError, type PlankaUser } from "@/lib/transfer/planka";
 import { audit } from "@/server/audit";
+import { maxAttachmentBytes } from "@/server/attachment-storage";
 import { canManageBoard, loadBoardAccess } from "@/server/board-access";
 import { IMPORT_TX, writeBoard } from "@/server/transfer/import";
+import { storeImportedFiles } from "@/server/transfer/import-files";
 import { fail, readTextLimited, sameOrigin, statusOf } from "@/server/transfer/http";
 import {
   detectPlanka,
+  downloadAttachment,
   fetchBoard,
   listBoards,
   openPass,
@@ -43,7 +46,8 @@ export const dynamic = "force-dynamic";
 //   {"action":"preview","pass":…,"board":<PLANKA board id>,"boardId"?:…}
 //        reads the board and returns the counts, writes nothing
 //   {"action":"import", same as preview}
-//        writes the board, then signs out of PLANKA
+//        writes the board, downloads its files onto the cards, then signs
+//        out of PLANKA
 //   {"action":"cancel","pass":…}   signs out of PLANKA
 //
 // Nothing about the PLANKA access is stored: the pass is sealed with the
@@ -210,6 +214,8 @@ export async function POST(req: NextRequest) {
   }
 
   const locale = await getLocale();
+  const maxFile = maxAttachmentBytes();
+  const maxFileMb = Math.round(maxFile / 1024 / 1024);
   let mapped;
   try {
     mapped = mapPlankaBoard(bundle, {
@@ -225,10 +231,12 @@ export async function POST(req: NextRequest) {
       importer: user.username,
       existingFieldNames,
       fieldRoom: Math.max(0, MAX_FIELDS_PER_BOARD - existingFieldNames.size),
+      maxFileBytes: maxFile,
       text: {
         linksHeading: t("plankaCardLinks", locale),
         stopwatchNote: t("plankaStopwatchNote", locale),
         fallbackName: t("plankaDefaultBoardName", locale),
+        filesLeftOut: t("importFilesLeftOut", locale).replace("{mb}", String(maxFileMb)),
       },
     });
   } catch (err) {
@@ -258,6 +266,8 @@ export async function POST(req: NextRequest) {
       skippedFields: mapped.skippedFields,
       members: boardId ? 0 : mapped.stats.members,
       files: mapped.stats.files,
+      filesTooLarge: mapped.stats.filesTooLarge,
+      maxFileMb,
       unmatchedUsers: mapped.unmatchedUsers,
     });
   }
@@ -274,6 +284,18 @@ export async function POST(req: NextRequest) {
     console.error("[import planka]", err);
     return fail("unknown", 500);
   }
+  // Files, one at a time, after the board exists (they cannot be part of its
+  // transaction). A file that fails to download is counted, not fatal.
+  const stored = await storeImportedFiles({
+    boardId: result.boardId,
+    cardIds: result.cardIds,
+    uploaderId: user.id,
+    files: mapped.files.map((f) => ({
+      cardId: f.cardId,
+      fileName: f.fileName,
+      read: () => downloadAttachment(access, f.attachmentId, f.urlName, maxFile),
+    })),
+  });
   // The token Kanbun signed in for is not needed any more.
   await signOut(access).catch(() => {});
 
@@ -289,7 +311,8 @@ export async function POST(req: NextRequest) {
       columns: result.stats.columns,
       comments: result.stats.comments,
       fields: board.fields.length,
-      files: mapped.stats.files,
+      files: stored.stored,
+      filesSkipped: stored.failed + mapped.stats.filesTooLarge,
       unmatchedUsers: mapped.unmatchedUsers.length,
     },
   });
@@ -309,7 +332,8 @@ export async function POST(req: NextRequest) {
       checklistItems: result.stats.checklistItems,
       tags: result.stats.tags,
     },
-    files: mapped.stats.files,
+    files: stored.stored,
+    filesSkipped: stored.failed + mapped.stats.filesTooLarge,
     unmatchedUsers: mapped.unmatchedUsers,
   });
 }

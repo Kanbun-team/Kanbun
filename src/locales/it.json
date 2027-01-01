@@ -980,7 +980,6 @@
   "plankaFields": "Campi personalizzati, come campi di testo: {names}.",
   "plankaFieldsSkipped": "Una bacheca ha al massimo {max} campi personalizzati, quindi questi vengono esclusi: {names}.",
   "plankaMembers": "Persone che entrano nella nuova bacheca: {count}.",
-  "plankaFiles": "I file allegati alle card non vengono copiati ({count}). I link allegati alle card vengono aggiunti alla loro descrizione.",
   "plankaUnmatchedUsers": "Nessun utente Kanbun con la stessa email o lo stesso nome utente per: {names}. Non vengono assegnati e i loro commenti mantengono il loro nome.",
   "plankaDone": "Bacheca PLANKA importata in {name}.",
   "plankaDefaultBoardName": "Importazione PLANKA",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Importa da WeKan",
   "wekanIntro": "Carica un'esportazione di bacheca di WeKan (JSON): liste, corsie, schede, etichette, checklist, commenti, campi personalizzati e scadenze. Vedi cosa verrà importato prima che venga scritto qualcosa. La bacheca diventa una nuova bacheca, o viene aggiunta a una bacheca di cui sei proprietario.",
   "wekanFileLabel": "Esportazione della bacheca WeKan (.json)",
-  "wekanFileHint": "In WeKan: menu della bacheca, Esporta bacheca, JSON. Fino a {mb} MB; se il file è più grande, esporta senza allegati.",
+  "wekanFileHint": "In WeKan: menu della bacheca, Export board, JSON. Fino a {mb} MB allegati inclusi; se il file è più grande, esportalo senza allegati.",
   "wekanPreviewColumnList": "Lista WeKan",
   "wekanFields": "Campi personalizzati: {names}.",
   "wekanArchived": "Liste, corsie e schede archiviate vengono escluse ({count}).",
-  "wekanFiles": "I file allegati non vengono copiati ({count}).",
   "wekanUnmatchedUsers": "Nessun utente Kanbun con lo stesso nome utente per: {names}. Non vengono assegnati e i loro commenti mantengono il loro nome.",
   "wekanDone": "Bacheca WeKan importata in {name}.",
   "wekanDefaultBoardName": "Bacheca WeKan",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: nella barra laterale apri il menu della bacheca, scegli Export board archive e usa Importa da Focalboard. Le schede vengono raggruppate in base alla proprietà di selezione della vista bacheca, le altre proprietà diventano campi personalizzati o tag, e immagini e file arrivano come allegati. Le persone non vengono abbinate, perché l'archivio non contiene nomi né indirizzi email.",
   "importError_notFocalboard": "Non sembra un archivio Focalboard. Usa Export board archive in Focalboard e scegli il file .boardarchive.",
   "importError_focalboardTooManyCards": "Un'importazione da Focalboard può contenere al massimo {max} schede.",
-  "audit_import_focalboard": "Bacheca Focalboard importata"
+  "audit_import_focalboard": "Bacheca Focalboard importata",
+  "importFilesToAttach": "File da allegare: {count}.",
+  "importFilesTooLarge": "I file più grandi di {mb} MB vengono esclusi e indicati sulla loro scheda ({count}).",
+  "importFilesMissing": "Gli allegati non presenti nell'esportazione vengono esclusi ({count}). Esporta con gli allegati per portarli con te.",
+  "importDoneFiles": "File allegati: {count}. Esclusi: {skipped}.",
+  "importFilesLeftOut": "File esclusi dall'importazione (più grandi di {mb} MB):"
 }

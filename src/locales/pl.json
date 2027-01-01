@@ -1006,7 +1006,6 @@
   "plankaFields": "Pola własne, jako pola tekstowe: {names}.",
   "plankaFieldsSkipped": "Tablica może mieć najwyżej {max} pól własnych, więc te zostaną pominięte: {names}.",
   "plankaMembers": "Osoby, które dołączą do nowej tablicy: {count}.",
-  "plankaFiles": "Pliki dołączone do kart nie są kopiowane ({count}). Linki dołączone do kart trafiają do opisu karty.",
   "plankaUnmatchedUsers": "Brak użytkownika Kanbun z tym samym adresem e-mail ani nazwą użytkownika dla: {names}. Nie zostaną przypisani, a ich komentarze zachowają ich nazwisko.",
   "plankaDone": "Tablica z PLANKI zaimportowana do {name}.",
   "plankaDefaultBoardName": "Import z PLANKI",
@@ -1691,11 +1690,10 @@
   "wekanTitle": "Import z WeKan",
   "wekanIntro": "Wgraj eksport tablicy z WeKan (JSON): listy, tory, karty, etykiety, listy kontrolne, komentarze, pola niestandardowe i terminy. Zanim cokolwiek zostanie zapisane, zobaczysz, co zostanie zaimportowane. Tablica staje się nową tablicą albo trafia do tablicy, której jesteś właścicielem.",
   "wekanFileLabel": "Eksport tablicy z WeKan (.json)",
-  "wekanFileHint": "W WeKan: menu tablicy, Eksportuj tablicę, JSON. Do {mb} MB; jeśli plik jest większy, wyeksportuj bez załączników.",
+  "wekanFileHint": "W WeKan: menu tablicy, Export board, JSON. Do {mb} MB razem z załącznikami; jeśli plik jest większy, wyeksportuj go bez załączników.",
   "wekanPreviewColumnList": "Lista w WeKan",
   "wekanFields": "Pola niestandardowe: {names}.",
   "wekanArchived": "Zarchiwizowane listy, tory i karty są pomijane ({count}).",
-  "wekanFiles": "Załączone pliki nie są kopiowane ({count}).",
   "wekanUnmatchedUsers": "Brak użytkownika Kanbun o tej samej nazwie dla: {names}. Nie zostaną przypisani, a ich komentarze zachowają ich nazwę.",
   "wekanDone": "Tablica z WeKan zaimportowana do {name}.",
   "wekanDefaultBoardName": "Tablica z WeKan",
@@ -1727,5 +1725,10 @@
   "importHelpFocalboard": "Focalboard: na pasku bocznym otwórz menu tablicy, wybierz Export board archive i użyj Import z Focalboard. Karty są grupowane według właściwości wyboru z widoku tablicy, pozostałe właściwości stają się polami własnymi lub tagami, a obrazy i pliki trafiają jako załączniki. Osoby nie są dopasowywane, bo archiwum nie zawiera imion ani adresów e-mail.",
   "importError_notFocalboard": "To nie wygląda na archiwum Focalboard. Użyj Export board archive w Focalboard i wybierz plik .boardarchive.",
   "importError_focalboardTooManyCards": "Import z Focalboard może zawierać najwyżej {max} kart.",
-  "audit_import_focalboard": "Zaimportowano tablicę z Focalboard"
+  "audit_import_focalboard": "Zaimportowano tablicę z Focalboard",
+  "importFilesToAttach": "Pliki do załączenia: {count}.",
+  "importFilesTooLarge": "Pliki większe niż {mb} MB zostaną pominięte i wymienione na swojej karcie ({count}).",
+  "importFilesMissing": "Załączniki, których nie ma w eksporcie, zostaną pominięte ({count}). Wyeksportuj z załącznikami, żeby je przenieść.",
+  "importDoneFiles": "Załączone pliki: {count}. Pominięte: {skipped}.",
+  "importFilesLeftOut": "Pliki pominięte przy imporcie (większe niż {mb} MB):"
 }
