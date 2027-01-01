@@ -19,6 +19,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - They work everywhere fields already go: the card panel (a checkbox, a link field with a button to open it, a member picker), the card face, the list view and its sorting, the board filter and saved filters, the card history ("Marta ticked Approved"), the REST API (`true`, the URL, the user id; a person is also written by user name, and `field[Approved]=false` finds unticked cards), JSON and CSV export and import (a person by user name), share links (a person field names only the people its cards show) and the trash.
   - The WeKan import keeps checkbox fields as checkboxes instead of turning them into "Yes" or "No" text.
   - No database migration. Files exported with these field types need Kanbun 1.9 to import.
+- Import from Focalboard, Phase 11 item 4 of the [roadmap](docs/ROADMAP.md) ([docs/IMPORT_FOCALBOARD.md](docs/IMPORT_FOCALBOARD.md)):
+  - **Boards, Import**, section **Import from Focalboard**: upload a `.boardarchive` (the board's menu, Export board archive), pick the board when the archive holds several, see a preview, and import it into a new board or a board you manage. In the audit log as `import.focalboard`.
+  - Cards are grouped into columns by the board view's select property, with a "No *property*" column for cards without a value. Other select properties become dropdown fields, multi-select options tags, and text, email, phone, number, date, checkbox and URL properties fields of the matching type. Card content becomes the description (Markdown text, headings, list items, quotes, dividers) and the checklist (checkboxes); comments and card templates come along.
+  - The archive's images and attachments are stored as attachments on their cards, within `ATTACHMENT_MAX_MB`; larger or missing files are counted in the preview and left out.
+  - People are not matched: the archive names them only by Focalboard id. Person properties are left out and named in the preview, and comments are posted by the importer with "Originally by Focalboard".
+  - The archive is checked before anything is written: entry count, unpacked size (at most five times `IMPORT_MAX_MB`), no encryption or ZIP64, archive version 2 or the older JSON lines file. No database migration.
 
 ## [1.8.0] - 2026-12-28
 

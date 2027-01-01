@@ -62,6 +62,7 @@ export type AuditAction =
   | "import.jira"
   | "import.planka"
   | "import.wekan"
+  | "import.focalboard"
   | "export.board"
   | "export.full"
   | "backup.download"

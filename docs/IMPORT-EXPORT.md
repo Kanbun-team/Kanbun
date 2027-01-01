@@ -1,6 +1,6 @@
 # Import, export and backup
 
-Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), a PLANKA 2 instance ([IMPORT_PLANKA.md](IMPORT_PLANKA.md)), WeKan ([IMPORT_WEKAN.md](IMPORT_WEKAN.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
+Kanbun can bring boards in from Trello, Jira ([IMPORT_JIRA.md](IMPORT_JIRA.md)), a PLANKA 2 instance ([IMPORT_PLANKA.md](IMPORT_PLANKA.md)), WeKan ([IMPORT_WEKAN.md](IMPORT_WEKAN.md)), Focalboard ([IMPORT_FOCALBOARD.md](IMPORT_FOCALBOARD.md)), CSV files and its own exports, and can export boards and the whole instance. Admins can also download a full backup, or have the same backup written on a schedule to a folder or the S3 bucket. Every import, export and backup is recorded in the admin audit log.
 
 ## Copying a card or a board
 
@@ -50,6 +50,10 @@ PLANKA has no board export, so Kanbun reads the board from the PLANKA instance i
 ### From WeKan
 
 WeKan's board JSON export (board menu, **Export board**, **JSON**) has its own section on the same page, **Import from WeKan**, with the same preview, and can go into a new board or a board you own. Swimlanes become tags, people are matched by username. See [IMPORT_WEKAN.md](IMPORT_WEKAN.md).
+
+### From Focalboard
+
+A Focalboard board archive (`.boardarchive`, from **Export board archive** in the board's menu) has its own section, **Import from Focalboard**, with the same preview. Cards are grouped into columns by the board view's select property, the other properties become custom fields or tags, card content becomes the description and checklist, and the archive's images and files become attachments. People are not matched, since the archive has no names or email addresses. See [IMPORT_FOCALBOARD.md](IMPORT_FOCALBOARD.md).
 
 ### From a Kanbun export
 
