@@ -980,7 +980,6 @@
   "plankaFields": "Campos personalizados, como campos de texto: {names}.",
   "plankaFieldsSkipped": "Un tablero tiene como máximo {max} campos personalizados, así que estos se quedan fuera: {names}.",
   "plankaMembers": "Personas que se unen al tablero nuevo: {count}.",
-  "plankaFiles": "Los archivos adjuntos a las tarjetas no se copian ({count}). Los enlaces adjuntos a las tarjetas se añaden a su descripción.",
   "plankaUnmatchedUsers": "No hay usuario de Kanbun con el mismo correo o nombre de usuario para: {names}. No se asignan, y sus comentarios conservan su nombre.",
   "plankaDone": "Tablero de PLANKA importado en {name}.",
   "plankaDefaultBoardName": "Importación de PLANKA",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Importar desde WeKan",
   "wekanIntro": "Sube una exportación de tablero de WeKan (JSON): listas, carriles, tarjetas, etiquetas, listas de comprobación, comentarios, campos personalizados y fechas límite. Ves lo que se importará antes de que se escriba nada. El tablero se convierte en un tablero nuevo o se añade a un tablero del que eres propietario.",
   "wekanFileLabel": "Exportación de tablero de WeKan (.json)",
-  "wekanFileHint": "En WeKan: menú del tablero, Exportar tablero, JSON. Hasta {mb} MB; si el archivo es más grande, exporta sin adjuntos.",
+  "wekanFileHint": "En WeKan: menú del tablero, Export board, JSON. Hasta {mb} MB con adjuntos incluidos; si el archivo es mayor, expórtalo sin adjuntos.",
   "wekanPreviewColumnList": "Lista de WeKan",
   "wekanFields": "Campos personalizados: {names}.",
   "wekanArchived": "Las listas, carriles y tarjetas archivados se omiten ({count}).",
-  "wekanFiles": "Los archivos adjuntos no se copian ({count}).",
   "wekanUnmatchedUsers": "No hay usuario de Kanbun con el mismo nombre de usuario para: {names}. No se asignan, y sus comentarios conservan su nombre.",
   "wekanDone": "Tablero de WeKan importado en {name}.",
   "wekanDefaultBoardName": "Tablero de WeKan",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: en la barra lateral, abre el menú del tablero, elige Export board archive y usa Importar desde Focalboard. Las tarjetas se agrupan por la propiedad de selección de la vista de tablero, las demás propiedades se convierten en campos personalizados o etiquetas, y las imágenes y archivos llegan como adjuntos. Las personas no se emparejan, porque el archivo no tiene nombres ni direcciones de correo.",
   "importError_notFocalboard": "Esto no parece un archivo de Focalboard. Usa Export board archive en Focalboard y elige el archivo .boardarchive.",
   "importError_focalboardTooManyCards": "Una importación de Focalboard puede tener como máximo {max} tarjetas.",
-  "audit_import_focalboard": "Tablero de Focalboard importado"
+  "audit_import_focalboard": "Tablero de Focalboard importado",
+  "importFilesToAttach": "Archivos para adjuntar: {count}.",
+  "importFilesTooLarge": "Los archivos de más de {mb} MB se dejan fuera y se nombran en su tarjeta ({count}).",
+  "importFilesMissing": "Los adjuntos que no están en la exportación se dejan fuera ({count}). Exporta con adjuntos para traerlos.",
+  "importDoneFiles": "Archivos adjuntados: {count}. Dejados fuera: {skipped}.",
+  "importFilesLeftOut": "Archivos dejados fuera de la importación (más de {mb} MB):"
 }

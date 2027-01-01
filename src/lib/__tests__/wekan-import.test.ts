@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { exportBoardSchema } from "@/lib/transfer/format";
-import { mapWekanBoard, parseWekanFile, WekanFormatError, wekanColor, type WekanMapOptions } from "@/lib/transfer/wekan";
+import { base64Size, mapWekanBoard, parseWekanFile, WekanFormatError, wekanColor, type WekanMapOptions } from "@/lib/transfer/wekan";
 
 // The WeKan mapper (docs/IMPORT_WEKAN.md) on a file shaped like WeKan's own
 // board export (models/exporter.js), including the parts Kanbun ignores.
@@ -17,7 +17,8 @@ function opts(over: Partial<WekanMapOptions> = {}): WekanMapOptions {
     importer: "importer",
     existingFieldNames: new Set(),
     fieldRoom: 20,
-    text: { fallbackName: "WeKan board", swimlaneTag: "Swimlane: {name}", spentNote: "From WeKan" },
+    maxFileBytes: 10 * 1024 * 1024,
+    text: { fallbackName: "WeKan board", swimlaneTag: "Swimlane: {name}", spentNote: "From WeKan", filesLeftOut: "Files left out (over {mb} MB):" },
     now: new Date("2026-12-24T10:00:00.000Z"),
     ...over,
   };
@@ -152,8 +153,25 @@ describe("mapWekanBoard", () => {
     expect(unmatchedUsers).toEqual(["Zed Unknown (@zed)"]);
   });
 
-  it("counts attachments, which are not copied", () => {
-    expect(map().stats.files).toBe(1);
+  it("lists the files in the export, the cover first, and counts the ones without contents", () => {
+    const { files, stats } = map();
+    // t4 is on an archived card, t5 is the board's background.
+    expect(files.map((f) => [f.cardId, f.fileName])).toEqual([
+      ["c1", "desk.png"],
+      ["c1", "plan.pdf"],
+    ]);
+    expect(Buffer.from(files[1].base64, "base64").toString()).toBe("%PDF-");
+    expect(stats).toMatchObject({ files: 2, filesTooLarge: 0, filesMissing: 1 });
+  });
+
+  it("names files over the size limit on their card", () => {
+    const { files, stats, board } = map({ maxFileBytes: 10 });
+    expect(files.map((f) => f.fileName)).toEqual(["plan.pdf"]);
+    expect(stats.filesTooLarge).toBe(1);
+    const card = board.columns[0].cards.find((c) => c.title === "Order desks")!;
+    expect(card.description).toMatch(/\n\nFiles left out \(over \{mb\} MB\):\n\n- desk\.png \(0 MB\)$/);
+    expect(base64Size("JVBERi0=")).toBe(5);
+    expect(base64Size("aGk=")).toBe(2);
   });
 
   it("gives an empty board one column", () => {

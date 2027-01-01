@@ -20,6 +20,13 @@ export interface FakePlankaOptions {
   emails?: boolean;
 }
 
+/** A real 1x1 PNG, served as the cover image. */
+export const PLANKA_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64"
+);
+export const PLANKA_PDF = Buffer.from("%PDF-1.4 brief");
+
 const users = [
   { id: "100", name: "Ada Admin", username: "admin", email: "admin@example.com" },
   { id: "101", name: "Marta Nowak", username: "marta", email: "marta@example.com" },
@@ -59,6 +66,7 @@ export function plankaBoardAnswer(emails = false) {
           isDueCompleted: false,
           stopwatch: { startedAt: null, total: 5400 },
           commentsTotal: 2,
+          coverAttachmentId: "901",
           createdAt: "2026-11-02T09:00:00.000Z",
         },
         {
@@ -121,8 +129,12 @@ export function plankaBoardAnswer(emails = false) {
       ],
       users: users.map((u) => (emails ? u : { ...u, email: undefined })),
       attachments: [
-        { id: "at1", cardId: "c1", type: "link", name: "Moodboard", data: { url: "https://example.com/mood" } },
-        { id: "at2", cardId: "c1", type: "file", name: "logo.png", data: { url: "http://planka/attachments/at2/download/logo.png" } },
+        { id: "900", cardId: "c1", type: "link", name: "Moodboard", data: { url: "https://example.com/mood" } },
+        { id: "902", cardId: "c1", type: "file", name: "Brief.pdf", data: { url: "http://planka/attachments/902/download/brief.pdf", size: PLANKA_PDF.length, mimeType: "application/pdf" } },
+        { id: "901", cardId: "c1", type: "file", name: "logo.png", data: { url: "http://planka/attachments/901/download/logo.png", size: PLANKA_PNG.length, mimeType: "image/png" } },
+        { id: "903", cardId: "c2", type: "file", name: "Walkthrough.mp4", data: { url: "http://planka/attachments/903/download/walkthrough.mp4", size: 900 * 1024 * 1024, mimeType: "video/mp4" } },
+        // Gone from PLANKA's storage: the download answers 404.
+        { id: "904", cardId: "c3", type: "file", name: "old.txt", data: { url: "http://planka/attachments/904/download/old.txt", size: 10, mimeType: "text/plain" } },
       ],
       projects: [{ id: "10", name: "Marketing" }],
     },
@@ -199,6 +211,17 @@ export async function startFakePlanka(opts: FakePlankaOptions = {}): Promise<Fak
         return issue();
       }
       if (route === "POST /api/access-tokens/revoke-pending-token") return json(200, { item: null });
+
+      // Files are served outside /api; PLANKA reads the token from a cookie there.
+      const file = /^GET \/attachments\/(\d+)\/download\/([^/]+)$/.exec(route);
+      if (file) {
+        const cookie = /(?:^|;\s*)accessToken=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+        if (!((cookie && valid.has(cookie)) || req.headers["x-api-key"] === PLANKA_API_KEY)) return json(404, { code: "E_NOT_FOUND" });
+        const body = file[1] === "901" && file[2] === "logo.png" ? PLANKA_PNG : file[1] === "902" && file[2] === "brief.pdf" ? PLANKA_PDF : null;
+        if (!body) return json(404, { code: "E_NOT_FOUND" });
+        res.writeHead(200, { "Content-Type": file[1] === "901" ? "image/png" : "application/pdf", "Content-Length": body.length });
+        return res.end(body);
+      }
 
       const bearer = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
       const authed = (bearer && valid.has(bearer)) || req.headers["x-api-key"] === PLANKA_API_KEY;

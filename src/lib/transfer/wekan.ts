@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PALETTE } from "@/lib/palette";
 import { FIELD_NAME_MAX, FIELD_OPTION_MAX, MAX_FIELD_OPTIONS } from "@/lib/custom-fields";
 import { ESTIMATE_MAX_MINUTES } from "@/lib/time-tracking";
+import { formatMb } from "./file-size";
 import type { ExportBoard, ExportCard, ExportField } from "./format";
 
 // Maps WeKan's board JSON export (`_format: "wekan-board-1.0.0"`, from the
@@ -26,8 +27,11 @@ import type { ExportBoard, ExportCard, ExportField } from "./format";
 //   Board members that WeKan lets only comment (or only read) become
 //   observers, the others members.
 // - Comments keep their author when matched, else "Originally by <name>".
-// - Attachments are not copied (the preview counts them); spent time becomes
-//   one time entry for the importer.
+// - Attachments whose contents are in the export (WeKan leaves them out when
+//   exported "without attachments") are listed in `files` for the server to
+//   store after the board is written, the card's cover first (Kanbun covers
+//   are colors). Files larger than `maxFileBytes` are named at the end of the
+//   description instead. Spent time becomes one time entry for the importer.
 
 export const MAX_WEKAN_CARDS = 5000;
 
@@ -84,6 +88,7 @@ const wekanSchema = z.object({
         userId: id.nullish(),
         spentTime: z.number().nullish(),
         customFields: z.array(z.object({ _id: id, value: z.unknown() })).nullish(),
+        coverId: id.nullish(),
       })
     )
     .default([]),
@@ -113,6 +118,33 @@ const wekanSchema = z.object({
     .default([]),
   attachments: z.array(z.unknown()).default([]),
 });
+
+// Read one at a time, so one odd attachment does not turn the file away.
+const attachmentSchema = z.object({
+  _id: id,
+  cardId: id.nullish(),
+  source: text,
+  name: text,
+  type: text,
+  file: z.string().nullish(),
+});
+
+/** A file from the export to store once the board is written. */
+export interface WekanFile {
+  /** The WeKan card id (the card's `id` in the mapped board). */
+  cardId: string;
+  fileName: string;
+  /** The contents, base64 as in the export. */
+  base64: string;
+}
+
+/** Bytes that a base64 string decodes to. */
+export function base64Size(b64: string): number {
+  const len = b64.length;
+  const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((len * 3) / 4) - pad);
+}
+
 
 export type WekanBoardFile = z.output<typeof wekanSchema>;
 export type WekanUser = WekanBoardFile["users"][number];
@@ -195,11 +227,15 @@ export interface WekanMapOptions {
   existingFieldNames: Set<string>;
   /** How many new fields fit. */
   fieldRoom: number;
+  /** Files larger than this are named on the card instead of copied. */
+  maxFileBytes: number;
   text: {
     fallbackName: string;
     /** "Swimlane: {name}" */
     swimlaneTag: string;
     spentNote: string;
+    /** Heading over the files left out, with the size limit filled in. */
+    filesLeftOut: string;
   };
   now?: Date;
 }
@@ -216,9 +252,14 @@ export interface WekanMapResult {
     members: number;
     /** Archived lists, swimlanes and cards, which are left out. */
     archived: number;
-    /** Attached files, which are not copied. */
+    /** Attached files to store. */
     files: number;
+    /** Attached files larger than maxFileBytes, named on their card. */
+    filesTooLarge: number;
+    /** Attachments whose contents are not in the export. */
+    filesMissing: number;
   };
+  files: WekanFile[];
   /** Field names that did not fit on the board. */
   skippedFields: string[];
   /** "Name (@username)" of WeKan people with no Kanbun account to match. */
@@ -382,8 +423,18 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
     fields: fields.length,
     members: 0,
     archived: file.lists.length - lists.length + archivedSwimlanes.size,
-    files: file.attachments.length,
+    /** Files to store. */
+    files: 0,
+    /** Files larger than maxFileBytes, named on their card. */
+    filesTooLarge: 0,
+    /** Attachments whose contents are not in the export. */
+    filesMissing: 0,
   };
+  const files: WekanFile[] = [];
+  const attachments = file.attachments
+    .map((a) => attachmentSchema.safeParse(a))
+    .flatMap((r) => (r.success && r.data.cardId && r.data.source !== "board-background" ? [r.data] : []));
+  const attachmentsByCard = group(attachments, (a) => a.cardId!);
   const now = (opts.now ?? new Date()).toISOString();
 
   const live = file.cards.filter((card) => {
@@ -435,6 +486,28 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
       if (value !== null) values[target.field.name] = value;
     }
     const minutes = Math.min(ESTIMATE_MAX_MINUTES, Math.round((card.spentTime ?? 0) * 60));
+    const leftOut: string[] = [];
+    const cardAttachments = [...(attachmentsByCard.get(card._id) ?? [])].sort(
+      (a, b) => Number(b._id === card.coverId) - Number(a._id === card.coverId)
+    );
+    for (const a of cardAttachments) {
+      const fileName = clip((a.name ?? "").trim() || "file", 255);
+      const b64 = (a.file ?? "").replace(/\s/g, "");
+      if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
+        stats.filesMissing += 1;
+        continue;
+      }
+      const size = base64Size(b64);
+      if (size > opts.maxFileBytes) {
+        stats.filesTooLarge += 1;
+        leftOut.push(`- ${fileName.replace(/[[\]]/g, "")} (${formatMb(size)})`);
+        continue;
+      }
+      stats.files += 1;
+      files.push({ cardId: card._id, fileName, base64: b64 });
+    }
+    let description = card.description?.trim() ? card.description : "";
+    if (leftOut.length) description = `${description.trimEnd()}${description ? "\n\n" : ""}${opts.text.filesLeftOut}\n\n${leftOut.join("\n")}`;
 
     stats.cards += 1;
     stats.comments += comments.length;
@@ -443,7 +516,7 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
     list.push({
       id: card._id,
       title: clip(card.title.trim() || "Untitled", 500),
-      description: card.description?.trim() ? clip(card.description, 50_000) : null,
+      description: description ? clip(description, 50_000) : null,
       priority: "normal",
       coverColor: card.color && WEKAN_COLORS.has(card.color) ? wekanColor(card.color) : null,
       deadline: dateOnly(card.dueAt),
@@ -488,5 +561,5 @@ export function mapWekanBoard(file: WekanBoardFile, opts: WekanMapOptions): Weka
       return { name: clip(l.title.trim() || "Untitled", 80), wipLimit: wip, cards: cardsByList.get(l._id) ?? [] };
     }),
   };
-  return { board, stats, skippedFields, unmatchedUsers: Array.from(unmatched).sort((a, b) => a.localeCompare(b)) };
+  return { board, stats, files, skippedFields, unmatchedUsers: Array.from(unmatched).sort((a, b) => a.localeCompare(b)) };
 }

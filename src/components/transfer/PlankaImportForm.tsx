@@ -33,6 +33,8 @@ interface PlankaPreview {
   skippedFields: string[];
   members: number;
   files: number;
+  filesTooLarge: number;
+  maxFileMb: number;
   unmatchedUsers: string[];
 }
 interface PlankaDone {
@@ -40,6 +42,7 @@ interface PlankaDone {
   board: { id: string; name: string };
   stats: Stats;
   files: number;
+  filesSkipped: number;
   unmatchedUsers: string[];
 }
 
@@ -427,7 +430,12 @@ export default function PlankaImportForm({
               </p>
             )}
             {preview.members > 0 && <p className="text-sm text-ink-muted">{fill(t("plankaMembers", locale), { count: preview.members })}</p>}
-            {preview.files > 0 && <p className="text-sm text-ink-muted">{fill(t("plankaFiles", locale), { count: preview.files })}</p>}
+            {preview.files > 0 && <p className="text-sm text-ink-muted">{fill(t("importFilesToAttach", locale), { count: preview.files })}</p>}
+            {preview.filesTooLarge > 0 && (
+              <p className="text-sm text-ink-muted">
+                {fill(t("importFilesTooLarge", locale), { count: preview.filesTooLarge, mb: preview.maxFileMb })}
+              </p>
+            )}
             {preview.unmatchedUsers.length > 0 && (
               <p className="text-sm text-ink-muted">{fill(t("plankaUnmatchedUsers", locale), { names: preview.unmatchedUsers.join(", ") })}</p>
             )}
@@ -447,7 +455,9 @@ export default function PlankaImportForm({
           <div className="border border-success/40 bg-success/5 rounded-panel p-4 space-y-3">
             <p className="font-medium">{fill(t("plankaDone", locale), { name: done.board.name })}</p>
             <p className="text-sm text-ink-muted">{fill(t("importSummary", locale), { ...done.stats })}</p>
-            {done.files > 0 && <p className="text-sm text-ink-muted">{fill(t("plankaFiles", locale), { count: done.files })}</p>}
+            {done.files + done.filesSkipped > 0 && (
+              <p className="text-sm text-ink-muted">{fill(t("importDoneFiles", locale), { count: done.files, skipped: done.filesSkipped })}</p>
+            )}
             {done.unmatchedUsers.length > 0 && (
               <p className="text-sm text-ink-muted">{fill(t("plankaUnmatchedUsers", locale), { names: done.unmatchedUsers.join(", ") })}</p>
             )}

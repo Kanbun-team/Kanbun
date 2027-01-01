@@ -10,14 +10,14 @@ This is Phase 10 item 4 of the [roadmap](ROADMAP.md).
 2. Open the board menu (the hamburger icon), choose **Export board**, then **JSON**.
 3. Save the file.
 
-The file can hold the attachments' contents, which makes it large. Kanbun does not copy attachments, so if the file is bigger than the import limit (`IMPORT_MAX_MB`, 20 MB by default), export it again without attachments.
+The file holds the attachments' contents unless you export without them, which makes it large. Kanbun copies the attachments in the file; if it is bigger than the import limit (`IMPORT_MAX_MB`, 20 MB by default), export it again without attachments, or ask your admin to raise the limit.
 
 ## Import into Kanbun
 
 1. Go to **Boards**, **Import**, section **Import from WeKan**.
 2. Choose the file, and where it goes: **A new board** (anyone but guests), or a board you own (owners and admins of that board).
-3. **Preview** shows the board's name, how many cards, columns, checklist items, comments and tags will come in, each list and whether it becomes a new column or goes into one the board has (same name), the custom fields, who joins the new board, how many archived things are left out, how many files are not copied, and the WeKan people with no Kanbun account.
-4. **Import** writes it in one go and links to the board.
+3. **Preview** shows the board's name, how many cards, columns, checklist items, comments and tags will come in, each list and whether it becomes a new column or goes into one the board has (same name), the custom fields, who joins the new board, how many archived things are left out, how many files come along, how many are too large or not in the file, and the WeKan people with no Kanbun account.
+4. **Import** writes it in one go, then stores the files on their cards, and links to the board.
 
 Each import is in the audit log (`import.wekan`), with the counts.
 
@@ -37,8 +37,10 @@ Each import is in the audit log (`import.wekan`), with the counts.
 | Custom fields | Number, date, dropdown and checkbox fields keep their type (dropdown options too; a checkbox that is not ticked has no value). Text, currency, multi-select and template fields become text fields ("250 EUR" for a currency, names separated by commas for a multi-select). **Show on card** is kept. A board has at most 20 custom fields: the preview names the ones that do not fit. A field the board already has (same name) is used, not added again. |
 | Spent time | One time entry of that length, by you, noted "Time spent, from WeKan". |
 | Card creator | The card's creator, when they have a Kanbun account. |
+| Attachments | Attachments on the card, by you, without a card history entry, when the export has their contents. Files larger than `ATTACHMENT_MAX_MB` (10 MB by default) are named at the end of the card's description, under "Files left out of the import", instead. |
+| Cover image | Kanbun covers are colors, so the cover image is the card's first attachment. |
 
-Left out: archived lists, swimlanes and cards (the preview counts them), attachments (counted), the card's start, end and received dates, votes, poker, stickers, subtasks boards, rules and activities. Up to 5,000 cards per import.
+Left out: archived lists, swimlanes and cards (the preview counts them), attachments of an export without them (counted), the board's background image, the card's start, end and received dates, votes, poker, stickers, subtasks boards, rules and activities. Up to 5,000 cards per import.
 
 ## People
 

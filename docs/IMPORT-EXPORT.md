@@ -45,11 +45,11 @@ Jira XML and JSON exports have their own section on the same page, with a previe
 
 ### From PLANKA
 
-PLANKA has no board export, so Kanbun reads the board from the PLANKA instance itself: sign in to PLANKA in the **Import from PLANKA** section of the same page, pick a board, preview, import. The access is used for that import only and is not stored. See [IMPORT_PLANKA.md](IMPORT_PLANKA.md).
+PLANKA has no board export, so Kanbun reads the board from the PLANKA instance itself: sign in to PLANKA in the **Import from PLANKA** section of the same page, pick a board, preview, import. Attached files come along within `ATTACHMENT_MAX_MB`. The access is used for that import only and is not stored. See [IMPORT_PLANKA.md](IMPORT_PLANKA.md).
 
 ### From WeKan
 
-WeKan's board JSON export (board menu, **Export board**, **JSON**) has its own section on the same page, **Import from WeKan**, with the same preview, and can go into a new board or a board you own. Swimlanes become tags, people are matched by username. See [IMPORT_WEKAN.md](IMPORT_WEKAN.md).
+WeKan's board JSON export (board menu, **Export board**, **JSON**) has its own section on the same page, **Import from WeKan**, with the same preview, and can go into a new board or a board you own. Swimlanes become tags, people are matched by username, and attachments in the file come along within `ATTACHMENT_MAX_MB`. See [IMPORT_WEKAN.md](IMPORT_WEKAN.md).
 
 ### From Focalboard
 

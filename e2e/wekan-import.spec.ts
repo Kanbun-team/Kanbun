@@ -22,12 +22,14 @@ test("imports a WeKan board export into a new board after a preview", async ({ p
   await expect(columns.getByRole("rowheader")).toHaveText(["To do", "Doing"]);
   await expect(preview).toContainText("Custom fields: Budget (Number), Room (Dropdown)");
   await expect(preview).toContainText("Archived lists, swimlanes and cards are left out (5).");
-  await expect(preview).toContainText("Attached files are not copied (1).");
+  await expect(preview).toContainText("Files to attach: 2.");
+  await expect(preview).toContainText("Attachments not in the export are left out (1).");
   await expect(preview).toContainText("Zed Unknown (@zed)");
   expect(await axeViolations(page)).toEqual([]);
 
   await preview.getByRole("button", { name: "Import", exact: true }).click();
   await expect(section.getByText("WeKan board imported into Office move.")).toBeVisible();
+  await expect(section.getByText("Files attached: 2. Left out: 1.")).toBeVisible();
   await section.getByRole("link", { name: "Open Office move" }).click();
   await page.waitForURL(/\/tasks\/[^/]+$/);
 

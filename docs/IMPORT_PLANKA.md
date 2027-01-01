@@ -38,9 +38,9 @@ Choose the **PLANKA board** and **Import into** (a new board, or one you manage)
 - the number of cards, new columns, checklist items, comments and tags;
 - each PLANKA list, its cards, and whether it becomes a new column or goes into a column of the same name;
 - the custom fields that will be created, and the ones that do not fit;
-- how many people join a new board, how many attached files are left behind, and the PLANKA people who have no Kanbun account.
+- how many people join a new board, how many attached files come along and how many are larger than `ATTACHMENT_MAX_MB`, and the PLANKA people who have no Kanbun account.
 
-**Import** reads the board again and writes it in one transaction, so a failed import leaves nothing behind.
+**Import** reads the board again and writes it in one transaction, so a failed import leaves nothing behind. Then it downloads the attached files onto their cards, one at a time, and signs out of PLANKA. The summary says how many files were attached and how many were left out.
 
 ## What is imported
 
@@ -59,7 +59,8 @@ Choose the **PLANKA board** and **Import into** (a new board, or one you manage)
 | Custom fields (board and card groups) | Text fields, one per field name, shown on cards when PLANKA shows them on the card's front. Two groups with a field of the same name get the group name in front: `Client: Contact` |
 | Board editors and viewers | Members and observers of a new board. A viewer who is assigned to a card becomes a member, since observers can not be assigned |
 | Link attachments | Added to the end of the card's description, under "Links from PLANKA" |
-| File attachments, cover images | Not copied; the preview counts them |
+| File attachments | Attachments on the card, downloaded from PLANKA with the same access, by you, without a card history entry. Files larger than `ATTACHMENT_MAX_MB` are not downloaded; they are named at the end of the card's description, under "Files left out of the import". A file PLANKA can no longer serve is left out and counted |
+| Cover image | Kanbun covers are colors, so the cover image is the card's first attachment |
 | Stopwatch | One time entry by you for its total, noted "Stopwatch in PLANKA" ([TIME_TRACKING.md](TIME_TRACKING.md)) |
 | Card creator | Creator of the card when matched |
 
@@ -76,12 +77,12 @@ A matched person is assigned and, on a new board, becomes a member or observer; 
 
 ## Limits
 
-- At most 5,000 cards per board, and `IMPORT_MAX_MB` (default 20) for the board's answer and for all its comments together.
+- At most 5,000 cards per board, and `IMPORT_MAX_MB` (default 20) for the board's answer and for all its comments together. Each file up to `ATTACHMENT_MAX_MB` (default 10), with a minute to download it.
 - 10 sign-ins per person per 15 minutes, and 30 previews and imports. PLANKA itself limits sign-ins too (by default 10 per account and 30 per address a minute), and all imports reach PLANKA from the Kanbun server's address.
-- Each import is in the audit log as `import.planka`, with the PLANKA host, how Kanbun signed in (`token` or `apiKey`), the counts and the number of people not matched. Never the token or the key.
+- Each import is in the audit log as `import.planka`, with the PLANKA host, how Kanbun signed in (`token` or `apiKey`), the counts, the files attached and left out, and the number of people not matched. Never the token or the key.
 
 ## For developers
 
 - Route: `POST /api/import/planka` with JSON, `action` one of `connect`, `totp`, `preview`, `import` and `cancel` (see the comment at the top of `src/app/api/import/planka/route.ts`). It is part of the web app, not of the [REST API](API.md).
-- PLANKA requests: `src/server/transfer/planka-client.ts`, through `requestJson` in `src/server/outbound-http.ts`.
+- PLANKA requests: `src/server/transfer/planka-client.ts`, through `requestJson` and (files) `requestBytes` in `src/server/outbound-http.ts`. PLANKA serves files outside `/api` at `/attachments/{id}/download/{name}` and reads the token from its `accessToken` cookie there, so that is how Kanbun sends it; an API key goes in `X-API-Key` as everywhere else. Files are stored with `storeImportedFiles` (`src/server/transfer/import-files.ts`), shared with the WeKan and Focalboard imports.
 - Mapping: `src/lib/transfer/planka.ts`, tested in `src/lib/__tests__/planka-import.test.ts`. The route test and the e2e test use a small fake PLANKA server (`src/server/__tests__/fake-planka.ts`).

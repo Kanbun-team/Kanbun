@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { flattenMentions, mapPlankaBoard, plankaColor, PlankaFormatError, type PlankaBundle, type PlankaUser } from "@/lib/transfer/planka";
+import { flattenMentions, mapPlankaBoard, plankaColor, PlankaFormatError, plankaUrlName, type PlankaBundle, type PlankaUser } from "@/lib/transfer/planka";
+import { formatMb } from "@/lib/transfer/file-size";
 import { exportBoardSchema } from "@/lib/transfer/format";
 import { plankaBoardAnswer } from "@/server/__tests__/fake-planka";
 
@@ -31,7 +32,13 @@ const options = {
   importer: "admin",
   existingFieldNames: new Set<string>(),
   fieldRoom: 20,
-  text: { linksHeading: "Links from PLANKA:", stopwatchNote: "Stopwatch in PLANKA", fallbackName: "PLANKA import" },
+  maxFileBytes: 10 * 1024 * 1024,
+  text: {
+    linksHeading: "Links from PLANKA:",
+    stopwatchNote: "Stopwatch in PLANKA",
+    fallbackName: "PLANKA import",
+    filesLeftOut: "Files left out (over 10 MB):",
+  },
   now: new Date("2026-12-21T10:00:00.000Z"),
 };
 
@@ -75,8 +82,32 @@ describe("mapPlankaBoard", () => {
       { author: "marta", authorName: "Marta Nowak (@marta)", body: "Started on this.", createdAt: "2026-11-04T10:00:00.000Z" },
       { author: null, authorName: "Olek Planka (@olek_planka)", body: "Sketches are in, @marta.", createdAt: "2026-11-05T10:00:00.000Z" },
     ]);
-    expect(stats).toMatchObject({ columns: 3, cards: 3, comments: 2, checklistItems: 2, tags: 2, fields: 3, members: 2, files: 1 });
+    expect(stats).toMatchObject({ columns: 3, cards: 3, comments: 2, checklistItems: 2, tags: 2, fields: 3, members: 2, files: 3, filesTooLarge: 1 });
     expect(unmatchedUsers).toEqual(["Olek Planka (@olek_planka)"]);
+  });
+
+  it("lists files to download, the cover first, and names the ones too large on their card", () => {
+    const { files, board } = mapPlankaBoard(bundle(), options);
+    expect(files).toEqual([
+      { cardId: "c1", attachmentId: "901", fileName: "logo.png", urlName: "logo.png" },
+      { cardId: "c1", attachmentId: "902", fileName: "Brief.pdf", urlName: "brief.pdf" },
+      { cardId: "c3", attachmentId: "904", fileName: "old.txt", urlName: "old.txt" },
+    ]);
+    const c2 = exportBoardSchema.parse(board).columns[1].cards[0];
+    expect(c2.description).toBe("Files left out (over 10 MB):\n\n- Walkthrough.mp4 (900 MB)");
+    // A higher limit takes the video along.
+    const big = mapPlankaBoard(bundle(), { ...options, maxFileBytes: 1024 * 1024 * 1024 });
+    expect(big.stats).toMatchObject({ files: 4, filesTooLarge: 0 });
+  });
+
+  it("reads the file name from PLANKA's download URL", () => {
+    expect(plankaUrlName("https://planka.example/sub/attachments/123/download/My%20file.pdf")).toBe("My%20file.pdf");
+    expect(plankaUrlName("https://planka.example/attachments/123/download/thumbnails/outside-360.png")).toBeNull();
+    expect(plankaUrlName("https://planka.example/attachments/123/download/..")).toBeNull();
+    expect(plankaUrlName("not a url")).toBeNull();
+    expect(plankaUrlName(null)).toBeNull();
+    expect(formatMb(1.25 * 1024 * 1024)).toBe("1.3 MB");
+    expect(formatMb(900 * 1024 * 1024)).toBe("900 MB");
   });
 
   it("leaves out fields that do not fit, except ones the board has", () => {

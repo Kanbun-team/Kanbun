@@ -1,6 +1,6 @@
 import { decryptFor, encryptFor } from "@/lib/secret-box";
 import type { PlankaBundle } from "@/lib/transfer/planka";
-import { requestJson, type JsonResult } from "@/server/outbound-http";
+import { requestBytes, requestJson, type JsonResult } from "@/server/outbound-http";
 import { maxImportBytes } from "./http";
 
 // Reads boards from a PLANKA v2 instance (docs/IMPORT_PLANKA.md). Every
@@ -288,4 +288,22 @@ export async function fetchBoard(access: PlankaAccess, boardId: string): Promise
     }
   );
   return { board: res.json, baseGroups, baseFields, comments, commentUsers };
+}
+
+/**
+ * Downloads one file attachment. PLANKA serves files outside /api and reads
+ * the access token from its `accessToken` cookie there (API keys from the
+ * same header as the API). Throws PlankaError; a file over `maxBytes`
+ * throws "plankaTooLarge".
+ */
+export async function downloadAttachment(access: PlankaAccess, attachmentId: string, urlName: string, maxBytes: number): Promise<Buffer> {
+  if (!/^\d{1,30}$/.test(attachmentId) || !urlName || urlName.includes("/")) throw new PlankaError("plankaFailed", "bad attachment");
+  const auth: Record<string, string> = access.kind === "apiKey" ? { "X-API-Key": access.secret } : { Cookie: `accessToken=${access.secret}` };
+  const res = await requestBytes(`${access.base}/attachments/${attachmentId}/download/${urlName}`, { headers: auth, maxBytes, timeoutMs: 60_000 });
+  if (res.bytes) return res.bytes;
+  if (res.code === "tooLarge") throw new PlankaError("plankaTooLarge");
+  if (res.code === "blocked") throw new PlankaError("plankaBlocked");
+  if (res.status === null) throw new PlankaError("plankaUnreachable", res.error ?? undefined);
+  if (res.status === 401) throw new PlankaError("plankaPass");
+  throw new PlankaError("plankaFailed", res.error ?? `HTTP ${res.status}`);
 }

@@ -166,7 +166,8 @@
           "value": 250
         }
       ],
-      "type": "cardType-card"
+      "type": "cardType-card",
+      "coverId": "t2"
     },
     {
       "_id": "c2",
@@ -378,6 +379,35 @@
       "name": "plan.pdf",
       "type": "application/pdf",
       "file": "JVBERi0="
+    },
+    {
+      "_id": "t2",
+      "cardId": "c1",
+      "name": "desk.png",
+      "type": "image/png",
+      "file": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    },
+    {
+      "_id": "t3",
+      "cardId": "c2",
+      "name": "rack-plan.txt",
+      "type": "text/plain",
+      "file": null
+    },
+    {
+      "_id": "t4",
+      "cardId": "c4",
+      "name": "archived.txt",
+      "type": "text/plain",
+      "file": "aGk="
+    },
+    {
+      "_id": "t5",
+      "cardId": null,
+      "source": "board-background",
+      "name": "bg.png",
+      "type": "image/png",
+      "file": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     }
   ],
   "users": [

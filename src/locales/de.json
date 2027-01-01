@@ -980,7 +980,6 @@
   "plankaFields": "Eigene Felder, als Textfelder: {names}.",
   "plankaFieldsSkipped": "Ein Board hat höchstens {max} eigene Felder, daher werden diese ausgelassen: {names}.",
   "plankaMembers": "Personen, die dem neuen Board beitreten: {count}.",
-  "plankaFiles": "An Karten angehängte Dateien werden nicht kopiert ({count}). An Karten angehängte Links kommen in die Beschreibung der Karte.",
   "plankaUnmatchedUsers": "Kein Kanbun-Benutzer mit derselben E-Mail-Adresse oder demselben Benutzernamen für: {names}. Diese Personen werden nicht zugewiesen, und ihre Kommentare behalten ihren Namen.",
   "plankaDone": "PLANKA-Board in {name} importiert.",
   "plankaDefaultBoardName": "PLANKA-Import",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Aus WeKan importieren",
   "wekanIntro": "Lade einen WeKan-Board-Export (JSON) hoch: Listen, Swimlanes, Karten, Labels, Checklisten, Kommentare, benutzerdefinierte Felder und Fristen. Du siehst, was importiert wird, bevor etwas gespeichert wird. Daraus wird ein neues Board, oder es kommt in ein Board, das dir gehört.",
   "wekanFileLabel": "WeKan-Board-Export (.json)",
-  "wekanFileHint": "In WeKan: Board-Menü, Board exportieren, JSON. Bis {mb} MB; ist die Datei größer, exportiere ohne Anhänge.",
+  "wekanFileHint": "In WeKan: Board-Menü, Export board, JSON. Bis {mb} MB samt Anhängen; ist die Datei größer, exportiere sie ohne Anhänge.",
   "wekanPreviewColumnList": "WeKan-Liste",
   "wekanFields": "Benutzerdefinierte Felder: {names}.",
   "wekanArchived": "Archivierte Listen, Swimlanes und Karten werden ausgelassen ({count}).",
-  "wekanFiles": "Angehängte Dateien werden nicht kopiert ({count}).",
   "wekanUnmatchedUsers": "Kein Kanbun-Konto mit demselben Benutzernamen für: {names}. Diese Personen werden nicht zugewiesen, und ihre Kommentare behalten ihren Namen.",
   "wekanDone": "WeKan-Board in {name} importiert.",
   "wekanDefaultBoardName": "WeKan-Board",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: Öffne in der Seitenleiste das Menü des Boards, wähle Export board archive und nutze Aus Focalboard importieren. Karten werden nach der Auswahl-Eigenschaft der Board-Ansicht gruppiert, andere Eigenschaften werden benutzerdefinierte Felder oder Tags, und Bilder und Dateien kommen als Anhänge mit. Personen werden nicht zugeordnet, da das Archiv weder Namen noch E-Mail-Adressen enthält.",
   "importError_notFocalboard": "Das sieht nicht nach einem Focalboard-Archiv aus. Nutze Export board archive in Focalboard und wähle die .boardarchive-Datei.",
   "importError_focalboardTooManyCards": "Ein Focalboard-Import kann höchstens {max} Karten enthalten.",
-  "audit_import_focalboard": "Focalboard-Board importiert"
+  "audit_import_focalboard": "Focalboard-Board importiert",
+  "importFilesToAttach": "Anzuhängende Dateien: {count}.",
+  "importFilesTooLarge": "Dateien über {mb} MB werden ausgelassen und auf ihrer Karte genannt ({count}).",
+  "importFilesMissing": "Anhänge, die nicht im Export sind, werden ausgelassen ({count}). Exportiere mit Anhängen, um sie mitzunehmen.",
+  "importDoneFiles": "Angehängte Dateien: {count}. Ausgelassen: {skipped}.",
+  "importFilesLeftOut": "Beim Import ausgelassene Dateien (größer als {mb} MB):"
 }

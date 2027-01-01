@@ -980,7 +980,6 @@
   "plankaFields": "Custom fields, as text fields: {names}.",
   "plankaFieldsSkipped": "A board has at most {max} custom fields, so these are left out: {names}.",
   "plankaMembers": "People who join the new board: {count}.",
-  "plankaFiles": "Files attached to cards are not copied ({count}). Links attached to cards are added to the card's description.",
   "plankaUnmatchedUsers": "No Kanbun user with the same email or username for: {names}. They are not assigned, and their comments keep their name.",
   "plankaDone": "PLANKA board imported into {name}.",
   "plankaDefaultBoardName": "PLANKA import",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Import from WeKan",
   "wekanIntro": "Upload a WeKan board export (JSON): lists, swimlanes, cards, labels, checklists, comments, custom fields and due dates. You see what will be imported before anything is written. The board becomes a new board, or is added to a board you own.",
   "wekanFileLabel": "WeKan board export (.json)",
-  "wekanFileHint": "In WeKan: board menu, Export board, JSON. Up to {mb} MB; export without attachments if the file is larger.",
+  "wekanFileHint": "In WeKan: board menu, Export board, JSON. Up to {mb} MB, attachments included; if the file is larger, export it without attachments.",
   "wekanPreviewColumnList": "WeKan list",
   "wekanFields": "Custom fields: {names}.",
   "wekanArchived": "Archived lists, swimlanes and cards are left out ({count}).",
-  "wekanFiles": "Attached files are not copied ({count}).",
   "wekanUnmatchedUsers": "No Kanbun user with the same username for: {names}. They are not assigned, and their comments keep their name.",
   "wekanDone": "WeKan board imported into {name}.",
   "wekanDefaultBoardName": "WeKan board",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: in the sidebar, open the board's menu, choose Export board archive, and use Import from Focalboard. Cards are grouped by the board view's select property, other properties become custom fields or tags, and images and files come along as attachments. People are not matched, since the archive has no names or email addresses.",
   "importError_notFocalboard": "This does not look like a Focalboard archive. Use Export board archive in Focalboard and choose the .boardarchive file.",
   "importError_focalboardTooManyCards": "A Focalboard import can hold at most {max} cards.",
-  "audit_import_focalboard": "Focalboard board imported"
+  "audit_import_focalboard": "Focalboard board imported",
+  "importFilesToAttach": "Files to attach: {count}.",
+  "importFilesTooLarge": "Files larger than {mb} MB are left out and named on their card ({count}).",
+  "importFilesMissing": "Attachments not in the export are left out ({count}). Export with attachments to bring them along.",
+  "importDoneFiles": "Files attached: {count}. Left out: {skipped}.",
+  "importFilesLeftOut": "Files left out of the import (larger than {mb} MB):"
 }

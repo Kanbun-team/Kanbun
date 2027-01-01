@@ -980,7 +980,6 @@
   "plankaFields": "Eigen velden, als tekstvelden: {names}.",
   "plankaFieldsSkipped": "Een bord heeft hoogstens {max} eigen velden, dus deze worden weggelaten: {names}.",
   "plankaMembers": "Mensen die bij het nieuwe bord komen: {count}.",
-  "plankaFiles": "Bestanden bij kaarten worden niet gekopieerd ({count}). Links bij kaarten komen in de beschrijving van de kaart.",
   "plankaUnmatchedUsers": "Geen Kanbun-gebruiker met hetzelfde e-mailadres of dezelfde gebruikersnaam voor: {names}. Zij worden niet toegewezen, en hun reacties houden hun naam.",
   "plankaDone": "PLANKA-bord geïmporteerd in {name}.",
   "plankaDefaultBoardName": "PLANKA-import",
@@ -1603,11 +1602,10 @@
   "wekanTitle": "Importeren uit WeKan",
   "wekanIntro": "Upload een bordexport uit WeKan (JSON): lijsten, swimlanes, kaarten, labels, checklists, opmerkingen, aangepaste velden en deadlines. Je ziet wat er geïmporteerd wordt voordat er iets wordt opgeslagen. Het wordt een nieuw bord, of komt bij een bord waarvan je eigenaar bent.",
   "wekanFileLabel": "Bordexport uit WeKan (.json)",
-  "wekanFileHint": "In WeKan: bordmenu, Bord exporteren, JSON. Tot {mb} MB; is het bestand groter, exporteer dan zonder bijlagen.",
+  "wekanFileHint": "In WeKan: bordmenu, Export board, JSON. Tot {mb} MB inclusief bijlagen; is het bestand groter, exporteer het dan zonder bijlagen.",
   "wekanPreviewColumnList": "WeKan-lijst",
   "wekanFields": "Aangepaste velden: {names}.",
   "wekanArchived": "Gearchiveerde lijsten, swimlanes en kaarten worden overgeslagen ({count}).",
-  "wekanFiles": "Bijgevoegde bestanden worden niet gekopieerd ({count}).",
   "wekanUnmatchedUsers": "Geen Kanbun-gebruiker met dezelfde gebruikersnaam voor: {names}. Ze worden niet toegewezen, en hun opmerkingen houden hun naam.",
   "wekanDone": "WeKan-bord geïmporteerd in {name}.",
   "wekanDefaultBoardName": "WeKan-bord",
@@ -1639,5 +1637,10 @@
   "importHelpFocalboard": "Focalboard: open in de zijbalk het menu van het bord, kies Export board archive en gebruik Importeren uit Focalboard. Kaarten worden gegroepeerd op de keuze-eigenschap van de bordweergave, andere eigenschappen worden aangepaste velden of tags, en afbeeldingen en bestanden komen mee als bijlagen. Mensen worden niet gekoppeld, omdat het archief geen namen of e-mailadressen bevat.",
   "importError_notFocalboard": "Dit lijkt geen Focalboard-archief. Gebruik Export board archive in Focalboard en kies het .boardarchive-bestand.",
   "importError_focalboardTooManyCards": "Een Focalboard-import kan maximaal {max} kaarten bevatten.",
-  "audit_import_focalboard": "Focalboard-bord geïmporteerd"
+  "audit_import_focalboard": "Focalboard-bord geïmporteerd",
+  "importFilesToAttach": "Bestanden om toe te voegen: {count}.",
+  "importFilesTooLarge": "Bestanden groter dan {mb} MB worden weggelaten en op hun kaart genoemd ({count}).",
+  "importFilesMissing": "Bijlagen die niet in de export staan worden weggelaten ({count}). Exporteer met bijlagen om ze mee te nemen.",
+  "importDoneFiles": "Toegevoegde bestanden: {count}. Weggelaten: {skipped}.",
+  "importFilesLeftOut": "Bij de import weggelaten bestanden (groter dan {mb} MB):"
 }
