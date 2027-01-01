@@ -32,9 +32,15 @@ export function sameOrigin(req: NextRequest): boolean {
  * bytes, so an oversized upload is never held in memory. Null when too large.
  */
 export async function readTextLimited(req: Request, max: number): Promise<string | null> {
+  const bytes = await readBytesLimited(req, max);
+  return bytes === null ? null : bytes.toString("utf8");
+}
+
+/** Like readTextLimited, for binary bodies (archives). */
+export async function readBytesLimited(req: Request, max: number): Promise<Buffer | null> {
   const declared = Number(req.headers.get("content-length") ?? 0);
   if (declared > max) return null;
-  if (!req.body) return "";
+  if (!req.body) return Buffer.alloc(0);
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -48,7 +54,7 @@ export async function readTextLimited(req: Request, max: number): Promise<string
     }
     chunks.push(value);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
 
 /** Headers for a file download. The name is ASCII-only by construction. */

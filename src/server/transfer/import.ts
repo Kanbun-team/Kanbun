@@ -103,7 +103,7 @@ export async function writeBoard(
   board: ImportBoard,
   importer: Importer,
   opts: { originallyBy: (name: string, date: string) => string; users?: UserIndex; intoBoardId?: string }
-): Promise<{ boardId: string; stats: BoardImportStats }> {
+): Promise<{ boardId: string; stats: BoardImportStats; cardIds: Map<string, string> }> {
   const users = opts.users ?? (await userIndex(tx));
   const unmatched = new Set<string>();
   const into = opts.intoBoardId ?? null;
@@ -455,7 +455,8 @@ export async function writeBoard(
   stats.tags = into ? newTags : tagIds.size;
   stats.members = memberRoles.size;
   stats.unmatchedUsers = Array.from(unmatched).sort();
-  return { boardId, stats };
+  // New card ids by the card `id`s of the file, for callers that attach files afterwards.
+  return { boardId, stats, cardIds: newIdByFileId };
 }
 
 /** Imports every board of a validated export in one transaction. */

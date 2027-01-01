@@ -1,0 +1,2 @@
+{"type": "board", "data": {"id": "bfb3", "title": "Other board", "description": "", "isTemplate": false, "cardProperties": [], "createAt": 1, "updateAt": 1, "deleteAt": 0}}
+{"type": "block", "data": {"id": "o1", "parentId": "bfb3", "boardId": "bfb3", "createdBy": "u1", "modifiedBy": "u1", "schema": 1, "type": "card", "title": "Lonely card", "fields": {"properties": {}}, "createAt": 1000, "updateAt": 1000, "deleteAt": 0}}
