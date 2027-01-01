@@ -25,8 +25,8 @@ function localized(text: LocalizedText, locale: Locale): ShownText {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    // Unreleased (v1.9, Phase 11): the release commit sets the date.
-    date: "2026-12-29",
+    // v1.9.0 (Phase 11: Open up), released 1 January 2027.
+    date: "2027-01-01",
     title: {
       en: "Version 1.9", it: "Versione 1.9", pl: "Wersja 1.9", de: "Version 1.9", fr: "Version 1.9",
       es: "Versión 1.9", pt: "Versão 1.9", nl: "Versie 1.9", cs: "Verze 1.9", uk: "Версія 1.9", vi: "Phiên bản 1.9",

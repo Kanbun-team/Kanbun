@@ -239,7 +239,9 @@ Phase 9 finished the connections Phase 8 started. What is left between a team an
    - *Why now:* asked for in PLANKA ([#1247](https://github.com/plankanban/planka/issues/1247)); Vikunja shipped one in 2026 and gets steady requests for it.
    - *Size:* M.
 
-## Phase 11: Open up (v1.9)
+## Phase 11: Open up (v1.9): done
+
+Shipped in v1.9.0 (1 January 2027). What landed: OAuth sign-in for the MCP endpoint, Microsoft Teams notifications, checkbox, link and person custom fields, the Focalboard import, and files in the PLANKA and WeKan imports.
 
 Phase 10 made moving in easy: copy, import from PLANKA and WeKan, bulk edit and an MCP endpoint. Each of those shipped with a gap named in its pull request or its documentation: assistants that only sign in with OAuth cannot reach the MCP endpoint, imports leave files behind, and custom fields stop at four types. Phase 11 closes those gaps and opens two more doors: Microsoft Teams, the one chat tool the notifications do not reach, and Focalboard, the self-hosted board whose users have nowhere to go. Everything stays in the AGPL community edition. Not in this phase: an AI feature inside Kanbun, a Gantt view, a live sync with another tool, computed or formula fields, and a Teams bot.
 
