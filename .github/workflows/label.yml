@@ -1,17 +1,23 @@
 name: Label PR
 
+# pull_request (not pull_request_target): every run since 2026-12-03 ended in
+# startup_failure with pull_request_target. A fork PR gets a read-only token,
+# so labelling is best effort and never fails the PR.
 on:
-  pull_request_target:
-    types: [opened, edited, synchronize]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
+  contents: read
+  issues: write
   pull-requests: write
 
 jobs:
   label:
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v8
         with:
           script: |
             const title = (context.payload.pull_request.title || "").toLowerCase();
